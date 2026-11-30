@@ -11,6 +11,7 @@ import { battleHold, runningServer, ModelServer, freeWithHandBack, stopServer, c
 import { shownHelpers, withHelper } from './helpers-panel.mjs';
 import { windowSpend } from '../agent/spend.mjs';
 import { ranMark, ranSince, modelsWords } from '../agent/activity.mjs';
+import { rereadWords } from '../agent/timing.mjs';
 import { updateWindow } from './copies.mjs';
 import { kindWord } from './remote-form.mjs';
 import { runCommand } from '../tools/run.mjs';
@@ -274,7 +275,7 @@ export function runPart(self) {
       on('compacted', ({ summary, inPlace, n }) => { self.push({ type: 'note', text: inPlace ? `Picked up from its notes${n ? ` (${n})` : ''}` : `Summarized${n ? ` (${n})` : ''}, carrying on`, tone: 'dim' }); self.fold({ title: 'Summary', text: summary }); }),
       // A background job ended with nothing running: told to the model once a queued message had its turn.
       on('jobs-waiting', () => setTimeout(() => self.jobWakeRef.current?.(), 150)),
-      on('turn-end', ({ reason, secs, steps, reads, thinkTokens, tokens, made }) => {
+      on('turn-end', ({ reason, secs, steps, reads, thinkTokens, tokens, made, rereads, rereadSecs }) => {
         // What it made or changed, under the answer (rail.jsx MadeNode).
         if (made?.length && reason !== 'interrupted') self.push({ type: 'made', files: made });
         const past = self.S.current.live?.past ?? 'Worked';
@@ -299,11 +300,14 @@ export function runPart(self) {
         // On hearth: which of its models answered this request's steps, helpers and side jobs ("27b 12 · 9b 3 · 2b 1"), for
         // its end line too (22 Nov 2026, the owner: "make sure the agentic coder uses all models correctly").
         const models = self.agentRef.current?.model?.remote?.source === 'hearth' ? modelsWords(ranSince(ranAt)) || undefined : undefined;
-        if (reason === 'interrupted') { self.push({ type: 'done', reason, text: 'Interrupted · What should Agentic Coder do instead?', secs, at, usd, cached, session, models }); self.setPlaceholder('Tell Agentic Coder what to do instead'); }
-        else if (reason === 'done') self.push({ type: 'done', reason, past, secs, at, steps, calls, reads, thinkTokens, left, usd, cached, session, models });
+        // How often the service read again what it had held in this request, and for how long (agent-model.mjs
+        // noteReadAgain), for its end line too: "read again 2× (5 min)".
+        const reread = rereadWords(rereads, rereadSecs);
+        if (reason === 'interrupted') { self.push({ type: 'done', reason, text: 'Interrupted · What should Agentic Coder do instead?', secs, at, usd, cached, session, models, reread }); self.setPlaceholder('Tell Agentic Coder what to do instead'); }
+        else if (reason === 'done') self.push({ type: 'done', reason, past, secs, at, steps, calls, reads, thinkTokens, left, usd, cached, session, models, reread });
         // Esc in the question box after some answers: they went to the model, which waits for you.
-        else if (reason === 'declined' && self.agentRef.current?.happened?.answersSent) self.push({ type: 'done', reason, text: 'Stopped after your answers · it waits for your next message', secs, at, left, usd, cached, session, models });
-        else self.push({ type: 'done', reason, text: END_WORDS[reason] ?? `Stopped (${reason})`, secs, at, left, usd, cached, session, models });
+        else if (reason === 'declined' && self.agentRef.current?.happened?.answersSent) self.push({ type: 'done', reason, text: 'Stopped after your answers · it waits for your next message', secs, at, left, usd, cached, session, models, reread });
+        else self.push({ type: 'done', reason, text: END_WORDS[reason] ?? `Stopped (${reason})`, secs, at, left, usd, cached, session, models, reread });
         self.railOn.current = false;
         self.pre.current = null;
         // In its own copy: changed files are offered back to the real folder (copies.mjs).
