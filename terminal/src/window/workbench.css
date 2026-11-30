@@ -15,7 +15,10 @@
 .wbx-act { width: 46px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-right: 1px solid var(--wbx-line); background: var(--wbx-bg); }
 .wbx-act button { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; color: var(--wbx-faint); position: relative; }
 .wbx-act button:hover { color: var(--wbx-text); background: var(--wbx-raise); }
-.wbx-act button.on { color: var(--wbx-text); background: var(--wbx-raise2); }
+.wbx-act button.on { color: var(--wbx-accent); background: var(--wbx-accent-bg); }
+/* a button's name and keys beside it on hover (the bar's buttons carry no title: the browser's own tip comes late) */
+.wbx-act button::after { content: attr(aria-label); position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); z-index: 60; white-space: nowrap; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--wbx-line2); background: var(--wbx-raise); color: var(--wbx-text); font: 500 12px/16px var(--wbx-sans); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .1s, visibility .1s; }
+.wbx-act button:hover::after { opacity: 1; visibility: visible; transition-delay: .25s; }
 .wbx-act .gap { flex: 1; }
 .wbx-badge { position: absolute; right: 2px; bottom: 2px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--wbx-accent); color: var(--wbx-on-accent); font: 600 11px/15px var(--wbx-sans); text-align: center; }
 .wbx-badge.bad { background: var(--wbx-bad); }

@@ -72,11 +72,16 @@
   const edOpts = (root, S, opts) => ({ theme: 'wb', automaticLayout: true, fontSize: 13, lineHeight: 20, fontFamily: getComputedStyle(root).getPropertyValue('--wbx-mono').trim() || 'ui-monospace, Menlo, monospace', minimap: { enabled: S.minimap && !opts.narrow }, wordWrap: S.wrap ? 'on' : 'off', scrollBeyondLastLine: false, smoothScrolling: true, padding: { top: 8 }, fixedOverflowWidgets: true, tabSize: 2, renderWhitespace: 'selection', bracketPairColorization: { enabled: true }, stickyScroll: { enabled: true }, scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 } });
   window.WorkbenchKit = { h, put, fuzzy, marked, colourOf, over, hex, theme, edOpts };
 
-  // The terminal's own button on the activity bar (27 Nov 2026, the owner, pointing at the bar: "can you add the terminal
-  // here?"): a part of every workbench whose page has a terminal; it opens the panel on the terminal, or puts it away.
+  // The panel's buttons at the activity bar's foot (30 Nov 2026, the owner: "there are also 2 terminal buttons"): the bar
+  // had a Terminal button (27 Nov: "can you add the terminal here?") and at its foot a panel button that opened the
+  // terminal too. Now the foot holds Problems, and the Terminal where that button was; ⌘J still opens and closes the panel.
   (window.WorkbenchParts ??= []).push((api) => {
-    if (!api.host.terminal) return null;
-    api.addIcons({ terminal: '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M4.8 6.2l2.2 1.9-2.2 1.9M8.5 10.3h2.8"/></svg>' });
-    return { id: 'term', views: [{ id: 'term', icon: 'terminal', title: `Terminal ${api.key('⌃', '`')}`, on: () => api.S.panel === 'terminal', run: () => api.togglePanel('terminal'), badge: () => (api.S.terms.length > 1 ? api.S.terms.length : 0) }] };
+    const { S, host } = api, line = (d) => `<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    api.addIcons({ problems: line('<circle cx="8" cy="8" r="5.5"/><path d="M8 5.2v3.4M8 10.9v.1"/>'), terminal: line('<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M4.8 6.2l2.2 1.9-2.2 1.9M8.5 10.3h2.8"/>') });
+    const at = (id) => ({ low: true, on: () => S.panel === id, run: () => api.togglePanel(id) });
+    return { id: 'panel', views: [
+      { id: 'problems', icon: 'problems', title: `Problems ${api.key('⇧', '⌘', 'M')}`, badge: () => api.problems().filter((p) => p.severity === 'error').length, badgeCls: 'bad', ...at('problems') },
+      host.terminal ? { id: 'term', icon: 'terminal', title: `Terminal ${api.key('⌃', '`')}`, badge: () => (S.terms.length > 1 ? S.terms.length : 0), ...at('terminal') } : null,
+    ].filter(Boolean) };
   });
 })();

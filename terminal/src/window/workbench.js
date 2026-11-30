@@ -124,16 +124,16 @@
     grip(side, '', (from, dx) => { if (from == null) return S.sideW; S.sideW = Math.max(180, Math.min(520, from + dx)); side.style.width = `${S.sideW}px`; }, () => opts.onLayout?.({ side: true, main: mainOpen() }));
     grip(panel, 'row', (from, _dx, dy) => { if (from == null) return S.panelH; S.panelH = Math.max(110, Math.min(Math.max(140, main.clientHeight - 120), from - dy)); panel.style.height = `${S.panelH}px`; }, () => S.term?.h?.fit?.());
 
-    // ---------- the activity bar
+    // ---------- the activity bar: the side panes on top; at its foot the panel's buttons (a part's view with `low`)
     function renderAct() {
-      const changes = S.git?.files?.length ?? 0, bad = problems().filter((p) => p.severity === 'error').length;
-      // v.run: a part's button that acts instead of opening a pane
-      const b = (id, name, title, badge, cls, v) => { const on = v?.on ? v.on() : S.view === id || (id === 'panel' && S.panel && S.panel !== 'terminal'); return h('button', { type: 'button', class: on ? 'on' : '', title, 'aria-label': title, 'aria-pressed': String(Boolean(on)), onclick: () => (v?.run ? v.run() : id === 'panel' ? togglePanel() : setView(S.view === id ? null : id)) }, h('span', { html: I[name] }), badge ? h('span', { class: `wbx-badge ${cls ?? ''}` }, badge > 99 ? '99+' : badge) : null); };
+      const changes = S.git?.files?.length ?? 0, vs = partViews();
+      // v.run: a part's button that acts instead of opening a pane; its name and keys show on hover (the CSS's label)
+      const b = (id, name, title, badge, cls, v) => { const on = v?.on ? v.on() : S.view === id; return h('button', { type: 'button', class: on ? 'on' : '', 'aria-label': title, 'aria-pressed': String(Boolean(on)), onclick: () => (v?.run ? v.run() : setView(S.view === id ? null : id)) }, h('span', { html: I[name] }), badge ? h('span', { class: `wbx-badge ${cls ?? ''}` }, badge > 99 ? '99+' : badge) : null); };
+      const pv = (v) => b(v.id, v.icon, v.title, v.badge?.(), v.badgeCls, v);
       put(act,
         b('files', 'files', `Files ${key('⇧', '⌘', 'E')}`), b('search', 'search', `Search ${key('⇧', '⌘', 'F')}`),
         can.git ? b('git', 'git', `Source control ${key('⌃', '⇧', 'G')}`, changes) : null,
-        partViews().map((v) => b(v.id, v.icon, v.title, v.badge?.(), v.badgeCls, v)),
-        h('div', { class: 'gap' }), b('panel', 'panel', `Problems and terminal ${key('⌘', 'J')}`, bad, 'bad'),
+        vs.filter((v) => !v.low).map(pv), h('div', { class: 'gap' }), vs.filter((v) => v.low).map(pv),
       );
     }
     function setView(v) {
@@ -628,7 +628,7 @@
       const term = S.panel === 'terminal';
       put(panelH, h('div', { class: 'wbx-ptabs', role: 'tablist' }, tab('problems', 'Problems', n), host.terminal ? tab('terminal', 'Terminal') : null, extras.filter((x) => !x.when || x.when() || S.panel === x.id).map((x) => tab(x.id, x.title))),
         h('div', { class: 'wbx-pacts' }, parts.flatMap((p) => p.panelActs?.(S.panel, S.term) ?? []),
-          term && S.terms.length > 1 ? h('span', { class: 'wbx-tlist' }, S.terms.map((t) => h('button', { type: 'button', class: `wbx-tnum${t === S.term ? ' on' : ''}`, title: `Terminal ${t.n}`, onclick: () => showTerm(t) }, h('span', { html: I.panel }), t.n))) : null,
+          term && S.terms.length > 1 ? h('span', { class: 'wbx-tlist' }, S.terms.map((t) => h('button', { type: 'button', class: `wbx-tnum${t === S.term ? ' on' : ''}`, title: `Terminal ${t.n}`, onclick: () => showTerm(t) }, h('span', { html: I.terminal ?? I.panel }), t.n))) : null,
           term ? ib('plus', 'New terminal', newTerm) : null, term && S.term?.h?.clear ? ib('clear', 'Clear the terminal', () => S.term.h.clear()) : null, term && S.term ? ib('bin', 'End this terminal', () => endTerm(S.term)) : null,
           h('span', { class: 'sep' }), ib(S.panelMax ? 'restore' : 'max', S.panelMax ? 'Give the files their room back' : 'The panel the whole height', () => { S.panelMax = !S.panelMax; layout(); renderPanelHead(); requestAnimationFrame(() => S.term?.h?.fit?.()); }),
           ib('x', `Close the panel ${key('⌘', 'J')}`, () => togglePanel(null))));
@@ -666,7 +666,7 @@
     function showTerm(t) {
       S.term = t; S.panel = 'terminal';
       for (const x of S.terms) x.el.hidden = x !== t;
-      showExtra(null); renderPanelHead();
+      showExtra(null); renderPanelHead(); renderAct();
       requestAnimationFrame(() => { t?.h?.fit?.(); t?.h?.focus?.(); });
     }
     function endTerm(t, gone) {

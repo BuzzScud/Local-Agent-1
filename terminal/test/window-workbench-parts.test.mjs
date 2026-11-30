@@ -142,6 +142,17 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the agent\'s steps 
     expect(await p.js(`document.querySelector('.wbx-groups').hidden && document.querySelector('.wbx-panel').getBoundingClientRect().height > 600`)).toBe(true);
     await p.click('.wbx-pacts .wbx-ib[title^="Give the files"]');
     expect(await p.js(`!document.querySelector('.wbx-groups').hidden`)).toBe(true);
+    // one terminal button (the owner, 30 Nov: "there are also 2 terminal buttons"): the side panes on top, Problems and
+    // the Terminal at the bar's foot; a new terminal from the panel's + lights the Terminal and counts it
+    const bar = () => p.js(`[...document.querySelectorAll('.wbx-act button')].map((b) => b.getAttribute('aria-label').split(' ')[0] + (b.classList.contains('on') ? '*' : '') + (b.querySelector('.wbx-badge:not(.bad)')?.textContent ?? ''))`);
+    expect((await bar()).filter((l) => /^Terminal/.test(l))).toEqual(['Terminal*']);
+    await p.click('.wbx-act button[aria-label^="Problems"]');
+    expect(await p.js(`window.WB.state().panel`)).toBe('problems');
+    await p.click('.wbx-act button[aria-label^="Terminal"]');
+    await p.click('.wbx-pacts .wbx-ib[title="New terminal"]');
+    expect((await bar()).slice(-2)).toEqual(['Problems', 'Terminal*2']);
+    await p.click('.wbx-pacts .wbx-ib[title="End this terminal"]');
+    expect((await bar()).slice(-2)).toEqual(['Problems', 'Terminal*']);
     await p.click('.wbx-act button[aria-label^="Terminal"]'); // and puts it away
     expect((await p.js(`window.WB.state()`)).panel).toBe(null);
     expect(p.errors).toEqual([]);
