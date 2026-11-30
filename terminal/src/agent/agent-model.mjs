@@ -7,7 +7,7 @@ import { isBusy } from './busy.mjs';
 import { display } from './tools.mjs';
 import { SERVICE_REPLY } from './room.mjs';
 import { oldThinking } from '../flows/llm.mjs';
-import { replyTiming, keptOf, reusedWords } from './timing.mjs';
+import { replyTiming, keptOf, reusedWords, readAgain, compactTok } from './timing.mjs';
 import { freshIds } from './tool-ids.mjs';
 import { COOL_MS } from './profile-spill.mjs';
 import { CALL_STOPS, CALL_UNREADABLE, STEP_DOWN_CAP, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tokensOf, toolCallInText } from './agent-said.mjs';
@@ -109,6 +109,46 @@ export class ModelPart {
     else if (Array.isArray(last.content)) last.content = [...last.content, { type: 'text', text }];
     else last.content = text;
     return true;
+  }
+
+  // What of this reply's prompt is not as the last reply's was, for noteReadAgain's why: the tool list or the
+  // instructions (both at the top, so everything is read again), or what goes with the request (agent-checks.mjs
+  // withTurnNotes). And how much of it is new as it is sent: the notes with a request are not in this.messages
+  // until the request is over, so the count from there alone would call them read again.
+  sentChange(sent, tools, since) {
+    const t = this.turn;
+    const at = t?.requestMsg ? this.messages.indexOf(t.requestMsg) : -1;
+    const now = { sys: sent[0]?.role === 'system' ? sent[0].content : null, tools: (tools ?? []).map((x) => x.function?.name ?? '').join(' '), reqOf: at >= 0 ? t.requestMsg : null, req: at >= 0 ? sent[at]?.content : null };
+    const was = this.lastSent;
+    this.lastSent = now;
+    const fresh = sent.slice(since).filter((m) => m.role !== 'assistant').reduce((n, m) => n + tokensOf(typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '')), 0);
+    let why = null;
+    let top = false;
+    if (was && since > 0) {
+      if (was.tools !== now.tools) { why = 'the tool list changed'; top = true; }
+      else if (was.sys !== now.sys) { why = 'the instructions changed'; top = true; }
+      else if (now.reqOf && was.reqOf === now.reqOf && at < since && was.req !== now.req) why = 'a note with your request changed';
+    }
+    return { fresh, why, top };
+  }
+
+  // A reply whose service read again what it had held (timing.mjs readAgain): one dim line with how much, how long
+  // and why, and the request's count for its end line. Why, when the app knows: the top of the prompt changed, it
+  // changed old text itself (agent-room.mjs sets changedOld), a note with the request changed, or another of
+  // hearth's servers answered; else the service no longer held the conversation (its room went to other work).
+  // known: the app expected only `fresh` new tokens; not a conversation's first reply, nor the first after a
+  // restart from notes, which are read whole and said nowhere.
+  noteReadAgain({ known, fresh, change = null, kept, prompt, readSecs = 0, door = null }) {
+    const lastDoor = this.lastDoor;
+    if (door) this.lastDoor = door;
+    const own = this.changedOld;
+    this.changedOld = null;
+    const n = known ? readAgain({ kept, prompt, fresh }) : 0;
+    if (!n) return 0;
+    const why = (change?.top ? change.why : null) ?? own ?? change?.why ?? (door && lastDoor && door !== lastDoor ? `another server answered: ${door}, not ${lastDoor}` : 'the service no longer held this conversation');
+    this.emit('note', { text: `Read again: about ${compactTok(n)} tokens the service had already read${readSecs >= 1 ? `, ${Math.round(readSecs)} s` : ''} (${why}).`, tone: 'dim', fold: true });
+    if (this.turn) { this.turn.rereads = (this.turn.rereads ?? 0) + 1; this.turn.rereadSecs = (this.turn.rereadSecs ?? 0) + (readSecs > 0 ? readSecs : 0); }
+    return n;
   }
 
   // Whether the service ends the thinking at a cap of ours (client.mjs thinking_budget_tokens): llama.cpp,
@@ -309,11 +349,14 @@ export class ModelPart {
     const sentTools = focus && !this.toolsHeld() ? this.mcpFocusTools(focus) : this.tools();
     this.lastAsk = { thinking, effort, sampling, maxTokens, tools: sentTools };
     this.answering = (this.answering ?? 0) + 1;
+    let change = null; // what of the prompt moved since the last reply (sentChange), for the read-again line
     try {
       // Text only: the model may still start writing a call out as text, so the server stops there.
       // A turn on a model of its own (the UI design writer, a helper agent's own model) carries its own profile's call.
       const via = this.turn?.use ? {} : this.profileCall(fresh);
-      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, messages: this.withTurnNotes(this.messages), tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use });
+      const sent = this.withTurnNotes(this.messages);
+      change = this.sentChange(sent, sentTools, since);
+      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use });
       for await (const ev of stream) {
         if (ev.type !== 'done' && ev.type !== 'spill' && firstToken === null) firstToken = Date.now();
         if (ev.type === 'reasoning') {
@@ -356,6 +399,7 @@ export class ModelPart {
           written = ev.usage?.completion_tokens ?? 0;
           measured = ev.timings?.predicted_per_second ?? null;
           served = ev.timings ?? null;
+          if (ev.served?.door) turn.door = ev.served.door;
           if (ev.timings) {
             this.stats.tps = ev.timings.predicted_per_second ?? this.stats.tps;
             if ((ev.timings.prompt_n ?? 0) > 50) this.stats.pps = ev.timings.prompt_per_second;
@@ -438,6 +482,7 @@ export class ModelPart {
     turn.secs = (Date.now() - t0) / 1000;
     turn.thinkSecs = thinkTime();
     clock(turn.looping ? 'repeating itself' : null);
+    this.noteReadAgain({ known: since > 0, fresh: change?.fresh ?? fresh, change, kept: turn.kept, prompt: turn.promptTok, readSecs: Number.isFinite(served?.prompt_ms) ? served.prompt_ms / 1000 : 0, door: turn.door });
     // The footer's gauges on a remote (app/remote-footer.mjs): the time to this request's first
     // token, and its speed, timed here when the service sends none; the last 8 speeds of the
     // model in use (speedsOf names it, so another model starts its own).

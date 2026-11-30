@@ -53,6 +53,10 @@ export const FULL = 0.85; // past this share (with the reply room counted) trimm
 // from TIDY_EARLY under Trim at (60% at the default), where an Ollama service reads it again while you read.
 export const LATE_AT = 0.95;
 export const TIDY_EARLY = 0.18;
+// On hearth the tidy between messages waits until this far under the request's own line (87% at the default), and
+// only drops older copies (agent-room.mjs tidyBetween, 30 Nov 2026): a tidy at 60% read 55.8k tokens again in 299 s
+// to free 3,748, with the conversation at little more than half its room.
+export const BETWEEN_LATE = 0.08;
 export const RESULT_MAX = 30_000; // the most characters one tool result keeps (Claude Code's own for a command)
 // Room kept free for one reply: thinking (up to the server's reasoning budget)
 // plus the answer. At 16k, a trim at 78% left too little, and a High reply

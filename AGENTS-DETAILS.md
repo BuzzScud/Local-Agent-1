@@ -776,6 +776,20 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   notes skipped. On this Mac a changed old message is read again slowly, so conversations there go to notes as before.
   More names for an argument are taken too (Search's `find`, Write's `prompt` or `file_text`, Bash's `commands`,
   TodoWrite's `todo`), and an Edit with the whole file and no old text is the Write it means. `memory-copies.test.mjs`.
+- **Nothing old is changed for nothing** (30 Nov 2026, the owner: "what can we optimize on the agentic coder?"; in
+  eleven days on hearth 91 of 108 minutes of reading were text a server had read before). The app's own part, in
+  agent-room.mjs: `fitContext` dropped the older copies first, and when that freed too little it asked for the notes
+  anyway, in a conversation the service then read again (26 and 27 Nov: 6,821 and 7,208 tokens dropped, then 275 s and
+  302 s of reading) for notes that started it over. Now `dropSuperseded({ dry: true })` counts what a drop would free
+  with no message changed: enough, and the copies go as before; too little, and the notes are written first, in the
+  conversation as the service holds it, the copies going only when no notes can come or none came. On hearth
+  (`lateTidy`) the tidy between messages waits until `BETWEEN_LATE` (0.08) under the request's own line and then only
+  drops copies, when that is enough: a tidy at 60% read 55.8k tokens again in 299 s to free 3,748, and behind hearth's
+  door the read-ahead may land on another server. Every other model tidies between messages as before. A read-again
+  is said (agent-model.mjs `noteReadAgain`, timing.mjs `readAgain`): "Read again: about 48.6k tokens the service had
+  already read, 302 s (older copies were dropped)", with why when the app knows (the tool list or the instructions
+  changed, it changed old text itself, a note with the request changed, another server answered), and the request's
+  end line counts them ("read again 2× (5 min)", `rereadWords`). `terminal/test/no-rereads.test.mjs`.
 - **The same step again** (5 Oct 2026, the owner's picks; agent.mjs's loop, questions.mjs `sameStepNote`,
   `stuckQuestion`): the second time, the model is told why nothing changed in that step's own words (a write that
   changed nothing, a command with the same result, a search already answered; a Read answers for itself) and you are
@@ -2351,11 +2365,11 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   fingerprints of its tools and instructions (activity.mjs `topOf`), so a step read again can be told apart: the
   same `top` as the step before is the server's doing, another is the app's. The same day, in hearth: the seat gateway
   frees a stopped call's seat at once, and the door counts a step whose tools changed as a whole read. Between
-  messages on hearth the conversation is tidied only at Trim at, not from 60% (agent-room.mjs `tidyBetween`, which now
-  says whether it changed anything): nothing read the tidied conversation ahead unless the last answer thought, so the
-  next message waited for a read of everything after the first output dropped (that day 42 older runs of one command,
-  about 28k tokens, at 55% of the memory). A tidy that did change it on hearth is read ahead anyway
-  (`warmNext({ force })`). Test: `hearth-tools-kept.test.mjs` (the first five fail 4 of 5 on the code before).
+  messages on hearth the 30 Nov rule holds (only when nearly full, and only older copies: "Nothing old is changed for
+  nothing"); `tidyBetween` now says whether it changed anything, and a tidy that did is read ahead anyway
+  (`warmNext({ force })`): nothing read the tidied conversation ahead unless the last answer thought, so the next
+  message waited for a read of everything after the first output dropped (that day 42 older runs of one command,
+  about 28k tokens). Test: `hearth-tools-kept.test.mjs` (the first five fail 4 of 5 on the code before).
 - **Claude's notes on hearth** (agent-memory.mjs `notesSent`): all of the pack may be seen there, as on the owner's own
   machine; the facts about them still follow Memory sent, and `none` is still none. The pack's own filter (sign-ins,
   servers, secrets left out) is unchanged, so a note about a server still stays out.

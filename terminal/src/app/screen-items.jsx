@@ -247,10 +247,11 @@ function MemoryPanel({ it, width }) {
 }
 
 // The counts on the done line: " · 9 steps · 4 reads · ~1,820 thinking tokens · ↓ 31.2k tokens this session"
-// (a count of 0 is left out; old saved sessions have none).
+// (a count of 0 is left out; old saved sessions have none). Last, when the service read the conversation again
+// in this request: " · read again 2× (5 min)" (agent/timing.mjs rereadWords).
 export function doneCounts(it) {
   const n = (x, one, many) => (x ? ` · ${x.toLocaleString('en-US')} ${x === 1 ? one : many}` : '');
-  return `${n(it.steps, 'step', 'steps')}${n(it.reads, 'read', 'reads')}${it.thinkTokens ? ` · ~${it.thinkTokens.toLocaleString('en-US')} thinking tokens` : ''}${it.session ? ` · ↓ ${fmtTok(it.session)} tokens this session` : ''}${it.models ? ` · models ${it.models}` : ''}`;
+  return `${n(it.steps, 'step', 'steps')}${n(it.reads, 'read', 'reads')}${it.thinkTokens ? ` · ~${it.thinkTokens.toLocaleString('en-US')} thinking tokens` : ''}${it.session ? ` · ↓ ${fmtTok(it.session)} tokens this session` : ''}${it.models ? ` · models ${it.models}` : ''}${it.reread ? ` · ${it.reread}` : ''}`;
 }
 
 export function Item({ it, width, model, cwd, loaded, start }) {

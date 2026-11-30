@@ -48,6 +48,26 @@ export function reusedWords(k) {
   return `reused ${compactTok(k.kept)} of ${compactTok(prompt)}`;
 }
 
+// How much of a prompt the service read that it had held already (30 Nov 2026: on hearth 91 of 108 minutes of
+// reading in eleven days were such reads): what it read (the prompt less what it reused) past what was new since
+// the model's last reply. 0 for an ordinary step and for a reply with no counts. The app's count of what is new
+// and the service's differ a little, the model's own last reply is read again where its thinking is dropped, and
+// a thought kept at the thinking cap comes back as text (up to 4.5k tokens), so only a real stretch counts: over
+// 6,000 tokens, a tenth of the prompt, and a third of what was new.
+export function readAgain({ kept, prompt, fresh = 0 } = {}) {
+  if (!Number.isFinite(kept) || !Number.isFinite(prompt)) return 0;
+  const isNew = Number.isFinite(fresh) ? fresh : 0;
+  const extra = prompt - kept - isNew;
+  return extra > Math.max(6000, prompt * 0.1, isNew * 0.3) ? Math.round(extra) : 0;
+}
+
+// A request's read-agains for its end line: "read again 2× (5 min)", "read again 1× (48 s)"; undefined for none.
+export function rereadWords(n, secs = 0) {
+  if (!(n > 0)) return undefined;
+  const took = secs >= 90 ? ` (${Math.round(secs / 60)} min)` : secs >= 1 ? ` (${Math.round(secs)} s)` : '';
+  return `read again ${n}×${took}`;
+}
+
 // One reply or side call. start and end: Date.now() values. fresh: the tokens added to the conversation since
 // the model's last reply (the tool results and notes, not its own reply), all a perfect cache would read.
 // kept: tokens the service reused of this prompt (Ollama, llama.cpp, Claude); omitted when it sent no count.

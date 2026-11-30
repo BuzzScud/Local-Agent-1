@@ -114,29 +114,39 @@ test('each request says what the top of its prompt was: the same tools and instr
 });
 
 // Between messages (agent-room.mjs tidyBetween): elsewhere from 60% of the memory, where a service reads the tidied
-// conversation while you read; on hearth only at Trim at, and a tidy that changed it is read ahead even after an answer
-// that didn't think (that day 42 older runs of one command, about 28k tokens, were dropped at 55% and nothing read it ahead).
-test('on hearth the conversation is tidied between messages only at Trim at, and what it changed is read ahead', async () => {
-  const { tokensOf } = await import('../src/agent/agent-said.mjs');
+// conversation while you read; on hearth only when nearly full, and then only older copies (no-rereads.test.mjs). A tidy
+// that changed it is read ahead even after an answer that didn't think (3 Dec 2026: 42 older runs of one command, about
+// 28k tokens, were dropped between messages and nothing read it ahead, so the next message waited for the whole read).
+test('on hearth a tidy between messages that changed the conversation says so, and what it changed is read ahead', async () => {
+  const { BETWEEN_LATE, LATE_AT, tokensOf } = await import('../src/agent/agent-said.mjs');
   const url = 'http://127.0.0.1:9/kept-tidy';
   setEndpoint(url, { remote: true, kind: 'ollama', ollama: true, hearth: true, model: 'hearth' });
+  const cmd = 'grep -rn "seats" web/src/employee';
   const fill = (a, share) => {
-    a.messages.push({ role: 'user', content: 'read the notes' }, { role: 'assistant', content: 'Reading.' });
+    a.messages.push({ role: 'user', content: 'find the seats' });
     const each = Math.floor((a.ctx * share * 3.6) / 6);
-    for (let i = 0; i < 6; i++) a.messages.push({ role: 'tool', content: `${i}`.padEnd(each, 'x'), tool_call_id: `c${i}` });
+    for (let i = 0; i < 6; i++) {
+      a.messages.push({ role: 'assistant', content: '', tool_calls: [{ id: `c${i}`, type: 'function', function: { name: 'Bash', arguments: JSON.stringify({ command: cmd }) } }] });
+      a.messages.push({ role: 'tool', content: `run ${i}: `.padEnd(each, 'x'), tool_call_id: `c${i}` });
+    }
+    a.messages.push({ role: 'assistant', content: 'Found them.' });
     a.ctxUsed = Math.round(a.ctx * share) - a.messages.slice(-2).reduce((n, m) => n + tokensOf(m.content), 0);
-    a.turn = { requestMsg: a.messages[1] };
+    a.turn = { requestMsg: a.messages[0] };
   };
-  const make = () => new Agent({ url, model: MODELS[DEFAULT_MODEL], cwd: realpathSync(tmpdir()), system: 'x', ctx: 100000, thinking: false, memory: false });
-  const trimmed = (a) => a.messages.filter((m) => String(m.content).startsWith('[older output removed')).length;
-  const early = make();
-  fill(early, 0.66);
-  expect(await early.tidyBetween()).toBe(false);
-  expect(trimmed(early)).toBe(0);
+  const make = () => new Agent({ url, model: { ...MODELS[DEFAULT_MODEL], remote: { model: 'hearth' } }, cwd: realpathSync(tmpdir()), system: 'x', ctx: 100000, thinking: false, memory: false });
+  const dropped = (a) => a.messages.filter((m) => String(m.content).startsWith('[older output removed')).length;
+  // Not yet nearly full (66%, and at Trim at's 82%): nothing changes, nothing to read ahead.
+  for (const share of [0.66, 0.82]) {
+    const early = make();
+    fill(early, share);
+    expect(await early.tidyBetween()).toBe(false);
+    expect(dropped(early)).toBe(0);
+  }
+  // Nearly full, with older runs of the same command to drop: they go, and it says it changed the conversation.
   const late = make();
-  fill(late, 0.82);
+  fill(late, LATE_AT - BETWEEN_LATE + 0.02);
   expect(await late.tidyBetween()).toBe(true);
-  expect(trimmed(late)).toBeGreaterThan(0);
+  expect(dropped(late)).toBeGreaterThan(0);
   // read ahead: forced, it goes though the answer didn't think; not forced, as before
   const was = process.env.AGENTIC_WARM_NEXT;
   process.env.AGENTIC_WARM_NEXT = 'on';
