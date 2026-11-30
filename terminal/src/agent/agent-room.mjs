@@ -1,12 +1,13 @@
 // The Agent's room in memory (agent.mjs): what the conversation takes, trimming it, dropping older
 // copies, notes when memory fills, and starting again from them.
 // Its methods are put on Agent.prototype by agent.mjs, so this is the Agent: every this.x() is the agent's own.
+import { endpointOf } from '../../../models/index.mjs';
 import { streamChat } from './client.mjs';
 import { plainRead, resolvePath, toolNameOf } from './tools.mjs';
 import { basename, relative } from 'node:path';
 import { SeenFiles } from './seen.mjs';
-import { replyTiming } from './timing.mjs';
-import { AUTO, CALL_STOPS, CUT_MARK, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
+import { replyTiming, keptOf } from './timing.mjs';
+import { AUTO, BETWEEN_LATE, CALL_STOPS, CUT_MARK, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
 
 export class RoomPart {
   // How full a request may get before it tidies (agent-said.mjs LATE_AT): Trim at, or later.
@@ -14,7 +15,16 @@ export class RoomPart {
 
   // Between messages (agent-work.mjs, before the read-ahead): what tidying it needs, now, while you read; no
   // notes and no summary here (they cost a model call and start the conversation over).
-  tidyBetween() { return this.fitContext(null, { at: Math.max(TRIM_TO + 0.05, this.trimAt - TIDY_EARLY), between: true }); }
+  // On hearth it waits until the conversation is nearly full (BETWEEN_LATE under the request's own line), and then
+  // only older copies go, and only when that frees enough (fitContext): a tidy at 60% had hearth read the
+  // conversation again to free room nobody needed yet (26 Nov 2026: 3,748 tokens freed after an answer, then 55.8k
+  // read again in 299 s). Behind its door the read-ahead may land on another server than the next message, and a
+  // run that works alone has no one reading; one Ollama service still reads the tidied conversation while you read.
+  lateTidy() { return Boolean(endpointOf(this.url)?.hearth); }
+  tidyBetween() {
+    const at = this.lateTidy() ? this.roomAt - BETWEEN_LATE : Math.max(TRIM_TO + 0.05, this.trimAt - TIDY_EARLY);
+    return this.fitContext(null, { at, between: true });
+  }
 
   // What the conversation holds now, the two newest messages counted (they
   // may not be in ctxUsed yet).
@@ -85,21 +95,37 @@ export class RoomPart {
     // On a model on another machine, older copies go first (dropSuperseded): what the conversation holds a
     // newer copy of frees room and loses nothing, where notes start the conversation over and the model reads
     // its files again. Only when that leaves real room (8% of the memory); else the notes, as before.
-    if (this.model?.remote) {
+    // What it would free is worked out before anything is changed (30 Nov 2026): a changed old message is read
+    // again from there on, and a drop that freed too little went on to the notes anyway, so the notes were written
+    // in a conversation the service had to read again first, and then it started over from them (hearth, 26 and
+    // 27 Nov: 6,821 and 7,208 tokens dropped, then 275 s and 302 s of reading for 200 words of notes). Too little:
+    // the conversation stays as the service holds it and the notes come first; the copies go only if no notes can
+    // come, or none came. Between messages on hearth nothing else is worth a whole read: the next request's notes
+    // cost none.
+    const notesFit = () => !between && this.whenFull === 'notes' && restartFits && est + NOTES_ROOM + NOTES_THINK < this.ctx * 0.97;
+    let copies = false; // older copies found and left where they are, for now
+    const dropCopies = () => {
+      copies = false;
       const d = this.dropSuperseded();
-      if (d.freed) {
-        est -= d.freed;
-        this.ctxUsed = Math.max(0, this.ctxUsed - d.freed);
-        const what = [d.reads ? `${d.reads} older read${d.reads === 1 ? '' : 's'} of ${d.files} file${d.files === 1 ? '' : 's'}` : '', d.writes ? `${d.writes} older version${d.writes === 1 ? '' : 's'} it wrote` : '', d.runs ? `${d.runs} older run${d.runs === 1 ? '' : 's'} of the same command` : ''].filter(Boolean).join(', ');
-        this.emit('note', { text: `Memory: dropped what it has a newer copy of (${what}), about ${d.freed.toLocaleString('en-US')} tokens${between ? ', between messages' : ''}.`, tone: 'dim' });
-        if (est + room < cap * (at - 0.08)) return;
-      }
+      if (!d.freed) return;
+      est -= d.freed;
+      this.ctxUsed = Math.max(0, this.ctxUsed - d.freed);
+      this.changedOld = 'older copies were dropped';
+      const what = [d.reads ? `${d.reads} older read${d.reads === 1 ? '' : 's'} of ${d.files} file${d.files === 1 ? '' : 's'}` : '', d.writes ? `${d.writes} older version${d.writes === 1 ? '' : 's'} it wrote` : '', d.runs ? `${d.runs} older run${d.runs === 1 ? '' : 's'} of the same command` : ''].filter(Boolean).join(', ');
+      this.emit('note', { text: `Memory: dropped what it has a newer copy of (${what}), about ${d.freed.toLocaleString('en-US')} tokens${between ? ', between messages' : ''}.`, tone: 'dim' });
+    };
+    if (this.model?.remote) {
+      const would = this.dropSuperseded({ dry: true }).freed;
+      if (would && est - would + room < cap * (at - 0.08)) { dropCopies(); return; }
+      if (between && this.lateTidy()) return;
+      if (would) { if (notesFit()) copies = true; else dropCopies(); }
     }
     // Notes first. Emptying old output makes the model read again everything
     // after it (measured: 186 to 261 s each time, up to half of a long try).
     // Its notes are written in the conversation it already holds, so only
     // the notes themselves are read afterwards.
-    if (!between && this.whenFull === 'notes' && restartFits && est + NOTES_ROOM + NOTES_THINK < this.ctx * 0.97 && await this.notesInPlace(signal)) return;
+    if (notesFit() && await this.notesInPlace(signal)) return;
+    if (copies) dropCopies();
     let freed = 0;
     // Old thinking first: every step before the newest KEEP_THOUGHTS keeps
     // only its cause/fix lines (keyLines); the rest served its step already.
@@ -123,7 +149,7 @@ export class RoomPart {
     }
     est -= freed;
     this.ctxUsed = Math.max(0, this.ctxUsed - freed);
-    if (freed) this.emit('note', { text: `Trimmed old tool output to save memory (about ${freed.toLocaleString()} tokens${between ? ', between messages' : ''}).`, tone: 'dim' });
+    if (freed) { this.changedOld = 'old tool output was trimmed'; this.emit('note', { text: `Trimmed old tool output to save memory (about ${freed.toLocaleString()} tokens${between ? ', between messages' : ''}).`, tone: 'dim' }); }
     if (!between && restartFits && est + room >= cap * this.fullAt) await this.compact(signal);
   }
 
@@ -135,7 +161,8 @@ export class RoomPart {
   //  - an older output of a command it ran again later, word for word.
   // The newest two outputs, a kept error and anything short stay. A dropped output starts as the trim's own
   // does ("[older output removed"), so a Read of it later is given the text again, not pointed back to it.
-  dropSuperseded() {
+  // dry: what it would free, with nothing changed (fitContext decides on that before it touches a message).
+  dropSuperseded({ dry = false } = {}) {
     const calls = new Map();
     for (const m of this.messages) {
       if (m.role !== 'assistant') continue;
@@ -180,7 +207,7 @@ export class RoomPart {
           const said = file ? `an older copy of ${relative(this.cwd, file) || basename(file)}; its text is further down` : `an earlier run of ${cmd.split('\n')[0].slice(0, 80)}; its newest run is further down`;
           const stub = `${STUB} to save space: ${said}]`;
           out.freed += Math.max(0, tokensOf(t) - tokensOf(stub));
-          m.content = stub;
+          if (!dry) m.content = stub;
           if (file) { out.reads++; files.add(file); } else out.runs++;
           continue;
         }
@@ -198,7 +225,7 @@ export class RoomPart {
             const stub = '[an older version of this file, removed to save space: it was written or read whole again later]';
             out.freed += Math.max(0, tokensOf(c.args.content) - tokensOf(stub));
             const slim = { ...c.args, content: stub };
-            c.f.arguments = typeof c.f.arguments === 'string' ? JSON.stringify(slim) : slim;
+            if (!dry) c.f.arguments = typeof c.f.arguments === 'string' ? JSON.stringify(slim) : slim;
             out.writes++;
           } else if (landed) laterWrite.add(file);
         }
@@ -240,6 +267,12 @@ export class RoomPart {
       for await (const ev of notesCall(this.tools())) {
         if (ev.type === 'text') summary += ev.text;
         if (ev.type === 'tool') called = true;
+        // The notes are written in the conversation the service holds, so nothing but their request is new: a long
+        // read here is the conversation read again, and is said (agent-model.mjs noteReadAgain).
+        if (ev.type === 'done') {
+          const k = keptOf({ usage: ev.usage, timings: ev.timings });
+          if (k) this.noteReadAgain({ known: true, fresh: tokensOf(ask) + 60, kept: k.kept, prompt: k.prompt, readSecs: Number.isFinite(ev.timings?.prompt_ms) ? ev.timings.prompt_ms / 1000 : 0, door: ev.served?.door ?? null });
+        }
       }
       // A model that answers with a tool call (Ollama does not hold it to toolChoice 'none'; gpt-oss's notes came
       // out empty every time, 4 Oct 2026) is asked once more with no tools: one more read of the conversation.
