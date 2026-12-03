@@ -20,7 +20,7 @@ import { openJumpBox as jumpBox, jumpKey } from './jump-box.mjs';
 import { Loops } from './loops.mjs';
 import { loopsLine } from './loops-draw.mjs';
 import { modelWithLimits } from './limits.mjs';
-import { IDLE, remoteConfOf } from './app-common.mjs';
+import { IDLE, remoteConfOf, windowRemote } from './app-common.mjs';
 import { remoteNote } from './start-notes.jsx';
 import { readServers } from './mcp-store.mjs';
 import { offerHearthTools } from './hearth-tools.mjs';
@@ -32,6 +32,8 @@ export function remotePart(self) {
     if (!atStart && (self.S.current.live !== IDLE || self.agent.busy)) { self.push({ type: 'note', text: 'Agentic Coder is in the middle of a reply. Let it finish (or press esc), then switch.', tone: 'warn' }); return false; }
     if (!scope && !atStart && self.mainMoves(r)) { self.remoteRef.current.pendingScope = r; self.openChoice('remote-scope'); return false; }
     self.remoteRef.current.pendingScope = null;
+    // The service this window tries now (windowRemote): "Try again" and a reconnect come back here.
+    self.remoteRef.current.tried = remoteConfOf(r);
     const before = { model: self.model, server: self.serverRef.current };
     if (!self.model.remote) self.localModelRef.current = self.model;
     const was = self.remoteRef.current.conn;
@@ -153,21 +155,23 @@ export function remotePart(self) {
   };
   // The remote stopped answering in the middle of a reply: connect again once
   // (a new tunnel, say). If it cannot be reached, the reply stops and you are asked.
+  // Again to this window's own service (windowRemote), never to the one saved since.
   const reconnect = async () => {
+    const r = windowRemote(self) ?? DEFAULT_REMOTE;
     self.remoteRef.current.conn?.stop();
     self.remoteRef.current.conn = null;
     self.setRemoteState('reconnecting');
     try {
-      const conn = await connectRemote(self.settings.remote ?? DEFAULT_REMOTE);
+      const conn = await connectRemote(r);
       self.remoteRef.current.conn = conn;
       self.agent.url = conn.url;
       self.setRemoteState('on');
-      self.push({ type: 'note', text: `Connected to the remote again (${remoteLabel(self.settings.remote)}).`, tone: 'dim' });
+      self.push({ type: 'note', text: `Connected to the remote again (${remoteLabel(r)}).`, tone: 'dim' });
     } catch (e) {
       self.setRemoteState('down');
       self.remoteRef.current.why = e.message;
       setTimeout(() => self.openChoice('remote-down'), 0);
-      throw new Error(`the remote model at ${remoteLabel(self.settings.remote)} stopped answering: ${e.message}`);
+      throw new Error(`the remote model at ${remoteLabel(r)} stopped answering: ${e.message}`);
     }
   };
   // The form opens on the service in use in this window (This Mac when none is),
@@ -559,7 +563,7 @@ export function remotePart(self) {
   // do), the pick is kept for next time, and the agent goes on with it. Throws when it does not answer.
   const useServiceModel = async (id) => {
     const before = self.remoteRef.current.conn;
-    const r = { ...self.settings.remote, model: id };
+    const r = { ...(windowRemote(self) ?? self.settings.remote), model: id };
     const conn = await connectRemote(r, { serviceSize: true });
     // The same address (http): its endpoint now names the new model. A tunnel of its own (ssh): the old one closes.
     if (before && before.url !== conn.url) before.stop();

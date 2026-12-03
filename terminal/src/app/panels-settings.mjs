@@ -13,6 +13,7 @@ import { VERSION, MODE_OPTIONS } from './help.mjs';
 import { memoryDirs, readFacts } from '../agent/facts.mjs';
 import { rulesList } from './rules.mjs';
 import { saveSettings } from './store.mjs';
+import { windowRemote } from './app-common.mjs';
 import { settingsValue, changePermissions } from './perms.mjs';
 import { readInstructions } from '../agent/instructions.mjs';
 
@@ -148,7 +149,7 @@ export function panelsSettings(self, own) {
       return;
     }
     if (id === 'remote-down') {
-      if (value === 'retry') self.useRemote(self.settings.remote);
+      if (value === 'retry') self.useRemote(windowRemote(self, { tried: true }) ?? self.settings.remote);
       else if (value === 'local') self.useLocal({ note: 'This window uses the model on this Mac for now; /remote is still on for the next start.', load: true });
       else self.openRemoteForm();
       return;

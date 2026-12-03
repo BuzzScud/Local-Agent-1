@@ -14,7 +14,7 @@ import { loadSettings, saveService } from './store.mjs';
 import { startModeFor } from './perm-store.mjs';
 import { modeWord } from './perms.mjs';
 import { modelWithLimits, readLimits, OWN_ROWS, ownOf, limitChanges, applyLimits } from './limits.mjs';
-import { tildeOf, IDLE, exited, BIG_WORDS } from './app-common.mjs';
+import { tildeOf, IDLE, exited, BIG_WORDS, windowRemote } from './app-common.mjs';
 
 export function modelPart(self) {
   // /model's Effort row is the highlighted model's own levels (1 Oct 2026: K2 Horizon and Bonsai have Medium, Gemma
@@ -246,7 +246,7 @@ export function modelPart(self) {
     if (id === 'remote-down') {
       const local = self.localModelRef.current ?? modelById(self.settings.model) ?? MODELS[DEFAULT_MODEL];
       const why = self.remoteRef.current.why ?? 'it did not answer';
-      return { title: `The remote model is not answering · ${remoteLabel(self.settings.remote)}`, blurb: `${why[0].toUpperCase()}${why.slice(1)}. Nothing loads on this Mac unless you pick it.`, what: 'the remote', current: null, options: [
+      return { title: `The remote model is not answering · ${remoteLabel(windowRemote(self, { tried: true }) ?? self.settings.remote)}`, blurb: `${why[0].toUpperCase()}${why.slice(1)}. Nothing loads on this Mac unless you pick it.`, what: 'the remote', current: null, options: [
         { id: 'retry', label: 'Try again', note: 'connect to it again' },
         { id: 'local', label: `Use ${local.name} on this Mac for now`, note: `loads it here (about ${Math.round((local.bytes ?? 7e9) / 1e9)} GB); the remote stays on for next time` },
         { id: 'edit', label: 'Open /remote', note: 'change the address, the key or how it connects' },

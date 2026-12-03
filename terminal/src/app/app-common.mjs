@@ -3,7 +3,7 @@
 import { homedir } from 'node:os';
 import { existsSync, statSync } from 'node:fs';
 import { resolvePath } from '../agent/tools.mjs';
-import { liveUsers, stopServer, scanServers } from '../../../models/index.mjs';
+import { liveUsers, stopServer, scanServers, sourceOf } from '../../../models/index.mjs';
 import { droppedFiles, ATTACH_TOKEN } from '../agent/images.mjs';
 import { isImage, isPdf, preparedImage, pdfText } from '../tools/media.mjs';
 import { readFile } from '../tools/read.mjs';
@@ -51,6 +51,27 @@ export function letGo(srv) {
 // A remote's settings as a window keeps them for its after-close memory save: everything but a key
 // typed in (the key itself stays in the Keychain; `key` says only whether there is one).
 export const remoteConfOf = (r) => (r ? { ...r, key: Boolean(r.key) } : null);
+
+// The service this window is on (3 Dec 2026, the owner: "fix this asap"): a window on hearth lost its connection
+// mid-reply, and connecting again went to the Claude API, the service another window had saved since, with
+// hearth's model names (Claude: "credit balance is too low", then 404 "model: hearth-2b"). Connecting again, a
+// model switch on the service and "Try again" go to the window's own service: the one it connected with
+// (agent.remoteConf), else the one it last tried (remoteRef.tried), and only then the saved one.
+// tried first: "Try again" after a connect that failed retries that one. Its settings are the newest saved for that
+// service (the saved one in use when it is the same service, else its entry in `remotes`: a model's context or own
+// settings saved since the connect), on the model the window is on; with none saved, the window's own record.
+export const windowRemote = (self, { tried = false } = {}) => {
+  const conf = self?.agent?.remoteConf ?? null;
+  const last = self?.remoteRef?.current?.tried ?? null;
+  const own = tried ? last ?? conf : conf ?? last;
+  const saved = self?.settings?.remote ?? null;
+  if (!own) return saved;
+  // The same service: its kind of service, address and port, not only its name (another window may have pointed that
+  // name at another address since).
+  const sameAs = (x) => Boolean(x) && sourceOf(x) === sourceOf(own) && x.kind === own.kind && (x.address ?? '') === (own.address ?? '') && (x.port ?? null) === (own.port ?? null);
+  const same = [saved, self?.settings?.remotes?.[sourceOf(own)]].find(sameAs) ?? null;
+  return same ? { ...same, model: own.model ?? same.model } : own;
+};
 
 // "@path" in a prompt attaches that file for the model.
 // @picture.png and @doc.pdf too: a picture is attached as a picture (images), a
