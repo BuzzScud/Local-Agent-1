@@ -5,6 +5,7 @@ import { streamChat } from './client.mjs';
 import { plainRead, resolvePath, toolNameOf } from './tools.mjs';
 import { basename, relative } from 'node:path';
 import { SeenFiles } from './seen.mjs';
+import { pairedResults } from './tool-ids.mjs';
 import { replyTiming } from './timing.mjs';
 import { AUTO, CALL_STOPS, CUT_MARK, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
 
@@ -136,6 +137,8 @@ export class RoomPart {
   // The newest two outputs, a kept error and anything short stay. A dropped output starts as the trim's own
   // does ("[older output removed"), so a Read of it later is given the text again, not pointed back to it.
   dropSuperseded() {
+    // Each call by itself (not by its id: a conversation saved before 3 Dec 2026 may hold one id many times,
+    // tool-ids.mjs), and each result with the call it answers, by order (pairedResults).
     const calls = new Map();
     for (const m of this.messages) {
       if (m.role !== 'assistant') continue;
@@ -143,9 +146,10 @@ export class RoomPart {
         const f = tc.function ?? tc;
         let args = null;
         try { args = typeof f.arguments === 'string' ? JSON.parse(f.arguments || '{}') : f.arguments; } catch { /* a call that did not parse had no result worth keeping track of */ }
-        if (args && typeof args === 'object') calls.set(tc.id, { name: toolNameOf(f.name, this.way), args, f });
+        if (args && typeof args === 'object') calls.set(tc, { name: toolNameOf(f.name, this.way), args, f });
       }
     }
+    const paired = pairedResults(this.messages);
     const STUB = '[older output removed';
     const text = (m) => (typeof m.content === 'string' ? m.content : '');
     const abs = (p) => { try { return resolvePath(this.cwd, String(p)).abs; } catch { return null; } };
@@ -162,11 +166,11 @@ export class RoomPart {
     const laterRun = new Set(); // command → ran again later
     const out = { freed: 0, reads: 0, files: 0, writes: 0, runs: 0 };
     const files = new Set();
-    const resultOf = new Map(this.messages.filter((m) => m.role === 'tool').map((m) => [m.tool_call_id, m]));
+    const resultOf = new Map([...paired].map(([res, { call }]) => [call, res]));
     for (let i = this.messages.length - 1; i > 0; i--) {
       const m = this.messages[i];
       if (m.role === 'tool') {
-        const c = calls.get(m.tool_call_id);
+        const c = calls.get(paired.get(m)?.call);
         const t = text(m);
         // Not a copy of anything: dropped already, or the line that points back to an earlier Read.
         if (!c || !t || t.startsWith(STUB) || t.startsWith('You already read')) continue;
@@ -189,11 +193,11 @@ export class RoomPart {
         else if (!file && cmd && !m.keep && !/^(blocked|Nothing ran|The user said no)/i.test(t) && !/is outside the project folder/.test(t.slice(0, 200))) laterRun.add(cmd);
       } else if (m.role === 'assistant' && i < this.messages.length - 2) {
         for (const tc of [...(m.tool_calls ?? [])].reverse()) {
-          const c = calls.get(tc.id);
+          const c = calls.get(tc);
           if (c?.name !== 'Write' || typeof c.args.path !== 'string' || typeof c.args.content !== 'string') continue;
           const file = abs(c.args.path);
           if (!file) continue;
-          const landed = /^(Created|Updated) /.test(text(resultOf.get(tc.id) ?? {}));
+          const landed = /^(Created|Updated) /.test(text(resultOf.get(tc) ?? {}));
           if (c.args.content.length > 1200 && (laterWrite.has(file) || laterRead.get(file)?.has('whole'))) {
             const stub = '[an older version of this file, removed to save space: it was written or read whole again later]';
             out.freed += Math.max(0, tokensOf(c.args.content) - tokensOf(stub));

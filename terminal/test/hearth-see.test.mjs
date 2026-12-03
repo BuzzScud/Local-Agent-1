@@ -88,16 +88,12 @@ test('on hearth, a reply that thinks past its step\'s cap keeps the thought, act
   } finally { dropEndpoint?.(svc.url); await svc.close?.(); }
 });
 
-// 25 Nov 2026: a busy server wrote 1 token a second; the step thought for 4 minutes with 192 tokens, 17 minutes short of its cap.
-test('on hearth, a step that thinks past its time is stopped by the clock though far under its token cap; elsewhere the clock is not used', async () => {
-  const { hearthThinkSecs, HEARTH_STEP_SECS, HEARTH_PLAN_SECS } = await import('../src/agent/agent-model.mjs');
-  expect([HEARTH_STEP_SECS, HEARTH_PLAN_SECS]).toEqual([60, 90]);
-  expect([hearthThinkSecs(false, {}), hearthThinkSecs(true, {})]).toEqual([60, 90]);
-  expect([hearthThinkSecs(false, { AGENTIC_HEARTH_THINK_SECS: '20' }), hearthThinkSecs(true, { AGENTIC_HEARTH_THINK_SECS: '20' })]).toEqual([20, 30]);
-  expect(hearthThinkSecs(true, { AGENTIC_HEARTH_THINK_SECS: '0' })).toBe(0);
-  expect(hearthThinkSecs(false, { AGENTIC_HEARTH_THINK_SECS: 'soon' })).toBe(60);
+// 3 Dec 2026 (the owner's pick "Time rules fit hearth"): on hearth the app no longer cuts a step by the clock nor at 1,024
+// tokens, and never turns thinking off half-way through a request; hearth's door holds each step's thinking. Until then a
+// step cut on a busy server ended hearth's job, and the step asked again read the whole conversation on another server.
+test('on hearth a step that thinks slowly is left to finish (no clock, no step cap) and thinking is never turned off half-way; the model\'s budget still guards a runaway', async () => {
   const was = process.env.AGENTIC_HEARTH_THINK_SECS;
-  // 4,000 characters of thinking (about 1.1k tokens, under the plan's 1.6k) written over 30 ms or more.
+  // 4,000 characters of thinking (about 1.1k tokens: past the old 1,024 step cap, under the model's 4,096) written over 30 ms or more.
   const run = async (hearth) => {
     const svc = await fakeOllama({ overthink: 4000 });
     setEndpoint(svc.url, { remote: true, kind: 'openai', ollama: true, hearth, thinks: true, model: 'coder:30b', numCtx: 65536, keepAlive: -1, free: true });
@@ -106,23 +102,27 @@ test('on hearth, a step that thinks past its time is stopped by the clock though
       const notes = [];
       a.on('note', (e) => notes.push(e.text));
       expect(await a.send('hello')).toBe('done');
-      return { notes, chats: svc.seen.filter((x) => x.path === '/api/chat').map((x) => x.body) };
+      return { a, notes, chats: svc.seen.filter((x) => x.path === '/api/chat').map((x) => x.body) };
     } finally { dropEndpoint?.(svc.url); await svc.close?.(); }
   };
   try {
+    // The old switch for the clock does nothing now.
     process.env.AGENTIC_HEARTH_THINK_SECS = '0.004';
     const onHearth = await run(true);
-    expect(onHearth.chats.map((b) => Boolean(b.think))).toEqual([true, false]);
-    expect(String(onHearth.chats[1].messages.at(-1).content)).toContain('Your thinking for this step reached its limit');
-    expect(String(onHearth.chats[1].messages.at(-1).content)).toContain('Part 0:');
-    expect(onHearth.notes.some((t) => /Thought for this step's \d+ seconds \(the server is writing slowly: \d+ tokens in \d+ s\): the thought is kept/.test(t))).toBe(true);
-    // The clock off: the same reply is under its token cap, so it is left to finish.
-    process.env.AGENTIC_HEARTH_THINK_SECS = '0';
-    expect((await run(true)).chats.map((b) => Boolean(b.think))).toEqual([true]);
-    // Another service has no clock.
-    process.env.AGENTIC_HEARTH_THINK_SECS = '0.004';
+    expect(onHearth.chats.map((b) => Boolean(b.think))).toEqual([true]);
+    expect(onHearth.notes.some((t) => /Thought for this step|this step's limit/.test(t))).toBe(false);
     expect((await run(false)).chats.map((b) => Boolean(b.think))).toEqual([true]);
   } finally { if (was === undefined) delete process.env.AGENTIC_HEARTH_THINK_SECS; else process.env.AGENTIC_HEARTH_THINK_SECS = was; }
+  // Past half the request's time: thinking stays on on hearth; on another Ollama service it is turned off, as before.
+  const svc = await fakeOllama();
+  const other = await fakeOllama();
+  setEndpoint(svc.url, { remote: true, kind: 'openai', ollama: true, hearth: true, thinks: true, model: 'coder:30b', numCtx: 65536, free: true });
+  setEndpoint(other.url, { remote: true, kind: 'openai', ollama: true, thinks: true, model: 'coder:30b', numCtx: 65536, free: true });
+  try {
+    const late = (url) => { const a = new Agent({ url, model: { ...local, thinkingBudget: 4096, remote: { model: 'coder:30b' } }, cwd: dir, system: 'x', memory: false, flows: false, mode: 'bypass', way: 'model', hooks: [], thinking: true, ctx: 65536, thinkBudgetSecs: 10 }); a.requestStarted = Date.now() - 6000; a.turn = { errorsInRow: 0 }; return a; };
+    expect(late(svc.url).serviceSteppedDown()).toBe(false);
+    expect(late(other.url).serviceSteppedDown()).toBe(true);
+  } finally { dropEndpoint?.(svc.url); dropEndpoint?.(other.url); await svc.close?.(); await other.close?.(); }
 });
 
 test("the screen's speed for a call still being written is the usual one, never a one-token reply's", async () => {
@@ -242,12 +242,9 @@ test('on hearth a Write that would cut a page to under half its lines is turned 
   } finally { dropEndpoint?.(svc.url); dropEndpoint?.(other.url); await svc.close?.(); await other.close?.(); }
 });
 
-// Short steps on hearth (21 Nov 2026, the owner: "make it think short, write, do commands, then think again … like claude";
-// picks: about a minute a step, a plan you can see first). The cap a step thinks to, the note with each request, and the
-// reading time the window uses to tell reading from writing.
-test('on hearth a request\'s first step may think about 90 s for its plan, every later step about a minute; elsewhere the model\'s budget', async () => {
-  const { HEARTH_STEP_THINK, HEARTH_PLAN_THINK } = await import('../src/agent/agent-model.mjs');
-  expect([HEARTH_PLAN_THINK, HEARTH_STEP_THINK]).toEqual([1600, 1024]);
+// The thinking meter on hearth (3 Dec 2026): the model's own budget, as on any Ollama service (until then 1,600 for a
+// request's first step and 1,024 for the others); a budget under it wins.
+test('on hearth every step\'s thinking meter is the model\'s budget, as elsewhere; a smaller budget wins', async () => {
   const svc = await fakeOllama();
   const other = await fakeOllama();
   setEndpoint(svc.url, { remote: true, kind: 'openai', ollama: true, hearth: true, thinks: true, model: 'coder:30b', numCtx: 65536, free: true });
@@ -259,14 +256,12 @@ test('on hearth a request\'s first step may think about 90 s for its plan, every
     await a.send('hello');
     a.messages.push({ role: 'user', content: 'and more' });
     await a.generate();
-    expect(seen.slice(0, 1)).toEqual([1600]);
-    expect(seen.at(-1)).toBe(1024);
-    // A budget under the step's cap wins.
+    expect(seen.slice(0, 1)).toEqual([4096]);
+    expect(seen.at(-1)).toBe(4096);
     const small = new Agent({ url: svc.url, model: { ...local, thinkingBudget: 512, remote: { model: 'coder:30b' } }, cwd: dir, system: 'x', memory: false, flows: false, mode: 'bypass', way: 'model', hooks: [], thinking: true, ctx: 65536 });
     const s2 = caps(small);
     await small.send('hello');
     expect(s2[0]).toBe(512);
-    // Any other Ollama service: the model's own budget, as before.
     const b = new Agent({ url: other.url, model: { ...local, thinkingBudget: 4096, remote: { model: 'coder:30b' } }, cwd: dir, system: 'x', memory: false, flows: false, mode: 'bypass', way: 'model', hooks: [], thinking: true, ctx: 65536 });
     const s3 = caps(b);
     await b.send('hello');
@@ -349,10 +344,10 @@ test('on hearth a reply may write about 3,000 tokens past its thinking; elsewher
     const a = mk(svc.url);
     await a.send('hello');
     const sent = () => svc.seen.filter((x) => x.path === '/api/chat').map((x) => x.body.options.num_predict);
-    expect(sent()[0]).toBe(1600 + 3000); // the first step: its plan's thinking and the reply
+    expect(sent()[0]).toBe(4096 + 3000); // every step: the model's thinking budget (3 Dec 2026: no step cap on hearth) and the reply
     a.messages.push({ role: 'user', content: 'more' });
     await a.generate();
-    expect(sent().at(-1)).toBe(1024 + 3000); // a later step
+    expect(sent().at(-1)).toBe(4096 + 3000); // a later step the same
     a.thinking = false;
     await a.generate();
     expect(sent().at(-1)).toBe(3000); // no thinking: the reply alone

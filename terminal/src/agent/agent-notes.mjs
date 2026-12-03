@@ -25,7 +25,7 @@ import { endpointOf } from '../../../models/index.mjs';
 
 // How to work on hearth (21 Nov 2026, the owner: "make it think short, write, do commands, then think again … like claude"):
 // its 27b planned a whole page in its head for 10 minutes before a single step. With each request there, so the prompt above
-// it never moves. agent-model.mjs holds the thinking to about a minute a step (HEARTH_STEP_THINK).
+// it never moves. hearth's door holds each step's thinking (its key's thinking cap; agent-model.mjs, 3 Dec 2026).
 export const HEARTH_STEPS_NOTE = 'How to work here: in short steps. Think only about your next step, in a few sentences, then act with a tool; you think again after each result. Never draft a file\'s contents or a whole design in your thinking: write them with Write (a big file in parts). When the request takes several steps, first write a short plan with TodoWrite (the user sees it), then work through it one item at a time.';
 
 // hearth 3.0's working rules (22 Nov 2026, the owner: "ensure the same process and everything, is inside of the agentic

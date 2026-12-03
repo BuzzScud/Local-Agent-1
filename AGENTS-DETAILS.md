@@ -2318,10 +2318,22 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   task. Any other mode asks as before (shift+tab is the switch); settings.json `"alone": false` or `AGENTIC_ALONE=off`
   puts the questions back in Bypass too. `ALONE_NOTE` goes with the request while it holds.
 - **300 steps** (remote.mjs `HEARTH_STEPS`; limits.mjs gives a model whose start is past 120 the steps up to 300).
-- **Thinking by the clock** (agent-model.mjs `hearthThinkSecs`, `HEARTH_STEP_SECS` 60, `HEARTH_PLAN_SECS` 90,
-  `AGENTIC_HEARTH_THINK_SECS`; 0 is off): the token caps of 21 Nov are a minute only at hearth's usual 18 tokens a
-  second. From a reply's first thought (reading the conversation is not thinking), past its time the thought is kept and
-  the step acts on it with thinking off, as at the token cap. Not measured on hearth yet.
+- **Thinking by the clock** (25 Nov 2026; taken out on 3 Dec 2026, below): past 60 s of a step's thinking (90 s on a
+  request's first) the step was cut and asked again with thinking off.
+- **Thinking held by hearth, and every call's id once** (3 Dec 2026, the owner, after a 47-minute run on hearth: "is it
+  wired in correctly? audit it"; picks "Time rules fit hearth" and "Unique tool-call ids"). In that run 24 of the 47
+  minutes went on four steps that read the whole conversation again (40-58k tokens) after losing their place, one of
+  them because the app cut a slowly thinking step: the cut ended hearth's job and the step asked again read everything
+  on another server. On hearth the app now cuts no step by the clock nor at 1,024/1,600 tokens (agent-model.mjs: those
+  constants and `AGENTIC_HEARTH_THINK_SECS` are gone; the model's own budget stays as a guard against a reply that never
+  stops), and never turns thinking off half-way through a request (`serviceSteppedDown`; in that run it was off from
+  minute 7, and the model then ran about 30 near-identical searches). hearth's door holds each step's thinking (its
+  key's thinking cap, 2,048, kept by the seats' runner without cutting anything). And hearth's seat gateway numbered
+  every reply's calls from 0, so 59 of the run's 77 calls were `call_0`: the memory's tidy (`dropSuperseded`) took 30
+  outputs of different commands for older runs of the last one and removed them. `terminal/src/agent/tool-ids.mjs`:
+  a reply's calls get an id the conversation has not used (`freshIds`, agent-model.mjs), a result is paired with its
+  call by order (`pairedResults`, the tidy), and the Claude API gets every id once (`uniqueIds`, claude.mjs), so a
+  conversation saved before is right too. Tests: `tool-ids.test.mjs`, `hearth-see.test.mjs`.
 - **Claude's notes on hearth** (agent-memory.mjs `notesSent`): all of the pack may be seen there, as on the owner's own
   machine; the facts about them still follow Memory sent, and `none` is still none. The pack's own filter (sign-ins,
   servers, secrets left out) is unchanged, so a note about a server still stays out.
@@ -2337,7 +2349,7 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
 - **Tests**: `terminal/test/hearth-alone.test.mjs` (alone and own by mode and service, a question answered by the app,
   the note and the App tool on a stand-in, the notes), `permissions-self.test.mjs` (own beside self, what stays
   locked), `sandbox.test.mjs` (the same in a real sandbox), `app-tool.test.mjs` (the three commands),
-  `permissions.test.mjs` (a certificate), `hearth-see.test.mjs` (the clock, 300 steps), `skills.test.mjs` (the library).
+  `permissions.test.mjs` (a certificate), `hearth-see.test.mjs` (no clock on hearth, 300 steps), `skills.test.mjs` (the library).
 
 ## hearth's engine: three fixes from the measured runs (26 Nov 2026)
 

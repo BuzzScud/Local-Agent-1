@@ -15,6 +15,7 @@
 import { claudeSdk, claudeClient, claudeCaps } from '../../../models/index.mjs';
 import { keptImages, imageLabel } from './images.mjs';
 import { retryAfterHeader } from './busy.mjs';
+import { uniqueIds } from './tool-ids.mjs';
 import { noteLimits, capOf, noteCapped, resetOf, orgOf } from './claude-usage.mjs';
 
 // A picture as Claude takes it (a still-kept one), or a line of text for an older one.
@@ -100,6 +101,9 @@ function pairTools(msgs) {
 
 // The request (exported for the tests). drop: fields a model refused before, left out.
 export function claudeParams({ model, messages, tools, toolChoice = 'auto', thinking, effort, maxTokens, extra = {}, drop = new Set(), parallel = false }) {
+  // Every tool_use id once (tool-ids.mjs): the Claude API refuses a conversation that repeats one, and one carried
+  // over from hearth's seats may hold call_0 many times.
+  messages = uniqueIds(messages);
   const caps = claudeCaps(model);
   const system = messages.filter((m) => m.role === 'system').map((m) => textOf(m.content)).filter(Boolean).join('\n\n');
   const turns = [];

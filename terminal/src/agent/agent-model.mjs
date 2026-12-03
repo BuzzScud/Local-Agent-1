@@ -8,28 +8,22 @@ import { display } from './tools.mjs';
 import { SERVICE_REPLY } from './room.mjs';
 import { oldThinking } from '../flows/llm.mjs';
 import { replyTiming, keptOf, reusedWords } from './timing.mjs';
+import { freshIds } from './tool-ids.mjs';
 import { COOL_MS } from './profile-spill.mjs';
 import { CALL_STOPS, CALL_UNREADABLE, STEP_DOWN_CAP, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tokensOf, toolCallInText } from './agent-said.mjs';
 
 // The most of a reply's thinking kept when it passed the cap (keepPlan): about 4.5k tokens.
 const PLAN_KEEP = 16_000;
-// Short thinking on hearth, a step at a time like Claude's (21 Nov 2026, the owner: "make it think short, write, do commands,
-// then think again … until complete"; picks "about 1 minute" a step and "a plan you can see" first). In tokens at hearth's
-// usual ~18 a second: about a minute a step, about 90 s on a request's first step, for its plan. Never past the model's budget.
-export const HEARTH_STEP_THINK = 1024;
-export const HEARTH_PLAN_THINK = 1600;
-// The same limit by the clock (25 Nov 2026, the owner's pick: "thinking capped by the clock"). The token caps are a
-// minute only at hearth's usual speed: on a busy server writing 1 token a second, a step thought for 4 minutes with
-// 192 tokens, and its cap of 1,024 was 17 minutes away. Counted from the reply's first thought, so the time the
-// server spends reading the conversation is not thinking. AGENTIC_HEARTH_THINK_SECS: another limit for a step
-// (the plan's is half as long again); 0 turns the clock off.
-export const HEARTH_STEP_SECS = 60;
-export const HEARTH_PLAN_SECS = 90;
-export const hearthThinkSecs = (first, env = process.env) => {
-  const own = env.AGENTIC_HEARTH_THINK_SECS;
-  const step = own !== undefined && own !== '' && Number.isFinite(Number(own)) && Number(own) >= 0 ? Number(own) : HEARTH_STEP_SECS;
-  return first ? step * (HEARTH_PLAN_SECS / HEARTH_STEP_SECS) : step;
-};
+// Thinking on hearth is held by hearth (3 Dec 2026, the owner, after a 47-minute run: picks "Time rules fit hearth").
+// From 21 and 25 Nov the app cut a step's thinking itself, at 1,024 tokens (1,600 for a request's first step) or after
+// 60 s (90 s) of it, and asked again with thinking off. On hearth's busy shared seats that cut was what cost: the cut
+// ended hearth's job ("its client left"), the step asked again landed on another server and read the whole conversation
+// again (279 s on Pontus for 47k tokens in that run), and the thinking up to the cut was thrown away. Now no step cap
+// and no clock: hearth's door ends a step's thinking itself (its key's thinking cap, 2,048, which the seats' runner
+// keeps: it ends the thinking and answers, nothing cut), and the model's own budget (4,096) stays only as a guard
+// against a reply that never stops thinking, as on any Ollama service. Nor is thinking turned off half-way through a
+// request on hearth (serviceSteppedDown): in that run it was off from minute 7 of 47, and the model, no longer
+// thinking, ran about 30 near-identical searches.
 // What one reply on hearth may write on top of its thinking (21 Nov 2026: told to write a big file in parts, the 27b wrote a
 // 406-line page in one 4-minute call anyway). About 200 lines and under 3 minutes at its usual speed: a longer Write reaches
 // the limit, and the cut-off handling has it build the file in parts with Write's append (agent-said.mjs inParts).
@@ -87,8 +81,9 @@ export class ModelPart {
   // asked for with thinking off (about 1.3 s there for the switch). 5 Oct 2026: Qwen3.6 thought two to three
   // minutes in single steps, 12 of its 25 minutes, and ran out of time in four runs of six. Not while steps
   // are failing in a row, as above. (gpt-oss cannot stop thinking: off is its lowest level.)
+  // Never on hearth (3 Dec 2026, the note on thinking near the top of this file): its door holds each step's thinking.
   serviceSteppedDown() {
-    if (!this.thinking || !(this.thinkBudgetSecs > 0) || !this.requestStarted || oldThinking() || !endpointOf(this.url)?.ollama) return false;
+    if (!this.thinking || !(this.thinkBudgetSecs > 0) || !this.requestStarted || oldThinking() || !endpointOf(this.url)?.ollama || endpointOf(this.url)?.hearth) return false;
     if (Date.now() - this.requestStarted < this.thinkBudgetSecs * 500) return false;
     if (this.turn?.errorsInRow > 0) return false;
     if (this.steppedAt == null) {
@@ -259,12 +254,11 @@ export class ModelPart {
     // One that cannot think (a single level: a remote's None) gets no room for thinking.
     // Auto on a service: SERVICE_REPLY, the same way (its thinking and its file both fit).
     const onHearth = Boolean(endpointOf(this.url)?.hearth);
-    const hearthCap = onHearth ? ((this.turn?.steps ?? 0) === 0 ? HEARTH_PLAN_THINK : HEARTH_STEP_THINK) : Infinity;
     const own = this.turn?.roomUp || this.model?.replyTokens || (this.model?.remote?.ollama ? SERVICE_REPLY : 0);
     const thinks = thinking && (this.model?.thinkingLevels?.length ?? 2) > 1;
     const room = own ? Math.max(2048, Math.min(own, Math.floor(this.ctx * this.roomAt) - this.estNow())) : replyRoom(thinks, this.model?.thinkingBudget);
     // On hearth a reply writes at most HEARTH_REPLY_ROOM past its step's thinking (your own Reply length still wins when smaller).
-    const maxTokens = cap ?? (onHearth && !this.model?.replyTokens ? Math.min(room, HEARTH_REPLY_ROOM + (thinking ? Math.min(this.model?.thinkingBudget ?? 4096, hearthCap) : 0)) : room);
+    const maxTokens = cap ?? (onHearth && !this.model?.replyTokens ? Math.min(room, HEARTH_REPLY_ROOM + (thinking ? this.model?.thinkingBudget ?? 4096 : 0)) : room);
     this.lastRoom = maxTokens;
     // fitContext keeps the answer's 2,048 and this much thinking free: in a tight
     // memory the thinking shrinks (thinkRoom), not the answer.
@@ -304,10 +298,7 @@ export class ModelPart {
     // An Ollama service takes no thinking cap, so the app holds one itself: a reply that thinks past the
     // model's thinking budget is stopped and asked for once more with thinking off (5 Oct 2026: one reply
     // of Qwen3.6 thought for 14 minutes, 28.4k tokens, to the end of its reply room, in a 25-minute task).
-    const serviceCap = thinking && endpointOf(this.url)?.ollama ? Math.min(this.model?.thinkingBudget ?? 4096, hearthCap) : 0;
-    // On hearth the same cap by the clock (hearthThinkSecs), from the reply's first thought.
-    const clockCap = serviceCap && onHearth ? hearthThinkSecs((this.turn?.steps ?? 0) === 0) * 1000 : 0;
-    let thoughtFrom = null;
+    const serviceCap = thinking && endpointOf(this.url)?.ollama ? this.model?.thinkingBudget ?? 4096 : 0;
     // readSecs: about how long the service takes to read what is new, at its usual reading speed; past it, a reply that
     // has sent nothing on a service that sends a call whole is writing one (the window's "Writing its next step").
     this.emit('waiting', { room: maxTokens, thinkCap: !thinking ? 0 : serviceCap ? serviceCap : !this.capsThinking() ? maxTokens : this.steppedDown() ? STEP_DOWN_CAP : thinkCap ?? this.model?.thinkingBudget ?? 2048, whole: Boolean(endpointOf(this.url)?.ollama), tps: usualSpeed(this.stats?.speeds), readSecs: this.stats?.pps > 0 ? fresh / this.stats.pps : null });
@@ -328,8 +319,6 @@ export class ModelPart {
           this.emit('reasoning', { text: ev.text, all: turn.reasoning });
           if (isLooping(turn.reasoning)) { turn.looping = true; local.abort(); break; }
           if (serviceCap && turn.reasoning.length > serviceCap * 3 && tokensOf(turn.reasoning) > serviceCap) { turn.overThought = true; local.abort(); break; }
-          thoughtFrom ??= Date.now();
-          if (clockCap && Date.now() - thoughtFrom > clockCap) { turn.overThought = true; turn.overClock = Math.round((Date.now() - thoughtFrom) / 1000); local.abort(); break; }
         } else if (ev.type === 'text') {
           if (thinkEnd === null && turn.reasoning) thinkEnd = Date.now();
           turn.text += ev.text;
@@ -426,9 +415,7 @@ export class ModelPart {
       // On hearth the thought is kept and this one step acts on it with thinking off; the next step thinks again (21 Nov
       // 2026, the owner's picks: the plan kept, then "think short, write, do commands, then think again").
       if (onHearth && this.keepPlan(turn.reasoning, { first: (this.turn?.steps ?? 0) === 0 })) {
-        this.emit('note', { text: turn.overClock != null
-          ? `Thought for this step's ${Math.round(clockCap / 1000)} seconds (the server is writing slowly: ${tokensOf(turn.reasoning)} tokens in ${turn.overClock} s): the thought is kept, it acts on it now, and it thinks again after the result.`
-          : `Thought to this step's limit (${kTok(serviceCap)}): the thought is kept, it acts on it now, and it thinks again after the result.`, tone: 'dim', fold: true });
+        this.emit('note', { text: `Thought to this step's limit (${kTok(serviceCap)}): the thought is kept, it acts on it now, and it thinks again after the result.`, tone: 'dim', fold: true });
         return this.generate(signal, { retry, textOnly, maxTokens: cap, focus, noThink: true });
       }
       // And the rest of this request with it off: thinking stopped at the cap is thrown away, and a model that
@@ -437,7 +424,8 @@ export class ModelPart {
       this.emit('note', { text: `It thought past ${kTok(serviceCap)} in one reply (the service takes no thinking cap): that reply is asked for again with thinking off, and so is the rest of this request.`, tone: 'dim' });
       return this.generate(signal, { retry, textOnly, maxTokens: cap, focus, noThink: true });
     }
-    turn.calls = turn.calls.filter(Boolean).filter((c) => c.name);
+    // An id each that the conversation has not used (tool-ids.mjs: hearth's seats number every reply's calls from 0).
+    turn.calls = freshIds(turn.calls.filter(Boolean).filter((c) => c.name), this.messages);
     // Thinking written into the answer (<think>, Qwen's <|mask_start|>): it goes with the thinking.
     const leak = leakedThinking(turn.text);
     if (leak) { turn.reasoning = [turn.reasoning, leak.thought].filter(Boolean).join('\n'); turn.text = leak.text; turn.leaked = true; }
