@@ -228,13 +228,18 @@ export function requestHits(text, entries, { listed = [] } = {}) {
   // for "sales report"). The tools with the best score are named, and a server the request names
   // brings its best ones even when another server's score more.
   const score = (e) => wordsOf(e.tool).filter((w) => asked.has(w)).length;
-  const best = Math.max(0, ...on.map(score));
+  // On a server the request does not name, one word of a tool's name is not enough (3 Dec 2026, the owner's pick: "Server
+  // name or 2+ tool words"): "double check all of your work" brought hearth's check_tool, its server joined the tools,
+  // and hearth read the whole conversation again, twice. Two of its words or its whole name typed ("check tool") are.
+  const typed = (e) => new RegExp(`(^|[^a-z0-9])${e.tool.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[_\s-]+/g, '[_\\s-]?')}($|[^a-z0-9])`).test(String(text ?? '').toLowerCase());
+  const strong = (e) => score(e) >= 2 || (score(e) > 0 && typed(e));
+  const best = Math.max(0, ...on.filter(strong).map(score));
   const hits = [];
   for (const s of [...new Set(on.map((e) => e.server))]) {
     const tools = on.filter((e) => e.server === s);
     const named = wordsOf(s).some((w) => asked.has(w));
     const mine = Math.max(0, ...tools.map(score));
-    const fits = tools.filter((e) => score(e) > 0 && score(e) === (named ? mine : best));
+    const fits = tools.filter((e) => score(e) > 0 && (named ? score(e) === mine : strong(e) && score(e) === best));
     if (!fits.length && !named) continue;
     // Named with no tool that fits: a big server's first tools would be a guess, so its list is meant.
     const gated = tools.every((e) => through.has(e.name));

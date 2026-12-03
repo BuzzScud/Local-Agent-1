@@ -8,6 +8,7 @@
 //   activity/requests.jsonl       one line a finished request: the service's own figures (read, written, loading) and
 //                                 how it ended; kept to the newest REQUESTS_KEEP lines
 // Nothing here may slow a request or fail it: every write is best effort.
+import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HOME } from '../../../models/index.mjs';
@@ -77,9 +78,16 @@ export function modelsWords(list = []) {
   return [...by].sort((a, b) => num(b[0]) - num(a[0]) || (a[0] < b[0] ? -1 : 1)).map(([k, n]) => `${k} ${n}`).join(' · ');
 }
 
+// What the top of a request's prompt was, as two short fingerprints (3 Dec 2026, the owner: "the agentic coder is waiting
+// too long"): its tools and its instructions, which the servers' templates write first. A step that read the whole
+// conversation again while both are the same as the step before is the server's doing (another server, a seat given
+// away); one where either changed is the app's. Before, nothing said which.
+const short = (x) => safe(() => createHash('sha1').update(typeof x === 'string' ? x : JSON.stringify(x ?? null)).digest('hex').slice(0, 8));
+export const topOf = (tools, messages) => ({ tools: short(tools ?? []), sys: short(messages?.[0]?.role === 'system' ? messages[0].content : '') });
+
 // The stream of one request, passed through unchanged, its progress written as it goes.
 // who: 'conversation' (your conversation's own steps) or a side job's name (flows/llm.mjs `what`).
-export async function* recorded(stream, { model, url, who, messages, tools = 0, think }) {
+export async function* recorded(stream, { model, url, who, messages, tools = 0, think, top = null }) {
   const st = { id: `${process.pid}-${++seq}`, pid: process.pid, model, url, who: who ?? 'a side job', ask: who === 'conversation' ? askOf(messages) : '', tools, think: think ?? null,
     started: Date.now(), phase: 'reading', firstAt: null, thinkTok: 0, textTok: 0 };
   let last = 0;
@@ -97,7 +105,7 @@ export async function* recorded(stream, { model, url, who, messages, tools = 0, 
         noteRan({ who: st.who, asked: model, served: ev.served?.model ?? null, end });
         append({ at: new Date().toISOString(), pid: st.pid, model, ...(ev.served?.model ? { served: ev.served.model, ...(ev.served.door ? { door: ev.served.door } : {}) } : {}), who: st.who, ask: st.ask, tools, think: st.think, secs: (Date.now() - st.started) / 1000,
           readTok: t.prompt_n ?? null, readMs: t.prompt_ms ?? null, wroteTok: t.predicted_n ?? null, writeMs: t.predicted_ms ?? null, loadMs: t.load_ms ?? null,
-          thinkTok: st.thinkTok, end, ...(k ? { keptTok: k.kept, promptTok: k.prompt, reused: reusedWords(k) } : {}) });
+          thinkTok: st.thinkTok, end, ...(k ? { keptTok: k.kept, promptTok: k.prompt, reused: reusedWords(k) } : {}), ...(top ? { top } : {}) });
       }
       yield ev;
     }

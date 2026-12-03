@@ -17,7 +17,7 @@ import { splitThink } from './think-tags.mjs';
 import { withBusyRetry, retryAfterHeader, isBusy } from './busy.mjs';
 import { noteServed, noteSpill } from './profile-meters.mjs';
 import { recordSpend } from './spend.mjs';
-import { recorded } from './activity.mjs';
+import { recorded, topOf } from './activity.mjs';
 import { qwenRawFits, renderQwen35, callOpening } from './qwen-raw.mjs';
 
 // What only llama.cpp's server reads: the slot, its prompt cache, the
@@ -271,9 +271,10 @@ async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking,
     // here, since each new job from a key took the running one's place there.
     // use.side: a helper's step on the conversation's own model (a run held on one server, agent.mjs hearthUse) is one too.
     const side = Boolean(ep.hearth) && (!conversation || Boolean(use?.side) || Boolean(use?.model && use.model !== endpointOf(url)?.model));
-    const make = () => streamOllama({ url, ep, side, messages: ownStartOn(ep) ? ownStart(messages, conversation) : messages, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra });
+    const sent = ownStartOn(ep) ? ownStart(messages, conversation) : messages;
+    const make = () => streamOllama({ url, ep, side, messages: sent, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra });
     const stream = !ep.hearth ? make() : ep.hearthSizes?.length ? (side ? withTurn(`${url} side`, HEARTH_SIDE_JOBS, signal, make) : make()) : withTurn(url, 1, signal, make);
-    yield* recorded(stream, { model: ep.model, url, who: conversation ? 'conversation' : what, messages, tools: tools?.length ?? 0, think: Boolean(thinking) });
+    yield* recorded(stream, { model: ep.model, url, who: conversation ? 'conversation' : what, messages, tools: tools?.length ?? 0, think: Boolean(thinking), top: topOf(tools, sent) });
     return;
   }
   let body = {

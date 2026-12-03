@@ -1,6 +1,7 @@
 // The Agent's room in memory (agent.mjs): what the conversation takes, trimming it, dropping older
 // copies, notes when memory fills, and starting again from them.
 // Its methods are put on Agent.prototype by agent.mjs, so this is the Agent: every this.x() is the agent's own.
+import { endpointOf } from '../../../models/index.mjs';
 import { streamChat } from './client.mjs';
 import { plainRead, resolvePath, toolNameOf } from './tools.mjs';
 import { basename, relative } from 'node:path';
@@ -15,7 +16,17 @@ export class RoomPart {
 
   // Between messages (agent-work.mjs, before the read-ahead): what tidying it needs, now, while you read; no
   // notes and no summary here (they cost a model call and start the conversation over).
-  tidyBetween() { return this.fitContext(null, { at: Math.max(TRIM_TO + 0.05, this.trimAt - TIDY_EARLY), between: true }); }
+  // On hearth not early (3 Dec 2026, the owner: "the agentic coder is waiting too long"): there nothing reads the tidied
+  // conversation while you read unless the last answer thought (warmNext), so your next message waited for the whole
+  // read of everything after the first output dropped; its memory is 131k and the cleanup point already leaves room
+  // (that day: 42 older runs of one command, about 28k tokens, dropped at 55% of the memory). Only at Trim at there,
+  // and → true when it changed the conversation, so agent-work.mjs reads ahead anyway.
+  async tidyBetween() {
+    const hearth = Boolean(endpointOf(this.url)?.hearth);
+    const before = this.estNow();
+    await this.fitContext(null, { at: hearth ? this.trimAt : Math.max(TRIM_TO + 0.05, this.trimAt - TIDY_EARLY), between: true });
+    return this.estNow() < before;
+  }
 
   // What the conversation holds now, the two newest messages counted (they
   // may not be in ctxUsed yet).

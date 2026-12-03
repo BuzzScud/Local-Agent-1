@@ -31,7 +31,14 @@ export function onDemandOf(setting, ep, env = process.env) {
   const v = String(env.AGENTIC_TOOLS_ON_DEMAND ?? setting ?? 'off').toLowerCase();
   if (v === 'on') return true;
   if (v !== 'auto') return false;
-  return Boolean(ep?.remote) && ep.kind !== 'claude';
+  // Not on hearth (3 Dec 2026, the owner: "the agentic coder is waiting too long", and to its window that day of the
+  // groups: "add them all and ensure they are always on"). hearth's models write the tools at the very top of the
+  // prompt, before the instructions and every message, so a group joining at the end of the list still moved all that
+  // came after it, and the server read the whole conversation again: 3 Dec 16:48 on Poseidon's seats, 79 → 83 tools,
+  // 40k tokens from nothing in 175 s; at 19:13 and 19:18 an MCP server joined because "double check" matched its
+  // check_tool. There every tool is offered from the first step (a big MCP server behind the Mcp tool, as everywhere),
+  // and the list is kept for the conversation (agent.mjs tools). "on" still means on demand there.
+  return Boolean(ep?.remote) && ep.kind !== 'claude' && !ep.hearth;
 }
 
 // The group a tool is in: one of the app's, mcp:<server> for an MCP tool, or null (always offered).
@@ -54,7 +61,8 @@ export function groupsOffered(names, entries = []) {
 }
 
 // The MoreTools tool: every group with what is in it. The same in the whole conversation (it names
-// the groups already added too), so adding one changes only the end of the list.
+// the groups already added too), so adding one changes only the end of the list. (The end of the list is
+// not the end of the prompt where a model's template writes the tools first: hearth's, onDemandOf.)
 export function moreToolsDef(groups) {
   const lines = groups.map((g) => `- ${g.id}: ${g.about}${g.id.startsWith(MCP_GROUP) ? '' : ` (${g.tools.join(', ')})`}`);
   return { type: 'function', function: {

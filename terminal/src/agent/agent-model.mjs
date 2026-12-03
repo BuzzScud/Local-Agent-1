@@ -45,10 +45,11 @@ export class ModelPart {
   // with a stand-in message and one token to write, so the service has read it by then. The next message stops
   // it if it is still going (what it read stays read). AGENTIC_WARM_NEXT=off turns it off (the tests). noWarmNext: a run
   // with no next message (coding -p, headless.mjs), where it was a whole read of the conversation as the process ended.
-  warmNext() {
+  // force: read ahead whether or not the answer thought (a tidy between messages on hearth changed the conversation).
+  warmNext({ force = false } = {}) {
     if (!endpointOf(this.url)?.ollama || this.isHelper || this.noWarmNext || !this.lastAsk || String(process.env.AGENTIC_WARM_NEXT ?? 'on').toLowerCase() === 'off') return false;
     const at = this.messages.findLastIndex((m) => m.role === 'user');
-    if (!this.messages.slice(at + 1).some((m) => m.role === 'assistant' && m.reasoning_content)) return false;
+    if (!force && !this.messages.slice(at + 1).some((m) => m.role === 'assistant' && m.reasoning_content)) return false;
     this.warmCtl?.abort();
     const ctl = new AbortController();
     this.warmCtl = ctl;
@@ -303,7 +304,9 @@ export class ModelPart {
     // has sent nothing on a service that sends a call whole is writing one (the window's "Writing its next step").
     this.emit('waiting', { room: maxTokens, thinkCap: !thinking ? 0 : serviceCap ? serviceCap : !this.capsThinking() ? maxTokens : this.steppedDown() ? STEP_DOWN_CAP : thinkCap ?? this.model?.thinkingBudget ?? 2048, whole: Boolean(endpointOf(this.url)?.ollama), tps: usualSpeed(this.stats?.speeds), readSecs: this.stats?.pps > 0 ? fresh / this.stats.pps : null });
     // What this step was asked with, for a call of it asked for again (agent-step.mjs rereadCall).
-    const sentTools = focus ? this.mcpFocusTools(focus) : this.tools();
+    // On hearth the whole list stays (agent.mjs tools): a step with only the named tools changed the top of the prompt,
+    // and hearth read the whole conversation again for it and once more for the step after (3 Dec 2026).
+    const sentTools = focus && !this.toolsHeld() ? this.mcpFocusTools(focus) : this.tools();
     this.lastAsk = { thinking, effort, sampling, maxTokens, tools: sentTools };
     this.answering = (this.answering ?? 0) + 1;
     try {

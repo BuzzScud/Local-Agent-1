@@ -182,7 +182,23 @@ export class Agent extends EventEmitter {
   // The prompt of this way: the model's own tool lines when it decides (way.mjs wayPrompt).
   setSystem(system) { this.messages[0] = { role: 'system', content: leanPrompt(wayPrompt(system, this.way), this.lean) }; }
   // The tools the model is offered: the app's eight, and its own five when it decides.
+  // On hearth the list is taken once a conversation and then sent the same, letter for letter (3 Dec 2026, the owner:
+  // "the agentic coder is waiting too long"). hearth's models write the tools at the very top of the prompt, so any
+  // change to them (the Screen tool coming and going with the model's vision, the App tool with the mode, a helper's
+  // file, hearth's sizes in the Agent tool) had the server read the whole conversation again: 3-5 minutes for 50k
+  // tokens on Poseidon's seats, where a step that kept its place read in 1-5 s. There every tool is offered from the first
+  // step (tool-groups.mjs onDemandOf); a change you make in /mcp, or a group added with "toolsOnDemand": "on", still
+  // changes it, once. A tool kept in the list is still judged when it runs (permissions.mjs: the App tool out of Bypass
+  // is refused there).
   tools() {
+    if (!this.toolsHeld()) return this.toolsNow();
+    const key = [this.conversation, this.url, this.toolsJoined.join(','), this.mcpFrozen?.stamp ?? ''].join('\u0000');
+    if (this.toolsKept?.key !== key) this.toolsKept = { key, list: this.toolsNow() };
+    return this.toolsKept.list;
+  }
+  toolsKept = null;
+  toolsHeld() { return !this.isHelper && !this.toolFilter && Boolean(endpointOf(this.url)?.hearth); }
+  toolsNow() {
     const own = this.ownTools();
     // Tools on demand (tool-groups.mjs): the start set, MoreTools, and the groups added so far.
     if (this.onDemand()) {

@@ -2334,6 +2334,28 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   a reply's calls get an id the conversation has not used (`freshIds`, agent-model.mjs), a result is paired with its
   call by order (`pairedResults`, the tidy), and the Claude API gets every id once (`uniqueIds`, claude.mjs), so a
   conversation saved before is right too. Tests: `tool-ids.test.mjs`, `hearth-see.test.mjs`.
+- **One tool list a conversation on hearth** (3 Dec 2026, the owner: "the agentic coder is waiting too long"; picks
+  "A · app + hearth", every MCP server from the start, "Server name or 2+ tool words", "Keep the list; check at run
+  time"). hearth's models write the tools at the very top of the prompt, before the instructions and every message,
+  so any change to the list made hearth read the whole conversation again (3-5 minutes for 50k tokens on Poseidon's
+  seats; its runner's log that day: a group added by MoreTools at 16:48, 79 → 83 tools; "double check" bringing hearth's
+  `check_tool`, so the MCP server joined at 19:13 and 19:18). On hearth "auto" is no longer on demand
+  (tool-groups.mjs `onDemandOf`): every tool and every MCP server from the first step (a big one behind the Mcp tool,
+  as everywhere; "on" keeps groups on demand there). The list is taken once a conversation and sent the same at every
+  step (agent.mjs `tools`, `toolsKept`, `toolsHeld`): the Screen tool coming with the model's vision, the App tool
+  going with the mode, a helper file, hearth's sizes no longer move it; a tool kept in the list is still judged when it
+  runs (permissions.mjs refuses the App tool out of Bypass). /clear, another server or a change in /mcp takes it again.
+  The one-step list of an MCP retry (`mcpFocusTools`) is not used on hearth (agent-model.mjs). A request points at an
+  MCP server it does not name only with two words of a tool's name or the name itself typed ("check tool"), never one
+  word (mcp.mjs `requestHits`, everywhere). Each request's line in `activity/requests.jsonl` has `top`: short
+  fingerprints of its tools and instructions (activity.mjs `topOf`), so a step read again can be told apart: the
+  same `top` as the step before is the server's doing, another is the app's. The same day, in hearth: the seat gateway
+  frees a stopped call's seat at once, and the door counts a step whose tools changed as a whole read. Between
+  messages on hearth the conversation is tidied only at Trim at, not from 60% (agent-room.mjs `tidyBetween`, which now
+  says whether it changed anything): nothing read the tidied conversation ahead unless the last answer thought, so the
+  next message waited for a read of everything after the first output dropped (that day 42 older runs of one command,
+  about 28k tokens, at 55% of the memory). A tidy that did change it on hearth is read ahead anyway
+  (`warmNext({ force })`). Test: `hearth-tools-kept.test.mjs` (the first five fail 4 of 5 on the code before).
 - **Claude's notes on hearth** (agent-memory.mjs `notesSent`): all of the pack may be seen there, as on the owner's own
   machine; the facts about them still follow Memory sent, and `none` is still none. The pack's own filter (sign-ins,
   servers, secrets left out) is unchanged, so a note about a server still stays out.

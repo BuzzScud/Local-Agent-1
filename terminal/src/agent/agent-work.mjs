@@ -530,7 +530,8 @@ export class WorkPart {
     await this.stillBroken(reason);
     await this.deliverDesktop(reason);
     // Tidied now if it needs it, then read ahead: an Ollama service reads the tidied conversation while you read.
-    if (reason !== 'interrupted') { await this.tidyBetween(); this.warmNext(); }
+    // On hearth a tidy that changed it is read ahead even after an answer that didn't think (agent-room.mjs tidyBetween).
+    if (reason !== 'interrupted') { const tidied = await this.tidyBetween(); this.warmNext({ force: tidied && Boolean(endpointOf(this.url)?.hearth) }); }
     this.emit('turn-end', { reason, secs: (Date.now() - started) / 1000, steps: t.steps ?? 0, reads: (t.readsRun ?? 0) + (t.given ?? 0), readFirst: t.ranked?.files?.length ?? 0, thinkTokens: t.thinkTokens ?? 0, tokens: t.tokens ?? 0, stuckAsks: t.stuckAsks ?? 0, made: this.madeSummary() });
     return reason;
   }
