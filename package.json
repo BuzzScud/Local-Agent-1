@@ -43,6 +43,11 @@
     "react-devtools-core": "file:terminal/scripts/shims/react-devtools-core",
     "tailwindcss": "^4.3.3"
   },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "dompurify": "3.4.18",
+    "ws": "8.23.1"
+  },
   "bin": {
     "coding": "terminal/src/cli.jsx"
   },
