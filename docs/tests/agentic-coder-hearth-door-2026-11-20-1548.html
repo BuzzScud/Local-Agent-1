@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hearth door check · hearth@poseidon</title>
+<style>
+:root{--bg:#f7f6f2;--card:#ffffff;--ink:#1c1b18;--mute:#6b675e;--faint:#a19c90;--line:#e3dfd5;--soft:#efece4;--up:#1d7a46;--down:#b3261e}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#15161a;--card:#1d1f24;--ink:#ecebe6;--mute:#a4a19a;--faint:#6f6c66;--line:#2e3037;--soft:#24262c;--up:#5fd08f;--down:#ff8a80}}
+:root[data-theme="dark"]{--bg:#15161a;--card:#1d1f24;--ink:#ecebe6;--mute:#a4a19a;--faint:#6f6c66;--line:#2e3037;--soft:#24262c;--up:#5fd08f;--down:#ff8a80}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;padding:14px 16px;gap:10px;overflow:hidden}
+header{flex:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+h1{font-size:21px;margin:0;letter-spacing:-.01em}.date{color:var(--mute);font-size:13px}
+.tabs{flex:none;display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{font:inherit;font-size:13px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{flex:1;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.panel[hidden]{display:none}
+.verdict{font-size:17px;margin:0;max-width:1100px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:12.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--mute)}
+.chip.ok{color:var(--up)}.chip.no{color:var(--down)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 14px}.card .k{color:var(--mute);font-size:12.5px}.card .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}.card .s{color:var(--mute);font-size:12.5px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+th{font-size:12.5px;color:var(--mute);font-weight:600}th small{display:block;color:var(--faint);font-weight:400;font-size:11.5px}
+td.num,th.num{text-align:right}
+td.what{white-space:normal;color:var(--mute);font-size:13.5px;min-width:260px}
+.ok{color:var(--up)}.no{color:var(--down)}.dim{color:var(--faint)}.small{font-size:13px;margin:0}
+ol.list{margin:0;padding-left:22px;columns:2 360px;column-gap:32px}ol.list li{margin:0 0 6px;break-inside:avoid}
+ul.how{margin:0;padding-left:20px;max-width:1100px}ul.how li{margin:0 0 7px}ul.how code{overflow-wrap:anywhere}
+code{font-size:.9em;background:var(--soft);padding:1px 5px;border-radius:5px}
+@media (max-height:820px){body{padding:10px 14px;gap:8px}.panel{padding:12px 16px;gap:9px}.verdict{font-size:15px}.card .v{font-size:20px}th,td{padding:5px 10px}ul.how li{margin:0 0 4px}}
+@media (max-width:760px),(max-height:560px){body{overflow:auto;height:auto}.panel{overflow:visible}.table-wrap{overflow-x:auto}td.what{min-width:220px}}
+</style>
+</head>
+<body>
+<header><h1>hearth door check · hearth@poseidon</h1><span class="date">Nov 20 15:48 · 32c1420+</span></header>
+<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="result">1 · Result</button><button type="button" role="tab" aria-selected="false" data-tab="checks">2 · The checks</button><button type="button" role="tab" aria-selected="false" data-tab="side">3 · Side by side</button><button type="button" role="tab" aria-selected="false" data-tab="how">4 · How it was measured</button></div>
+<main class="panel" id="p-result"><p class="verdict">Yes: all 5 checks passed.</p><div class="chips"><span class="chip ok">✓ pass: all 5 checks on the after side</span><span class="chip">Nov 20 15:48 · 32c1420+</span></div><div class="cards"><div class="card"><div class="k">Checks passed · higher is better</div><div class="v">5 of 5</div><div class="s">no run before this one</div></div></div><ol class="list"><li><span class="ok">✓</span> No step taken over by a newer job <span class="dim">· 0.0 s</span></li><li><span class="ok">✓</span> Side jobs come back with words <span class="dim">· 0.0 s</span></li><li><span class="ok">✓</span> Side jobs ask for no thinking <span class="dim">· 0.0 s</span></li><li><span class="ok">✓</span> The change made and the tests pass <span class="dim">· 0.0 s</span></li><li><span class="ok">✓</span> Working time at most 10% over before <span class="dim">· 1200 s</span></li></ol><p class="dim small">Tab 2 has what each check showed.</p></main>
+<main class="panel" id="p-checks" hidden><div class="table-wrap"><table><thead><tr><th>#</th><th>Check</th><th>Result</th><th class="num">Seconds<small>lower is faster</small></th><th>What it showed</th></tr></thead><tbody><tr><td class="dim">1</td><td><b>No step taken over by a newer job</b></td><td class="ok">✓ passed</td><td class="num">0.0 s</td><td class="what">after 0, before 0</td></tr><tr><td class="dim">2</td><td><b>Side jobs come back with words</b></td><td class="ok">✓ passed</td><td class="num">0.0 s</td><td class="what">after 1 of 1, before 2 of 2</td></tr><tr><td class="dim">3</td><td><b>Side jobs ask for no thinking</b></td><td class="ok">✓ passed</td><td class="num">0.0 s</td><td class="what">side jobs that thought: after 0 of 1, before 2 of 2 · thinking in all the 27b wrote: after 0%, before 77%</td></tr><tr><td class="dim">4</td><td><b>The change made and the tests pass</b></td><td class="ok">✓ passed</td><td class="num">0.0 s</td><td class="what">after yes, before yes</td></tr><tr><td class="dim">5</td><td><b>Working time at most 10% over before</b></td><td class="ok">✓ passed</td><td class="num">1200 s</td><td class="what">after 266 s working (1200 s in all), before 1049 s (1200 s)</td></tr></tbody></table></div></main>
+<main class="panel" id="p-side" hidden><div class="table-wrap"><table><thead><tr><th>Measure</th><th class="num">Before (32c1420)</th><th class="num">After (32c1420+)</th></tr></thead><tbody>
+<tr><td><b>The whole request</b><small class="dim"> · lower is faster</small></td><td class="num">1200 s</td><td class="num">1200 s</td></tr>
+<tr><td><b>Working time (reading + writing)</b><small class="dim"> · lower is faster</small></td><td class="num">1049 s</td><td class="num">266 s</td></tr>
+<tr><td><b>Waiting (in hearth’s line, or one at a time here)</b><small class="dim"> · lower is better</small></td><td class="num">81 s</td><td class="num">7.8 s</td></tr>
+<tr><td><b>Conversation steps</b><small class="dim"> · count</small></td><td class="num">12</td><td class="num">10</td></tr>
+<tr><td><b>Side jobs</b><small class="dim"> · count</small></td><td class="num">2</td><td class="num">1</td></tr>
+<tr><td><b>Side jobs that came back with words</b><small class="dim"> · higher is better</small></td><td class="num">2</td><td class="num">1</td></tr>
+<tr><td><b>Steps taken over by a newer job</b><small class="dim"> · lower is better</small></td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><b>Thinking in what the 27b wrote</b><small class="dim"> · lower is faster</small></td><td class="num">77%</td><td class="num">0%</td></tr>
+<tr><td><b>Tokens written</b><small class="dim"> · count</small></td><td class="num">9,504</td><td class="num">1,223</td></tr>
+<tr><td><b>The change made, tests passing</b><small class="dim"> · yes is right</small></td><td class="num">yes</td><td class="num">yes</td></tr>
+</tbody></table></div></main>
+<main class="panel" id="p-how" hidden><ul class="how"><li>The same request twice through <code>coding -p</code>, each in a throwaway home on the owner's hearth key (the Keychain's, handed over as AGENTIC_REMOTE_KEY, never on a command line): 32c1420 first, then 32c1420+. The request: <i>In src/price.mjs, applyDiscount can return a negative price when the percent is over 100. Make it never go below 0, add a test for that in test/price.test.mjs, and run the tests.</i></li><li>Each request’s seconds, reading, writing and thinking come from that home’s activity record (the door passes Ollama’s own counts). Waiting is the request’s seconds less its reading and writing.</li><li>Model: hearth@poseidon, so every request goes to hearth’s 27b on Poseidon, never the copy kept for customers.</li><li>Raw results, on this Mac: <code>models/evals/results/hearth-door-2026-11-20-1548</code></li></ul></main>
+<script>
+const tabs = [...document.querySelectorAll('[data-tab]')];
+const show = (id) => { tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id))); document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.id !== 'p-' + id; }); try { history.replaceState(null, '', '#' + id); } catch {} };
+tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; const n = Number(e.key); if (n >= 1 && n <= tabs.length) show(tabs[n - 1].dataset.tab); });
+const fromHash = () => { if (tabs.some((b) => '#' + b.dataset.tab === location.hash)) show(location.hash.slice(1)); };
+addEventListener('hashchange', fromHash);
+fromHash();
+</script>
+</body>
+</html>

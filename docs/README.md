@@ -8,7 +8,10 @@ files with nothing loaded from outside; download one and open it in a browser to
 
 | File | Kind | Title | Size | Saved |
 |---|---|---|---|---|
-| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 743 KB | 2026-11-19 |
+| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 821 KB | 2026-12-03 |
+| [design rounds/agentic-coder-activity-bar-2026-11-30.html](design%20rounds/agentic-coder-activity-bar-2026-11-30.html) | page | Agentic Coder · the workbench's button bar, new design | 281 KB | 2026-11-30 |
+| [tests/agentic-coder-hearth-door-2026-11-20-1548.html](tests/agentic-coder-hearth-door-2026-11-20-1548.html) | page | hearth door check · hearth@poseidon | 10 KB | 2026-11-20 |
+| [reports/agentic-coder-pictures-preview-2026-11-19.html](reports/agentic-coder-pictures-preview-2026-11-19.html) | page | Pictures in Agentic Coder: live preview | 1.7 MB | 2026-11-19 |
 | [reports/agentic-coder-audit-2026-11-18.html](reports/agentic-coder-audit-2026-11-18.html) | page | Agentic Coder audit | 41 KB | 2026-11-18 |
 | [tests/agentic-coder-subagents-before-after-2026-10-28.html](tests/agentic-coder-subagents-before-after-2026-10-28.html) | page | Sub-agents before and after · Bonsai 9B with 2B helpers | 19 KB | 2026-10-28 |
 | [tests/agentic-coder-bonsai-helpers-2026-10-28-1256.html](tests/agentic-coder-bonsai-helpers-2026-10-28-1256.html) | page | Bonsai helpers check · bonsai-2:9b with bonsai-2:2b · asked to use it | 15 KB | 2026-10-28 |
