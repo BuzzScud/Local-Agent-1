@@ -204,6 +204,26 @@ test('the hooks: on Model an empty answer stands unless the Empty reply hook is 
   expect(chats(app.fake).length).toBe(2);
 });
 
+// 3 Dec 2026 (the owner: "it said the model ended with an empty answer.. we need to fix that asap"): on hearth, which
+// works on Model way, a 29-minute run of 56 commands ended blank. Empty reply is on for Model way now, and after work
+// it asks for the answer the user waited for; empty again, the screen says so.
+test('the hooks: on Model an empty answer after work goes back for the real answer; empty again is said', async () => {
+  expect(MODEL_HOOKS).toContain('empty');
+  expect(hooksFrom({}, {}).has('empty')).toBe(true);
+  const read = { tool: { name: 'Read', args: { path: 'billing.mjs' } } };
+  const back = await agentOn('model', [read, { text: '' }, { text: 'The tax rate is set in billing.mjs: 0.0825.' }], { hooks: MODEL_HOOKS });
+  await back.agent.send(Q);
+  await back.fake.close();
+  expect(chats(back.fake).length).toBe(3);
+  expect(chats(back.fake)[2].messages.at(-1).content).toStartWith(`${AUTO} Your last reply was empty. Answer the user now: what you found and what you did, what is left`);
+  expect(back.events.some((e) => e.type === 'note' && /ended with an empty answer; sent it back to answer/.test(e.text))).toBe(true);
+  const twice = await agentOn('model', [read, { text: '' }, { text: '' }], { hooks: ['empty'] });
+  await twice.agent.send(Q);
+  await twice.fake.close();
+  expect(chats(twice.fake).length).toBe(3);
+  expect(twice.events.some((e) => e.type === 'note' && /answered empty again/.test(e.text))).toBe(true);
+});
+
 test('the hooks: "you said what you will do" goes back on App, not on Model with the hook off', async () => {
   const replies = () => [{ tool: { name: 'Read', args: { path: 'billing.mjs' } } }, { text: 'Now I will update the rate in billing.mjs.' }, { text: 'Stopping here.' }];
   const app = await agentOn('app', replies(), { mode: 'edits', flows: false });

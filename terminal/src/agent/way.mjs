@@ -101,7 +101,9 @@ export const OPT_IN_HOOKS = new Set(['drift']);
 // page-read (4 Oct 2026, the owner's pick after a page of 8 empty sections was called done): on for Model way too.
 // done and cases (4 Oct 2026, the owner's pick after the model shootout: every model called its work done with
 // forms the request listed never tried): on for Model way too.
-export const MODEL_HOOKS = ['next-step', 'tests', 'done', 'stuck', 'said-done', 'look-first', 'real-files', 'blocked', 'results', 'read-first', 'to-do', 'page-read', 'cases', 'case-review', 'second-look'];
+// empty (3 Dec 2026, the owner: "it said the model ended with an empty answer.. we need to fix that asap"; on hearth,
+// which works on Model way, a 29-minute run of 56 commands ended blank): on for Model way too.
+export const MODEL_HOOKS = ['empty', 'next-step', 'tests', 'done', 'stuck', 'said-done', 'look-first', 'real-files', 'blocked', 'results', 'read-first', 'to-do', 'page-read', 'cases', 'case-review', 'second-look'];
 export const hooksEnv = (env = process.env) => env.AGENTIC_HOOKS;
 
 // The hooks on, as a Set: AGENTIC_HOOKS when set ("all", "off", or a list such as

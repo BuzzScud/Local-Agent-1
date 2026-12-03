@@ -2370,6 +2370,11 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   (`warmNext({ force })`): nothing read the tidied conversation ahead unless the last answer thought, so the next
   message waited for a read of everything after the first output dropped (that day 42 older runs of one command,
   about 28k tokens). Test: `hearth-tools-kept.test.mjs` (the first five fail 4 of 5 on the code before).
+- **An empty answer goes back on Model way too** (3 Dec 2026, the owner, on a screenshot of "The model ended with an
+  empty answer": "we need to fix that asap"). On hearth, which works on Model way, a 29-minute run of 56 commands ended
+  blank: Empty reply was not one of `MODEL_HOOKS`, so the blank stood. Now it is (way.mjs); after steps of work the
+  push-back asks for the answer the user waited for, what it found and did, what is left and where it stopped
+  (agent-answer.mjs), and an answer empty a second time is said on screen. `way.test.mjs`.
 - **Claude's notes on hearth** (agent-memory.mjs `notesSent`): all of the pack may be seen there, as on the owner's own
   machine; the facts about them still follow Memory sent, and `none` is still none. The pack's own filter (sign-ins,
   servers, secrets left out) is unchanged, so a note about a server still stays out.

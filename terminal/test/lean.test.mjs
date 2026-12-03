@@ -176,6 +176,6 @@ test('/hooks lean and /hooks full in the window', async () => {
   expect(r.snapshots.lean).toMatch(/Hooks · all off: the lean harness/);
   expect(r.snapshots.lean).toMatch(/off\s+Tests after a change/);
   expect(r.snapshots.lean).not.toMatch(/\d\s+on\s+/);
-  expect(r.snapshots.full).toMatch(/Hooks · 15 of 23 on while the model decides/);
+  expect(r.snapshots.full).toMatch(/Hooks · 16 of 23 on while the model decides/); // Empty reply joined Model (3 Dec 2026)
   expect(r.snapshots.full).toMatch(/on\s+Tests after a change/);
 }, T);

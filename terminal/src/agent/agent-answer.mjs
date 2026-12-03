@@ -238,15 +238,20 @@ export class AnswerPart {
       this.messages.push({ role: 'user', content: auto(`You wrote that you found or have what you need, but of ${names.join(', ')} you have seen only the outline: its parts and line numbers, none of its text. Read the part you need (offset and limit, or find), then answer from what it says.`) });
       return 'continue';
     }
-    // A blank answer (seen once after "hello"): ask for one, once.
+    // A blank answer (seen once after "hello"): ask for one, once. After steps of work (3 Dec 2026, on hearth: 29
+    // minutes and 56 commands ended in an empty answer, the owner: "we need to fix that asap") it is the answer the
+    // user waited for: what it found and did, what is left, and where it stopped.
     if (!text.trim() && turn.finish !== 'length' && !st.blankRetry && this.hook('empty')) {
       st.blankRetry = true;
-      this.emit('note', { text: 'The model gave an empty answer; asked it to reply.', tone: 'dim' });
-      this.messages.push({ role: 'user', content: auto('Reply to the user now, in one to three sentences.') });
+      const worked = (this.turn.steps ?? 0) > 1;
+      this.emit('note', { text: worked ? 'The model ended with an empty answer; sent it back to answer.' : 'The model gave an empty answer; asked it to reply.', tone: 'dim' });
+      this.messages.push({ role: 'user', content: auto(worked ? 'Your last reply was empty. Answer the user now: what you found and what you did, what is left, and anything you need from them. If the work is not finished, say where it stopped.' : 'Reply to the user now, in one to three sentences.') });
       return 'continue';
     }
     // With the hook off, the empty answer stands, and the screen says why it is blank.
     if (!text.trim() && turn.finish !== 'length' && !st.blankRetry && !this.hook('empty')) this.emit('note', { text: 'The model ended with an empty answer (the Empty reply hook would send it back: /hooks on empty).', tone: 'dim' });
+    // Sent back and empty again: the screen says so, so a blank end is never left unexplained.
+    else if (!text.trim() && turn.finish !== 'length' && st.blankRetry) this.emit('note', { text: 'The model answered empty again; its steps above are what it did.', tone: 'warn' });
     if (!text.trim() && turn.finish === 'length') {
       // Cut off after a few words: the memory was full, not the thinking too long.
       if (turn.tokens < 200) {
