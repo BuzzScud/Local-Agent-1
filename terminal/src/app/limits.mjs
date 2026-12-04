@@ -171,13 +171,13 @@ export const LIMITS = [
     note: () => 'each try ~20 s on Low, up to a few min on High',
   },
   {
-    // 0 = no limit: only on the Claude API, and its default (8 Oct 2026, the owner's ask: "remove the
-    // step limit for claude api"); a request runs until it is done, or esc stops it. Saved 0 fits only
-    // there (readLimits: in range of the row's steps), so a local model keeps its count.
+    // 0 = no limit: on the Claude API, and its default (8 Oct 2026, the owner's ask: "remove the
+    // step limit for claude api"); a request runs until it is done, or esc stops it. On hearth too, and its default
+    // (3 Dec 2026, the owner: "there shouldnt be a limit on the time it takes to do things"; remote.mjs HEARTH_STEPS).
+    // Saved 0 fits only there (readLimits: in range of the row's steps), so a local model keeps its count.
     id: 'steps', label: 'Steps per request',
-    // A model whose own start is past the list (hearth, 300 since 25 Nov 2026) gets the steps up to it, so the row can
-    // come back to where it started.
-    steps: (m) => (m?.remote?.kind === 'claude' ? [0, 20, 40, 60, 80, 120] : (m?.startSteps ?? 0) > 120 ? [20, 40, 60, 80, 120, 200, 300] : [20, 40, 60, 80, 120]),
+    // hearth (startSteps 0) also gets the steps up to 300, where it started from 25 Nov 2026 until 3 Dec.
+    steps: (m) => (m?.remote?.kind === 'claude' ? [0, 20, 40, 60, 80, 120] : m?.startSteps === 0 ? [0, 20, 40, 60, 80, 120, 200, 300] : (m?.startSteps ?? 0) > 120 ? [20, 40, 60, 80, 120, 200, 300] : [20, 40, 60, 80, 120]),
     // startSteps: a model on a service with a default of its own (models/runtime/remote.mjs OWN_REMOTES: Bonsai 2 9B, 120).
     def: (m) => (m?.remote?.kind === 'claude' ? 0 : m?.harness?.steps ?? m?.startSteps ?? 40),
     show: (v) => (v ? String(v) : 'no limit'),

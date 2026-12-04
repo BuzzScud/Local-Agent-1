@@ -384,15 +384,17 @@ test('a file cut off at the limit on hearth is built in parts with Write and app
   } finally { dropEndpoint?.(svc.url); await svc.close?.(); }
 });
 
-test('a window on hearth starts with 300 steps; another service keeps its own', async () => {
+// 3 Dec 2026, the owner: "there shouldnt be a limit on the time it takes to do things": hearth runs a request until it is done.
+test('a window on hearth starts with no step limit; another service keeps its own', async () => {
   const { remoteModel, HEARTH_STEPS } = await import('../../models/index.mjs');
   const { LIMITS } = await import('../src/app/limits.mjs');
-  expect(HEARTH_STEPS).toBe(300);
+  expect(HEARTH_STEPS).toBe(0);
   const steps = LIMITS.find((l) => l.id === 'steps');
   const onHearth = remoteModel({ source: 'hearth', kind: 'openai', address: 'https://employee.hearth.monster/door/v1', model: 'hearth' }, { model: 'hearth' });
-  expect(onHearth.startSteps).toBe(300);
-  expect(steps.def(onHearth)).toBe(300);
-  expect(steps.steps(onHearth)).toEqual([20, 40, 60, 80, 120, 200, 300]);
+  expect(onHearth.startSteps).toBe(0);
+  expect(steps.def(onHearth)).toBe(0);
+  expect(steps.show(steps.def(onHearth))).toBe('no limit');
+  expect(steps.steps(onHearth)).toEqual([0, 20, 40, 60, 80, 120, 200, 300]);
   const elsewhere = remoteModel({ source: 'openai', kind: 'openai', address: 'http://127.0.0.1:9', model: 'qwen3:8b' }, { model: 'qwen3:8b' });
   expect(elsewhere.startSteps).toBeUndefined();
   expect(steps.def(elsewhere)).toBe(40);
