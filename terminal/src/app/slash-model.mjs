@@ -42,6 +42,8 @@ export function slashModel(self) {
       }
       // /subagents is a row group of /profiles now (8 Oct 2026, the owner's pick): typed, it opens there.
       case 'subagents': {
+        // /subagents on | off | toggle: the sub agents switch (4 Dec 2026, panels-settings.mjs applyChoice).
+        if (/^(on|off|toggle)$/i.test(arg.trim())) { self.applyChoice('subagents', arg.trim().toLowerCase()); break; }
         // /subagents <model> (subagents-cmd.mjs): the helpers on that model; alone, /profiles on its AIs group.
         if (arg.trim()) { await useHelperModel(self, arg.trim()); break; }
         self.openProfilesPanel({ group: 'ai' });

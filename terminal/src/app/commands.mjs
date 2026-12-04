@@ -33,7 +33,7 @@ export const COMMANDS = [
   // The model is off when a window opens (the user's pick, 30 Sep 2026): /start loads it, /stop gives its memory back.
   { name: 'start', desc: "Load the model (ctrl+t too): it takes the Mac's memory until /stop or you quit" },
   { name: 'stop', desc: 'Unload the model and give its memory back to the Mac (ctrl+t too); /start loads it again' },
-  { name: 'subagents', desc: 'The helper models, one per job (pictures, side jobs, code search, a second opinion, UI design): opens /profiles on its AIs group; /subagents <model> runs the helpers the Agent tool starts on that model', arg: '[model]' },
+  { name: 'subagents', desc: 'Sub agents on or off: /subagents on | off flips the switch (the pill beside the mode); alone it opens /profiles on its AIs group, the helper models one per job; /subagents <model> runs the helpers the Agent tool starts on that model', arg: '[on|off|model]' },
   // On the Claude API only (8 Oct 2026): the month's dollars, today, and the limits each minute (no "left" since 19 Nov 2026).
   { name: 'usage', desc: 'What the Claude API has cost: this month, today’s dollars, the prompt cache, and the limits each minute (s types the Console’s figure, k an Admin key)' },
   // /key (19 Nov 2026): several Claude API keys by name; the window's account box runs it too.
@@ -73,6 +73,8 @@ export const SETTINGS = [
     { name: 'mouse', label: 'Mouse', note: 'drag to highlight text in the prompt box' },
     { name: 'autostart', label: 'Model at start', note: 'load the model as a window opens, or wait for /start' },
     { name: 'helpers', label: 'Helpers', note: 'what comes along with each request' },
+    // The sub agents switch (4 Dec 2026): enter flips it (run), as the pill beside the mode in the window does.
+    { name: 'subagents', label: 'Sub agents', note: 'searches handed to helpers on smaller models', run: '/subagents toggle' },
     { name: 'hooks', label: 'Hooks', note: "the app's checks, while the model decides" },
     { name: 'rules', label: 'Rules', note: 'what the model reads at every start' },
     { name: 'instructions', label: 'Instructions', note: 'instructions and prompt files, in the browser' },
@@ -100,9 +102,10 @@ export const IN_SETTINGS = new Set(SETTINGS.flatMap((g) => g.rows.map((r) => r.n
 const SERVICE_ONLY = new Set([]);
 // Typed only (2 Oct 2026): /agents took /morning's row in the / menu, which holds 18 at 80 × 24, and
 // /settings is as full; /morning still runs typed in full, and /help lists it.
-// /subagents too (8 Oct 2026): /profiles took its row; typed, it opens /profiles on its AIs group.
+// /subagents went to /settings (4 Dec 2026): its row there is the sub agents switch; typed alone it still opens /profiles
+// on its AIs group (8 Oct 2026), /subagents on | off flips the switch.
 // /home too (8 Oct 2026): the Menu or the Launcher as the start page.
-export const TYPED_ONLY = new Set(['morning', 'subagents', 'home']);
+export const TYPED_ONLY = new Set(['morning', 'home']);
 // On a remote only (8 Oct 2026): profiles are servers and models on /remote, so on this Mac's own model
 // /profiles is not in the menu (typed in full it says so).
 const REMOTE_MENU = new Set(['profiles']);

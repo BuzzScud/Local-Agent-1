@@ -39,6 +39,7 @@ export function panelsSettings(self, own) {
       mouse: self.S.current.mouse ? 'on' : 'off',
       autostart: self.settings.modelAtStart ? 'on · loads at once' : 'off · /start loads it',
       helpers: `${self.agent.helpers.size} of 4 on`,
+      subagents: self.agent.subagents !== false ? 'on' : 'off',
       hooks: self.agent.way === 'app' ? 'all run: App decides' : `${self.agent.hooks.size} of ${HOOKS.length} on`,
       permissions: settingsValue(self.agent.cwd),
       web: (() => { const w = webSettings(self.settings.web); return `${w.search === 'off' ? 'no search' : PROVIDER_NAMES[w.search]} · pages ${w.fetch ? 'on' : 'off'}`; })(),
@@ -180,6 +181,22 @@ export function panelsSettings(self, own) {
       self.settings.modelAtStart = on;
       saveSettings({ modelAtStart: on });
       self.push({ type: 'note', text: on ? `Model at start on: ${self.model.name} loads as soon as a window opens. /stop still unloads it.` : 'Model at start off: a window opens with the model off, and /start loads it.', tone: 'dim' });
+    } else if (id === 'subagents') {
+      // The sub agents switch (4 Dec 2026, the owner: "a toggle … named "sub agents""): the pill beside the mode, the
+      // Sub agents row of /settings and /subagents on | off all come here. Saved in settings.json, so it holds in every
+      // new window and after a restart; this window's agent reads it at its next step (agent.mjs agentsOn).
+      const on = value === 'toggle' ? self.agent.subagents === false : value === 'on';
+      self.agent.subagents = on;
+      self.settings.subagents = on;
+      self.setSubagentsOn?.(on);
+      saveSettings({ subagents: on });
+      const hearth = Boolean(self.agent.hearthUse?.('helpers'));
+      const text = hearth
+        ? (on ? 'Sub agents on: from your next message, helpers on hearth’s smaller models search first, side by side, and the model is told to hand longer searches to them. A message already under way finishes as it started.'
+          : 'Sub agents off: from your next message the model works alone; no helpers are sent and a call to one is refused. Side jobs and the second look stay as they are.')
+        : (on ? 'Sub agents on: the model may hand work to helpers (the Agent tool). A conversation that started with them off gets the tool at its next start (/clear).'
+          : 'Sub agents off: a call to a helper is refused from now on, and a new conversation starts without the Agent tool.');
+      self.push({ type: 'note', text, tone: 'dim' });
     } else if (id === 'startmode') {
       const r = changePermissions(self.agent.cwd, `mode ${value}`, { mode: self.agent.mode, session: self.agent.allowedPrefixes });
       if (r.mode) self.setMode(r.mode);

@@ -259,7 +259,7 @@ export async function* withTurn(key, limit, signal, make) {
   }
 }
 
-async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking, effort, model, sampling, maxTokens, thinkCap, slot, signal, extra, parallel = false, use, conversation, what }) {
+async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking, effort, model, sampling, maxTokens, thinkCap, slot, signal, extra, parallel = false, use, conversation, what, subagents }) {
   const ep = endpointFor(url, use);
   // The Claude API speaks its own Messages API (claude.mjs).
   if (ep?.kind === 'claude') { yield* streamClaude({ url, ep, messages, tools, toolChoice, thinking, effort, maxTokens, signal, extra, parallel }); return; }
@@ -272,7 +272,7 @@ async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking,
     // use.side: a helper's step on the conversation's own model (a run held on one server, agent.mjs hearthUse) is one too.
     const side = Boolean(ep.hearth) && (!conversation || Boolean(use?.side) || Boolean(use?.model && use.model !== endpointOf(url)?.model));
     const sent = ownStartOn(ep) ? ownStart(messages, conversation) : messages;
-    const make = () => streamOllama({ url, ep, side, messages: sent, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra });
+    const make = () => streamOllama({ url, ep, side, subagents: ep.hearth && conversation ? subagents : undefined, messages: sent, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra });
     const stream = !ep.hearth ? make() : ep.hearthSizes?.length ? (side ? withTurn(`${url} side`, HEARTH_SIDE_JOBS, signal, make) : make()) : withTurn(url, 1, signal, make);
     yield* recorded(stream, { model: ep.model, url, who: conversation ? 'conversation' : what, messages, tools: tools?.length ?? 0, think: Boolean(thinking), top: topOf(tools, sent) });
     return;
@@ -386,7 +386,7 @@ export function ownStart(messages, conversation) {
 // and so was the next one with them (27 Oct 2026, Bonsai 2 9B: 5,016 tokens, 24 s, after a "hello"). A call made
 // anyway is the caller's to catch (chat() keeps a plain greeting, the notes ask once more with none).
 const SAMPLING = ['temperature', 'top_p', 'top_k', 'min_p', 'repeat_penalty', 'presence_penalty', 'frequency_penalty', 'seed'];
-async function* streamOllama({ url, ep, side = false, messages, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra }) {
+async function* streamOllama({ url, ep, side = false, subagents, messages, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra }) {
   const lv = thinkingLevel(model ?? {}, Boolean(thinking), effort);
   const gptoss = /gpt-?oss/i.test(`${ep.family ?? ''} ${ep.model}`);
   // A helper may say for itself whether it thinks (use.think: the second opinion does).
@@ -414,7 +414,7 @@ async function* streamOllama({ url, ep, side = false, messages, tools, toolChoic
   drop();
   let res;
   for (let tries = 0; ; tries++) {
-    res = await fetch(`${url}/api/chat`, { method: 'POST', signal, timeout: false, headers: { 'content-type': 'application/json', ...authHeaders(url), ...(side ? { 'x-hearth-job': 'side' } : {}) }, body: JSON.stringify(body) });
+    res = await fetch(`${url}/api/chat`, { method: 'POST', signal, timeout: false, headers: { 'content-type': 'application/json', ...authHeaders(url), ...(side ? { 'x-hearth-job': 'side' } : {}), ...(subagents ? { 'x-hearth-subagents': subagents } : {}) }, body: JSON.stringify(body) });
     if (res.ok) break;
     const text = await res.text().catch(() => '');
     const field = tries < 2 ? refusedField(res.status, text, { reasoning_effort: body.think, tools: body.tools }) : null;

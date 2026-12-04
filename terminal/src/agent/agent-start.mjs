@@ -33,7 +33,7 @@ export class StartPart {
     }
     // Helpers on another model (agent.mjs helpersElsewhere): the Agent tool and its line come with a conversation's
     // first message, the prompt built again once.
-    if (!this.isHelper && Boolean(this.helperLineUsed) !== this.helpersElsewhere()) {
+    if (!this.isHelper && Boolean(this.helperLineUsed) !== this.helperLineNow()) {
       this.refreshNotes();
       // On hearth with its sizes, one helper on each (22 Nov 2026, HEARTH_HELPERS): the line names all three, not the 4b alone.
       const sizes = this.hearthUse('lookup') && !String(this.hearthUse('lookup').model).includes('@');

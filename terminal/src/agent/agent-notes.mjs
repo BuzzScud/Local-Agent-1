@@ -35,6 +35,11 @@ export const HEARTH_STEPS_NOTE = 'How to work here: in short steps. Think only a
 // offer in this conversation (its line is left out without it).
 export const HEARTH_WORK_NOTE = 'How a change goes here: in a git project, change files on a branch of your own: on main or master, run git switch -c <a-short-name> before your first change; on any other branch, stay on it. After a change, run the test that covers it before you say it is done. Open or update a pull request only when the user\'s message asks for one; otherwise end by saying the work is ready on its branch.';
 export const HEARTH_HELPERS_NOTE = ' Use your helpers (Agent): a search over many files goes to an explore helper, a single fact to a lookup helper, a change that stands on its own to a general helper; when the user asks for a review of a change, hand the diff to a helper and report what it found.';
+// The sub agents switch (agent.mjs agentsOn): off, the Agent tool may still be in the list on hearth (agentsOffered), so
+// the note says so, a call to it gets SUBAGENTS_OFF, and on, three looks of its own in a row get SUBAGENTS_TIP (agent-work.mjs).
+export const HEARTH_HELPERS_OFF_NOTE = ' Sub agents are off: do not call Agent; search and read yourself.';
+export const SUBAGENTS_OFF = 'Sub agents are off (the switch beside the mode, the Sub agents row in /settings, or /subagents on). Do this part yourself with Search, List and Read.';
+export const SUBAGENTS_TIP = '\n\n(Sub agents are on: that is several looks of your own in a row. Hand the rest of this search to helpers: Agent with kind explore, one call for each thing to find; several calls in one reply run side by side. Then go on from their reports.)';
 // Whether a message asks for a pull request ("open a PR", "make a pull request for this", "send a merge request").
 export const asksForPr = (text) => /\b(pull[- ]requests?|merge[- ]requests?|prs?)\b/i.test(String(text ?? ''));
 // A command that opens, changes or merges a pull request: GitHub's and GitLab's own tools, and Agentic Coder's.
@@ -79,7 +84,7 @@ export class NotesPart {
     // said once a session, and again only after it was off (7 Oct 2026: it was printed every turn)
     // On hearth: short steps (HEARTH_STEPS_NOTE), with every request of yours there, a follow-up too.
     // And hearth 3.0's working rules (HEARTH_WORK_NOTE), with the helpers' line while the Agent tool is on offer.
-    if (!this.isHelper && endpointOf(this.url)?.hearth && request?.role === 'user' && typeof request.content === 'string') this.turn.shortSteps = { request, notes: `${HEARTH_STEPS_NOTE} ${HEARTH_WORK_NOTE}${this.agentsOn() && this.hearthUse('lookup') ? HEARTH_HELPERS_NOTE : ''}` };
+    if (!this.isHelper && endpointOf(this.url)?.hearth && request?.role === 'user' && typeof request.content === 'string') this.turn.shortSteps = { request, notes: `${HEARTH_STEPS_NOTE} ${HEARTH_WORK_NOTE}${!this.hearthUse('lookup') ? '' : this.agentsOn() ? HEARTH_HELPERS_NOTE : this.agentsOffered() ? HEARTH_HELPERS_OFF_NOTE : ''}` };
     if (!this.isHelper && !follow) { if (this.lean && !this.leanSaid) this.emit('note', { text: LEAN_NOTE, tone: 'dim', fold: true }); this.leanSaid = this.lean; }
     if (lookFloor && request?.role === 'user' && typeof request.content === 'string') {
       this.turn.look = { request, notes: folder?.kind === 'data' ? LOOK_NOTE_DATA : LOOK_NOTE };

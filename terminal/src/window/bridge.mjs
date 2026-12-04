@@ -91,6 +91,8 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
     if (!self || m?.t !== 'act') return;
     if (m.do === 'toggle' && m.id) self.toggleGroup?.(m.id);
     else if (m.do === 'mode' && m.mode) { if (self.applyChoice) self.applyChoice('mode', m.mode); else self.setMode?.(m.mode); }
+    // The sub agents pill beside the mode (4 Dec 2026): flips the switch as /subagents on | off does, with its note.
+    else if (m.do === 'subagents') self.applyChoice?.('subagents', m.on === true ? 'on' : m.on === false ? 'off' : 'toggle');
     else if (m.do === 'resume' && m.id) {
       // the app's one gate (app-run.mjs canStartTurn: a reply, a ! command, /agents), which says why itself
       if (self.canStartTurn ? !self.canStartTurn() : self.agent?.busy) { if (!self.canStartTurn) self.flash?.('Wait for Agentic Coder to finish, or press esc first'); return; }
@@ -195,7 +197,7 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       input: { value: app.input?.value ?? '', cursor: app.input?.cursor ?? 0 }, tray: trayOf(app.tray), placeholder: app.placeholder ?? '', inputMode: app.inputMode ?? 'prompt', argHint: app.argHint ?? null,
       menu: app.menu ? { kind: app.menu.kind, index: app.menu.index ?? 0, items: (app.menu.items ?? []).slice(0, 60).map((x) => ({ label: x.label, desc: x.desc ?? '' })) } : null,
       perm, panel, full,
-      mode: app.mode, modelName: app.modelName, modelOff: Boolean(app.modelOff), starting: Boolean(app.starting), cwd: app.cwd, cwdShort: app.cwdShort,
+      mode: app.mode, subagents: app.subagents !== false, modelName: app.modelName, modelOff: Boolean(app.modelOff), starting: Boolean(app.starting), cwd: app.cwd, cwdShort: app.cwdShort,
       model: modelNowOf(app.modelState),
       hold: Boolean(app.hold), start: app.hold ? { model: app.start?.model, effort: effortWords(knownOf(app.start).effort), cwd: app.start?.cwd, git: app.start?.git ?? null, recent: (app.start?.recent ?? []).slice(0, 12).map((r) => ({ id: r.id, title: String(r.title ?? '').replace(/\s+/g, ' ').slice(0, 140), updated: r.updated ?? null, turns: r.turns ?? 0 })) } : null,
       queued: app.queued?.length ? app.queued.join(' · ') : null, notice: app.notice ?? null, tip: app.tip ?? null, usageText, usage, meter, acct: app.acct ?? null, files, todos, spend: app.spend ?? '', loopsBadge: app.loopsBadge ?? null,

@@ -24,7 +24,7 @@ test('coding setup --model names every other model in /model, from the model lis
   expect(helpData().cli.usage.find(([c]) => c.startsWith('coding setup --model'))).toEqual(['coding setup --model <id>', 'the same for another model in /model']);
 });
 
-test('the / menu holds 18 commands and /settings the other 18; every one is still a command, and the Help page lists both parts', () => {
+test('the / menu holds 18 commands and /settings the other 19; every one is still a command, and the Help page lists both parts', () => {
   // Where a side question can be taken (a remote, a server with a second lane): the 18, /btw among them.
   const menu = matchCommands('/', { side: true }).map((c) => c.name);
   expect(menu).toEqual(['help', 'clear', 'compact', 'btw', 'agents', 'effort', 'mode', 'math', 'design', 'rewind', 'resume', 'model', 'start', 'stop', 'remote', 'test', 'settings', 'exit']);
@@ -36,7 +36,7 @@ test('the / menu holds 18 commands and /settings the other 18; every one is stil
   expect(matchCommands('/btw')).toEqual([]);
   expect(matchCommands('/btw', { side: true }).map((c) => c.name)).toEqual(['btw']);
   expect(COMMANDS.some((c) => c.name === 'btw')).toBe(true); // typed in full it runs, and says where it works
-  expect([...IN_SETTINGS]).toEqual(['permissions', 'meters', 'mouse', 'autostart', 'helpers', 'hooks', 'rules', 'instructions', 'memory', 'web', 'weights', 'docs', 'arena', 'tests', 'stats', 'doctor', 'init', 'update']);
+  expect([...IN_SETTINGS]).toEqual(['permissions', 'meters', 'mouse', 'autostart', 'helpers', 'subagents', 'hooks', 'rules', 'instructions', 'memory', 'web', 'weights', 'docs', 'arena', 'tests', 'stats', 'doctor', 'init', 'update']);
   expect(SETTINGS.map((g) => g.group)).toEqual(['Setup', 'Pages · the hub in the browser', 'Tools']);
   for (const n of IN_SETTINGS) {
     expect(COMMANDS.some((c) => c.name === n)).toBe(true); // typed in full it still runs
@@ -48,7 +48,7 @@ test('the / menu holds 18 commands and /settings the other 18; every one is stil
   expect(COMMANDS.some((c) => c.name === 'subagents')).toBe(true);
   // /agents took /morning's row (2 Oct 2026): /morning is typed only, and still a command on /help
   // /subagents too (8 Oct 2026): typed, it opens /profiles on its AIs group; and /home (8 Oct 2026), the start page's look
-  expect([...TYPED_ONLY]).toEqual(['morning', 'subagents', 'home']);
+  expect([...TYPED_ONLY]).toEqual(['morning', 'home']); // /subagents went to /settings (4 Dec 2026): the Sub agents row
   // /jumptomac (3 Oct 2026): in the whole menu where a 19th row fits (a window taller than 80 × 24),
   // and in any window once its name is typed; typed only, nobody saw it.
   // /loop (3 Oct 2026; /loops had a row after it until 9 Oct 2026, when /loop became the one command) follows it, then /mcp
@@ -93,7 +93,7 @@ test('/settings: three groups, a value on every row, enter runs the row (Stats),
   const r = await runInPty({ cwd, env, args: ['--url', fake.url, '--no-flows'], steps: [
     { wait: '? for shortcuts' },
     { type: '/se' }, { wait: 'Everything else in one menu' }, { key: 'enter' }, { wait: 'enter opens it' }, { sleep: 200 }, { snapshot: 'menu' },
-    ...down(13), { key: 'down', until: /❯ Stats\s/ }, { snapshot: 'stats' }, { key: 'enter' }, { wait: 'writing speed' },
+    ...down(14), { key: 'down', until: /❯ Stats\s/ }, { snapshot: 'stats' }, { key: 'enter' }, { wait: 'writing speed' },
     { type: '/settings' }, { key: 'enter' }, { wait: 'enter opens it' }, { sleep: 150 }, { key: 'down', until: rowChanged }, { key: 'enter' }, { wait: 'Kept for next time' }, { sleep: 150 }, { snapshot: 'meters' }, { key: 'esc' }, { wait: 'Kept the status bar as off' },
     { type: '/settings' }, { key: 'enter' }, { wait: 'enter opens it' }, { sleep: 150 }, { key: 'up', until: /❯ Update\s/ }, { snapshot: 'wrapped' }, { key: 'esc' }, { sleep: 300 }, { snapshot: 'closed' },
     { type: '/doctor' }, { sleep: 250 }, { snapshot: 'typed' }, { key: 'enter' }, { wait: 'free memory' },
@@ -116,6 +116,7 @@ test('/settings: three groups, a value on every row, enter runs the row (Stats),
   expect(m).toMatch(/Mouse\s+on\s/); // on unless turned off
   expect(m).toMatch(/Model at start\s+off · \/start loads it/);
   expect(m).toMatch(/Helpers\s+\d of 4 on\s/);
+  expect(m).toMatch(/Sub agents\s+on\s/); // the sub agents switch, on unless turned off (4 Dec 2026)
   expect(m).toMatch(/Hooks\s+all run: App decides/);
   expect(m).toMatch(/Test record\s+no runs yet\s/); // a fresh home has no test record
   expect(m).toMatch(/Arena\s+\d+ tests? · \d+ runs?\s/);
@@ -123,7 +124,7 @@ test('/settings: three groups, a value on every row, enter runs the row (Stats),
   expect(m).toMatch(/Web\s+no search · pages on/);
   // every row has something in its value column: no blank cell
   const rows = m.split('\n').filter((l) => /^\s{2}(❯ | {2})[A-Z]/.test(l));
-  expect(rows).toHaveLength(18);
+  expect(rows).toHaveLength(19);
   for (const l of rows) expect(l).toMatch(/^\s{2}(❯ | {2})\S[\w ]*?\s{2,}\S/);
   expect(r.snapshots.stats).toMatch(/❯ Stats\s/);
   expect(r.snapshots.meters).toMatch(/2\. Off.*✔ in use/);

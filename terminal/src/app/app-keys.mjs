@@ -408,7 +408,8 @@ export function keysPart(self) {
       const n = pk.rows.length;
       if (key.upArrow) self.setPicker({ ...pk, index: (pk.index + n - 1) % n });
       else if (key.downArrow || key.tab) self.setPicker({ ...pk, index: (pk.index + 1) % n });
-      else if (key.return) { self.setPicker(null); self.runSlash(`/${pk.rows[pk.index].name}`); }
+      // a row with its own command (run: the Sub agents row flips its switch), else the row's name as a command
+      else if (key.return) { self.setPicker(null); self.runSlash(pk.rows[pk.index].run ?? `/${pk.rows[pk.index].name}`); }
       else if (key.escape || (key.ctrl && ch === 'c')) self.setPicker(null);
       return;
     }

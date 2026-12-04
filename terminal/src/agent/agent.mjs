@@ -54,7 +54,7 @@ import { UndoPart } from './agent-undo.mjs';
 import { ModelPart } from './agent-model.mjs';
 import { WorkPart } from './agent-work.mjs';
 import { AnswerPart } from './agent-answer.mjs';
-import { NotesPart } from './agent-notes.mjs';
+import { NotesPart, SUBAGENTS_OFF } from './agent-notes.mjs';
 import { StartPart } from './agent-start.mjs';
 
 // Where the cleanup starts on hearth's API (cleanCap): its 131,072 less a whole reply (16,384) and room for the door's count.
@@ -83,7 +83,10 @@ export class Agent extends EventEmitter {
     this.hooks = hooksOn(hooks ?? []);
     // /web: { search: 'off' | 'brave' | 'tavily', fetch, claude } (null: no web tools, as in a practice run).
     this.web = web;
-    // The Agent tool (helpers): "subagents": false in settings.json leaves it out.
+    // The sub agents switch (4 Dec 2026, the owner: "a toggle … named "sub agents" so when we toggle it on or off, hearth knows
+    // to use sub agents to help with the work or not"): settings.json "subagents", flipped by the pill beside the mode, the
+    // /settings row or /subagents on|off, and read at each step (agentsOn); the tool list follows it only at a new
+    // conversation (agentsOffered), so a flip never sends hearth back to read the whole conversation again.
     this.subagents = subagents !== false;
     // /mcp: the hub of the user's MCP servers (tools/mcp.mjs), or null (a practice run, a test): no MCP tools.
     this.mcp = mcp;
@@ -211,7 +214,7 @@ export class Agent extends EventEmitter {
   }
   // The app's own tools this agent would offer, all of them (on demand or not).
   ownTools() {
-    const agents = this.agentsOn();
+    const agents = this.agentsOffered();
     // On hearth with its small sizes: the Agent tool names hearth 3.0's three helpers (tools-defs.mjs agentToolDef).
     const all = toolSchemas(this.way, this.webTools(), { agents, screen: this.screenOn(), helpers: agents ? this.helperAgents() : [], self: this.ownOn() && !this.isHelper, sizes: agents && Boolean(this.hearthUse('lookup')) });
     // CodeSearch only when it can run (4 Oct 2026: qwen3-coder-next called it twice, was told twice
@@ -279,14 +282,25 @@ export class Agent extends EventEmitter {
   mcpPrints = new Map(); // "don't ask again this session": tool id → the fingerprint it was given for
   // The Agent tool (a helper, tools.mjs AGENT_TOOL_DEF): when the model decides, on the Claude
   // API, and on the remote set once you have a helper agent file (prompt-files.mjs ownDir);
-  // never inside a helper; "subagents": false in settings.json leaves it out.
-  agentsOn() { return !this.isHelper && this.subagents !== false && (this.way === 'model' || endpointOf(this.url)?.kind === 'claude' || this.helperAgents().length > 0 || this.helpersElsewhere()); }
+  // never inside a helper. agentsOffered: in the tool list. The sub agents switch is read once a conversation for
+  // that (subagentsAtStart), and on hearth with its sizes the tool is always in the list: a list that moved mid-way
+  // would be the whole conversation read again there (2-4 min), and a switch turned on mid-way works at the next step.
+  // agentsOn: offered AND the switch on now; what the app does with helpers follows it (handFirst, sendHelpersFirst, the note).
+  agentsOffered() { return !this.isHelper && (this.subagentsAtStart() || Boolean(this.hearthUse('lookup'))) && (this.way === 'model' || endpointOf(this.url)?.kind === 'claude' || this.helperAgents().length > 0 || this.helpersElsewhere()); }
+  agentsOn() { return this.agentsOffered() && this.subagents !== false; }
+  // The instructions' line about helpers on another model: only with the Agent tool in the list (agentsOffered), so a
+  // conversation started with sub agents off away from hearth has neither, and the line never disagrees with the tools.
+  helperLineNow() { return this.agentsOffered() && this.helpersElsewhere(); }
+  subagentsAtStart() {
+    if (this.subagentsAt?.conv !== this.conversation) this.subagentsAt = { conv: this.conversation, on: this.subagents !== false };
+    return this.subagentsAt.on;
+  }
   // Helpers on another model (28 Oct 2026, the owner: "so bonsai 9b can use bonsai 2b or 4b as sub agents"): when your
   // profiles send the helpers it starts (/profiles, Helpers it starts) to a model other than the conversation's, any
   // model is offered the Agent tool, the ones the app steers (the local set, App) too, and a helper runs there
   // (followProfile, ai 'helpers'). Looked at once a conversation, so the tools and the prompt stay as they are.
   helpersElsewhere() {
-    if (this.isHelper || this.subagents === false || (!this.router?.active?.() && !this.hearthUse('helpers'))) return false;
+    if (this.isHelper || (!this.router?.active?.() && !this.hearthUse('helpers'))) return false;
     if (this.helpersAway?.conv === this.conversation) return this.helpersAway.on;
     let call = null;
     try { call = this.router?.active?.() ? this.router.helper('helpers', { url: this.url, model: this.modelName() }) ?? null : null; } catch {}
@@ -442,8 +456,8 @@ export class Agent extends EventEmitter {
     this.notesRoomUsed = this.notesRoomNow;
     this.promptStampUsed = this.promptStamp();
     this.rulesSetUsed = this.rulesSet();
-    this.helperLineUsed = this.helpersElsewhere();
-    this.setSystem(systemPrompt({ cwd: this.cwd, notes: projectNotes(this.cwd, this.notesRoomUsed, this.notesFrom()).text, git: gitSummary(this.cwd), instructions: this.workingInstructions, set: this.rulesSetUsed, agents: this.agentsOn(), helperLine: this.helperLineUsed, mcp: (this.mcpInPrompt = this.mcpPrompt()), web: Boolean(this.webTools()?.fetch), here: Boolean(this.model?.remote?.here) }));
+    this.helperLineUsed = this.helperLineNow();
+    this.setSystem(systemPrompt({ cwd: this.cwd, notes: projectNotes(this.cwd, this.notesRoomUsed, this.notesFrom()).text, git: gitSummary(this.cwd), instructions: this.workingInstructions, set: this.rulesSetUsed, agents: this.agentsOffered(), helperLine: this.helperLineUsed, mcp: (this.mcpInPrompt = this.mcpPrompt()), web: Boolean(this.webTools()?.fetch), here: Boolean(this.model?.remote?.here) }));
     this.ctxUsed += tokensOf(this.messages[0].content) - before;
   }
   // The prompt files as they are now: the rules files (AGENTS.md or CLAUDE.md, whole, without
@@ -453,7 +467,7 @@ export class Agent extends EventEmitter {
   promptStamp() {
     try {
       const set = this.rulesSet();
-      const agents = this.agentsOn();
+      const agents = this.agentsOffered();
       const mcp = this.mcpInPrompt ?? '';
       const remote = set === 'remote' ? `${JSON.stringify(harnessOf())}\u0000${guidesList(readGuides(set, { agents, mcp: Boolean(mcp) }), { path: guidePath(this.cwd) })}` : '';
       return `${set}\u0000${set === 'remote' ? `${agents}${this.model?.remote?.here ? ' here' : ''}` : ''}\u0000${projectNotes(this.cwd, Infinity, { memory: false }).text}\u0000${toolUseFor(set, undefined, { mcp, web: Boolean(this.webTools()?.fetch) })}\u0000${skillsList(readSkills(undefined, set), { path: skillPath(this.cwd) })}\u0000${remote}`;
@@ -475,7 +489,7 @@ export class Agent extends EventEmitter {
     this.testCmd = this.verify ? testCommand(dir) : null;
     this.notesRoomUsed = this.notesRoomNow;
     this.rulesSetUsed = this.rulesSet();
-    this.setSystem(systemPrompt({ cwd: dir, notes: projectNotes(dir, this.notesRoomUsed, this.notesFrom()).text, git: gitSummary(dir), instructions: this.workingInstructions, set: this.rulesSetUsed, agents: this.agentsOn(), mcp: (this.mcpInPrompt = this.mcpPrompt()), web: Boolean(this.webTools()?.fetch), here: Boolean(this.model?.remote?.here) }));
+    this.setSystem(systemPrompt({ cwd: dir, notes: projectNotes(dir, this.notesRoomUsed, this.notesFrom()).text, git: gitSummary(dir), instructions: this.workingInstructions, set: this.rulesSetUsed, agents: this.agentsOffered(), mcp: (this.mcpInPrompt = this.mcpPrompt()), web: Boolean(this.webTools()?.fetch), here: Boolean(this.model?.remote?.here) }));
     this.ctxUsed += tokensOf(this.messages[0].content) - before;
     this.promptStampUsed = this.promptStamp();
     this.readFiles = new SeenFiles();
@@ -718,7 +732,7 @@ export class Agent extends EventEmitter {
     return this.onHearth(fromProfile, HEARTH_HELPERS.explore) ?? fromProfile;
   }
   async handFirst(text, kind, signal) {
-    if (this.isHelper || !this.helpersElsewhere() || asksForWork(text) || !(kind === 'question' || aboutTheCode(text))) return false;
+    if (this.isHelper || this.subagents === false || !this.helpersElsewhere() || asksForWork(text) || !(kind === 'question' || aboutTheCode(text))) return false;
     const call = this.firstHelperUse();
     // The conversation's own model (a run held on one server: every job there) gains nothing from a search first.
     if (call?.model && call.model === this.modelName()) return false;
@@ -733,6 +747,38 @@ export class Agent extends EventEmitter {
     return r.stop === 'interrupted' ? 'interrupted' : true;
   }
 
+  // Sub agents on, on hearth (4 Dec 2026, the owner's picks "A · App hands work out" and "As many as are free"): from 22 Nov
+  // to 4 Dec the 27b was offered its helpers and told to use them in about 620 requests, and called none; handFirst runs
+  // only for a question while the app decides, and hearth starts on Model. So before the first step of a request for work
+  // or about the code, the app sends explore helpers side by side, as if the model had called Agent that many times in one
+  // reply: where the request's code is, the tests that cover it (work only), and what else depends on it. Each takes the
+  // first free copy of its size list on the door (4b, 9b, 2b, then the 27b), beside the conversation (X-Hearth-Job: side);
+  // past the door's side jobs a key (client.mjs HEARTH_SIDE_JOBS) they wait their turn here. Their reports go in as the
+  // Agent results and the 27b goes on from them. Not on a run held on one server (hearth@<server>: one model there).
+  // 'interrupted', true when sent, else false.
+  async sendHelpersFirst(text, kind, signal) {
+    const t = String(text ?? '').trim();
+    if (this.isHelper || this.subagents === false || !this.agentsOn() || !this.hearthUse('helpers') || String(endpointOf(this.url)?.model ?? '').includes('@')) return false;
+    if (t.length < 12 || t.startsWith('[Automatic note') || !(kind === 'question' || aboutTheCode(t))) return false;
+    const work = kind !== 'question' && asksForWork(t);
+    // What was said just before (a request like "fix it and send it" names nothing by itself).
+    const before = this.messages.slice(0, -1).findLast((m) => m.role === 'assistant' && typeof m.content === 'string' && m.content.trim().length > 40)?.content.trim() ?? '';
+    const asked = `The user asked: "${t.slice(0, 1500)}"${before ? `\nWhat was said just before it (the request may refer to it):\n${before.slice(-1500)}` : ''}\nThe folder: ${this.cwd}`;
+    const parts = [
+      { description: 'where it is', prompt: `${asked}\nFind the files, functions and lines this request is about. Report each with file:line and that line copied from the file; say what you could not find. Change nothing.` },
+      ...(work ? [{ description: 'its tests', prompt: `${asked}\nFind the tests that cover the code this request is about, and the exact command that runs them (package.json scripts, the test folders). Report each test with file:line, and the command. Change nothing.` }] : []),
+      { description: 'what depends on it', prompt: `${asked}\nFind what else uses or depends on the code this request is about: its callers, imports, settings and the docs that describe it, so a change does not break them. Report each with file:line and that line copied. Change nothing.` },
+    ];
+    const stamp = Date.now();
+    const calls = parts.map((p, i) => ({ id: `agent_first_${stamp}_${i}`, args: { ...p, kind: 'explore' } }));
+    this.messages.push({ role: 'assistant', content: '', tool_calls: calls.map((c) => ({ id: c.id, type: 'function', function: { name: 'Agent', arguments: JSON.stringify(c.args) } })) });
+    this.emit('note', { text: `Sub agents on: ${calls.length} helpers search first, side by side (${parts.map((p) => p.description).join(' · ')}).`, tone: 'dim', fold: true });
+    const out = await Promise.all(calls.map((c) => this.runHelper(c.id, c.args, { label: 'Explore', arg: `${c.args.description}, handed to a helper first`, given: true }, signal)
+      .catch((e) => ({ text: `This helper stopped: ${e?.message ?? e}`, error: true }))));
+    for (const [i, c] of calls.entries()) this.messages.push({ role: 'tool', tool_call_id: c.id, content: String(out[i]?.text ?? '') });
+    return signal?.aborted || out.some((r) => r?.stop === 'interrupted') ? 'interrupted' : true;
+  }
+
   // A helper (Agent): a second agent with a fresh conversation, the same model, folder, mode,
   // permissions and web, on the side slot when the server has one (the conversation's place
   // on the main slot stays), and no Agent of its own. Its steps show on one line as it goes;
@@ -743,6 +789,11 @@ export class Agent extends EventEmitter {
   // did (its own conversation, the same helper); background: true runs it as a background job (tools/jobs.mjs startAgent): you go on,
   // Jobs lists it, shows its steps and stops it, and its report comes as news when it ends (jobEnded, takeJobNews).
   async runHelper(id, args, shown, signal) {
+    // The sub agents switch is off: the tool may still be in the list (agentsOffered), and it says so instead of running.
+    if (!this.isHelper && this.subagents === false) {
+      this.emit('tool', { id, name: 'Agent', ...shown, view: { kind: 'error', message: 'sub agents are off' }, error: true });
+      return { text: SUBAGENTS_OFF, error: true };
+    }
     const named = this.agentName(args);
     if (named.error) { this.emit('tool', { id, name: 'Agent', ...shown, view: { kind: 'error', message: named.error } , error: true }); return { text: named.error, error: true }; }
     if (args.background === true || args.background === 'true') {

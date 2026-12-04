@@ -14,6 +14,7 @@ import { isFollowUp } from '../flows/words.mjs';
 import { isMemoryRequest } from './memory.mjs';
 import { IMAGE_TOKENS } from './images.mjs';
 import { RESTARTED_PROMPT } from './self.mjs';
+import { SUBAGENTS_TIP } from './agent-notes.mjs';
 import { MCP_TOOL, callHint, isMcpCall, mcpCallInText } from './mcp.mjs';
 import { CALL_MARK, EXPLAIN, LOOK_TOOLS, MAX_CALLS, MCP_BACKS, READ_TIP, ROUND_NOTE, SAME_STEP, asksTheUserDirectly, goingRound, auto, bareCallInText, beforeCall, cutCallNote, kTok, keptPart, keptWriteNote, keyLines, safeArgs, toolCallInText, endsReply, OUTSIDE_RESULTS } from './agent-said.mjs';
 
@@ -161,10 +162,16 @@ export class WorkPart {
     // A question about code: what it is about is read now, in one go, instead
     // of letting the model find, list and read it a piece at a time.
     // The model that decides looks for itself (Map, CodeSearch, List, Search, Read).
+    // Sub agents on, on hearth: helpers search first, side by side, whoever decides (agent.mjs sendHelpersFirst).
+    if (decides && !follow) {
+      const sent = await this.sendHelpersFirst(text, kind, signal);
+      if (sent === 'interrupted') return stopNow('interrupted');
+    }
     if (!decides) {
       this.prefetchMap();
       // With helpers on a smaller model, a question is searched by one first (agent.mjs handFirst): no reading ahead here.
-      const handed = follow ? false : await this.handFirst(text, kind, signal);
+      // On hearth with sub agents on, by several side by side (sendHelpersFirst).
+      const handed = follow ? false : (await this.sendHelpersFirst(text, kind, signal)) || await this.handFirst(text, kind, signal);
       if (handed === 'interrupted') return stopNow('interrupted');
       if (handed) { /* its report is in the conversation */ } else if (kind === 'question' || (!kind && EXPLAIN.test(text))) await this.prefetch(text);
       else if (!follow && kind !== 'rename') await this.prefetchRanked(text, signal);
@@ -348,8 +355,10 @@ export class WorkPart {
         let landed = false;
         const wrote = []; // the Writes of this reply that saved (a page among them: askPage)
         // Several helpers in one reply on the Claude API run side by side (each has its own
-        // conversation there); on this Mac one after the other, on the server's side slot.
-        const together = calls.length > 1 && calls.every((c) => c.name === 'Agent') && endpointOf(this.url)?.kind === 'claude' ? Promise.all(calls.map((c) => this.runTool(c, signal))) : null;
+        // conversation there); on this Mac one after the other, on the server's side slot. On hearth with sub agents on
+        // too (4 Dec 2026): each is a side job on the door, on the first free copy of its size.
+        const sideBySide = endpointOf(this.url)?.kind === 'claude' || (Boolean(endpointOf(this.url)?.hearth) && this.subagents !== false && Boolean(this.hearthUse('helpers')));
+        const together = calls.length > 1 && calls.every((c) => c.name === 'Agent') && sideBySide ? Promise.all(calls.map((c) => this.runTool(c, signal))) : null;
         for (const [ci, c] of calls.entries()) {
           if (stopped || signal?.aborted) {
             this.messages.push({ role: 'tool', tool_call_id: c.id, content: stopped ? 'Not run: a call before it in the same reply ended the turn.' : 'Interrupted.' });
@@ -373,7 +382,12 @@ export class WorkPart {
           this.turn.readsInRow = oneRead ? (this.turn.readsInRow ?? 0) + 1 : 0;
           const readTip = oneRead && this.way === 'model' && this.turn.readsInRow >= 2 && !this.turn.readTip && !oldSteps() ? READ_TIP : '';
           if (readTip) this.turn.readTip = true;
-          const result = { role: 'tool', tool_call_id: c.id, content: `${news ? `${out.text}\n\n(Meanwhile: ${news})` : out.text}${readTip}`, ...(out.images?.length ? { images: out.images } : {}) };
+          // Sub agents on, on hearth (4 Dec 2026): looks of its own in a row (a read, a search, a list, a command that only
+          // reads) and the rest of the search goes to helpers: a line on the end of the 3rd such result, and the 8th.
+          const looking = !out.error && c.name !== 'Agent' && (LOOK_TOOLS.has(c.name) || (c.name === 'Bash' && isReadOnly(String(parseArgs('Bash', c.args).args?.command ?? ''))));
+          this.turn.looksInRow = looking ? (this.turn.looksInRow ?? 0) + 1 : 0;
+          const helperTip = looking && !this.isHelper && (this.turn.looksInRow === 3 || this.turn.looksInRow === 8) && Boolean(endpointOf(this.url)?.hearth) && this.agentsOn() ? SUBAGENTS_TIP : '';
+          const result = { role: 'tool', tool_call_id: c.id, content: `${news ? `${out.text}\n\n(Meanwhile: ${news})` : out.text}${readTip}${helperTip}`, ...(out.images?.length ? { images: out.images } : {}) };
           this.messages.push(result);
           if (out.error) this.noteError(out.text, result);
           else if (/^(?:Rules\/)?SKILLS\//.test(String(out.text))) result.keep = 'skill';

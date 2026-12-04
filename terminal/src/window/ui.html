@@ -227,13 +227,16 @@ button { font: inherit; color: inherit; }
 .modes .sep { color: #45454b; } .modes .sp { flex: 1; min-width: 6px; }
 /* a narrow window (fitModes): "(shift+tab to cycle)" goes first, then the model's name ends in … (the loops' words a little
    too); the folder keeps its name (22 letters at most), and the mode always shows whole */
-.modes > span, .modes .modeb { flex-shrink: 0; }
+.modes > span, .modes .modeb, .modes .subb { flex-shrink: 0; }
 .modes .mn, .modes .mf, .modes .lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .modes .mn { flex-shrink: 6; min-width: 48px; } .modes .mf { max-width: 22ch; } .modes .lb { flex-shrink: 1; } .modes.tight .hk2 { display: none; }
 /* the mode: the row's one button; a click (or the pop-up's keys) picks another (19 Nov 2026, the owner: "hide all of the
    buttons in the bypass button … a pop up menu") */
 .modeb { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; border-radius: 7px; padding: 1px 8px; margin-left: -8px; cursor: pointer; font: 12px var(--mono); color: var(--sand); }
 .modeb:hover, .modeb.open { background: rgba(255,255,255,.05); border-color: var(--hair2); } .modeb.bypass { color: var(--bad); } .modeb.ask { color: var(--dim); } .modeb .car { font-size: 9px; opacity: .7; }
+/* the sub agents switch beside the mode (4 Dec 2026, the owner's pick "Bottom row, by the mode"): a click flips it */
+.subb { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; border-radius: 7px; padding: 1px 8px; margin-left: -4px; cursor: pointer; font: 12px var(--mono); color: var(--faint); }
+.subb:hover { background: rgba(255,255,255,.05); border-color: var(--hair2); } .subb.on { color: var(--ok); } .subb .k { font-size: 12px; }
 .mpop { position: fixed; z-index: 8; width: 340px; background: #202023; border: 1px solid var(--hair2); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.55); padding: 6px; font-family: var(--sans); }
 .mpop .hd { display: flex; align-items: baseline; padding: 6px 10px 8px; font: 600 12.5px var(--sans); color: var(--text); border-bottom: 1px solid var(--hair); margin-bottom: 4px; } .mpop .hd span { margin-left: auto; color: var(--faint); font: 11px var(--mono); font-weight: 400; }
 .mpop .it { display: grid; grid-template-columns: 18px 1fr 14px; gap: 2px 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; align-items: baseline; }
@@ -635,7 +638,14 @@ const SEND_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" s
 // and the folder on the right.
 function modesHtml(st) {
   const m = st.mode || 'ask';
-  return '<div class="modes"><button class="modeb ' + esc(m) + (S.modeMenu ? ' open' : '') + '" data-act="modes" aria-haspopup="menu" aria-expanded="' + (S.modeMenu ? 'true' : 'false') + '">' + esc(MODE_LINE[m] || m) + ' <span class="car">▾</span></button><span class="hk2">(shift+tab to cycle)</span>' + (st.loopsBadge ? '<span class="lb" style="color:var(--accent)">' + esc(st.loopsBadge) + '</span>' : '') + '<span class="sp"></span><span class="mn" title="' + esc(st.modelName || '') + '">' + esc(st.modelName || '') + '</span><span class="sep">·</span><span class="mf">' + esc(String(st.cwdShort || S.folder).split('/').pop() || '~') + '</span></div>';
+  return '<div class="modes"><button class="modeb ' + esc(m) + (S.modeMenu ? ' open' : '') + '" data-act="modes" aria-haspopup="menu" aria-expanded="' + (S.modeMenu ? 'true' : 'false') + '">' + esc(MODE_LINE[m] || m) + ' <span class="car">▾</span></button>' + subagentsHtml(st) + '<span class="hk2">(shift+tab to cycle)</span>' + (st.loopsBadge ? '<span class="lb" style="color:var(--accent)">' + esc(st.loopsBadge) + '</span>' : '') + '<span class="sp"></span><span class="mn" title="' + esc(st.modelName || '') + '">' + esc(st.modelName || '') + '</span><span class="sep">·</span><span class="mf">' + esc(String(st.cwdShort || S.folder).split('/').pop() || '~') + '</span></div>';
+}
+// The sub agents switch (bridge.mjs: the app's agent reads it at its next step; panels-settings.mjs says what it does).
+function subagentsHtml(st) {
+  const on = st.subagents !== false;
+  return '<span class="sep">│</span><button class="subb' + (on ? ' on' : '') + '" data-act="subagents" role="switch" aria-checked="' + on + '" title="'
+    + (on ? 'Sub agents on: helpers on smaller models search first, side by side. Click to turn them off.' : 'Sub agents off: the model works alone. Click to turn them on.')
+    + '"><span class="k">⑂</span>sub agents ' + (on ? 'on' : 'off') + '</button>';
 }
 function modeMenuHtml() {
   const m = S.last?.mode;
@@ -1195,6 +1205,7 @@ document.addEventListener('click', (e) => {
   if (act === 'reveal') { fetch('/reveal?t=' + T); S.folderMenu = false; renderDrops(); return; }
   if (act === 'other') { S.folderMenu = false; renderDrops(); fetch('/other-folder?t=' + T).then((r) => r.json()).then((r) => { if (r.ok) toast('Opening ' + r.folder + ' in a new window'); }); return; }
   if (act === 'modes') { openModeMenu(!S.modeMenu); return; }
+  if (act === 'subagents') { send({ t: 'act', do: 'subagents', on: S.last?.subagents === false }); return; }
   if (act === 'send') { if (S.last?.input?.value) keys('\r'); return; }
   if (act === 'newwin') { newWindow(); return; }
   const nw = t.closest('[data-newwin]'); if (nw) { newWindow(nw.dataset.newwin); return; }

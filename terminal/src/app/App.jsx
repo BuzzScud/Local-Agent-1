@@ -116,7 +116,7 @@ export function App({ opts, win, onRestart }) {
     setEffortState: () => setEffortState, setInCopy: () => setInCopy, setInput: () => setInput,
     setItems: () => setItems, setLeaving: () => setLeaving, setLive: () => setLive, setLoopsBadge: () => setLoopsBadge,
     setLoopsOn: () => setLoopsOn, setLoopsSegs: () => setLoopsSegs, setLoopsTick: () => setLoopsTick,
-    setMenuClosedFor: () => setMenuClosedFor, setMenuIndex: () => setMenuIndex, setMeters: () => setMeters,
+    setMenuClosedFor: () => setMenuClosedFor, setMenuIndex: () => setMenuIndex, setMeters: () => setMeters, setSubagentsOn: () => setSubagentsOn,
     setMode: () => setMode, setModeState: () => setModeState, setModel: () => setModel, setModelOff: () => setModelOff,
     setMouse: () => setMouse, setNotice: () => setNotice, setOwn: () => setOwn, setPerm: () => setPerm,
     setPicker: () => setPicker, setPlaceholder: () => setPlaceholder, setPopup: () => setPopup,
@@ -279,6 +279,7 @@ export function App({ opts, win, onRestart }) {
   const [leaving, setLeaving] = useState(false);
   const [ramGb, setRamGb] = useState(null);
   const [meters, setMeters] = useState(Boolean(settings.meters)); // the status bar under the prompt (off, like Claude Code)
+  const [subagentsOn, setSubagentsOn] = useState(settings.subagents !== false); // the sub agents switch, for the window's pill
   // /steps (task-rows.jsx): grouped, the model's lines and their steps as task rows, open (every step, the default
   // since 22 Nov 2026) or words; settings.json "steps", AGENTIC_STEPS for one window (the app tests: open).
   // openGroups: the task rows and rows opened in this conversation (a click or ctrl+o), kept for /resume.
@@ -944,6 +945,8 @@ export function App({ opts, win, onRestart }) {
     remoteWhere: remoteRef.current.on && remoteRef.current.conn ? `this window runs on ${remoteLabel(settings.remote)} · ${model.remote?.model ?? model.name}` : `this window runs on ${sharedOn ?? 'this Mac'} · its own model is ${modelOff ? 'off' : 'on'}`,
     // Loops made in this window (/loop): how many are open, and whether one waits for you.
     loopsBadge,
+    // The sub agents switch (panels-settings.mjs applyChoice): the window's pill beside the mode shows it and flips it.
+    subagents: subagentsOn,
     // The footer's right side starts with these (screen.jsx footerParts): this window's own copy, the cost meter.
     spend: [inCopy ? 'own copy' : '', spend].filter(Boolean).join(' · '),
     weightsBadge: model.edited

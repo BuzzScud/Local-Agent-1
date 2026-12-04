@@ -202,7 +202,8 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the box and one row
   try {
     await p.say({ ...base, mode: 'bypass' });
     const row = () => p.js(`(() => { const r = document.querySelector('.modes'); return { text: r.textContent, buttons: r.querySelectorAll('button').length, mode: r.querySelector('.modeb').className }; })()`);
-    expect(await row()).toEqual({ text: '⏵⏵ bypass permissions on ▾(shift+tab to cycle)Stand-in·project', buttons: 1, mode: 'modeb bypass' });
+    // the sub agents switch beside the mode (4 Dec 2026): on unless the app says off
+    expect(await row()).toEqual({ text: '⏵⏵ bypass permissions on ▾│⑂sub agents on(shift+tab to cycle)Stand-in·project', buttons: 2, mode: 'modeb bypass' });
     expect(await p.js(`[document.getElementById('prompt').textContent, document.querySelector('.send').title]`)).toEqual(['❯Ask anything', 'Send ⏎']);
     const modes = () => p.got().filter((m) => m.from === 'socket' && m.do === 'mode').map((m) => m.mode);
     const pop = () => p.js(`(() => { const m = document.getElementById('mpop'); return m ? [...m.querySelectorAll('.it')].map((i) => i.querySelector('.l').textContent + (i.querySelector('.c').textContent ? ' ✓' : '') + (i.classList.contains('cur') ? ' <' : '')) : null; })()`);
@@ -234,6 +235,14 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the box and one row
     await p.click('[data-act="modes"]');
     await p.click('#mpop [data-mode="edits"]');
     expect(modes()).toEqual(['edits', 'auto', 'plan']);
+    // the sub agents pill: a click sends the other state, and the app's answer redraws it
+    const subs = () => p.got().filter((m) => m.from === 'socket' && m.do === 'subagents').map((m) => m.on);
+    await p.click('[data-act="subagents"]');
+    expect(subs()).toEqual([false]);
+    await p.say({ ...base, mode: 'edits', subagents: false });
+    expect(await p.js(`[document.querySelector('.subb').textContent, document.querySelector('.subb').className, document.querySelector('.subb').getAttribute('aria-checked')]`)).toEqual(['⑂sub agents off', 'subb', 'false']);
+    await p.click('[data-act="subagents"]');
+    expect(subs()).toEqual([false, true]);
     // none of those keys reached the app; with the pop-up shut shift+tab does
     expect(p.got().filter((m) => m.from === 'keys')).toEqual([]);
     await p.press('Tab', 9, true);
