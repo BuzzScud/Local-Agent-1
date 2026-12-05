@@ -105,8 +105,11 @@ button { font: inherit; color: inherit; }
 .wbrow { flex: 1; min-height: 0; display: flex; }
 .wbrow > .body { min-width: 0; }
 #wb { flex: 0 0 auto; min-width: 0; }
-.wbrow.ed > #wb { flex: 1 1 0; }
-.wbrow.ed > .body { flex: 0 0 var(--chatw, clamp(420px, 38vw, 700px)); border-left: 1px solid var(--hair); padding: 0 16px; }
+/* The chat's width as dragged is kept, but never past the window as it is now (4 Dec 2026, the owner's screenshot: a
+   width saved in a wider window left the editor a 100 px sliver, its file name and notice spilling over the chat). The
+   editor keeps at least 420 px, and what does not fit in it is cut at its edge, never drawn over the conversation. */
+.wbrow.ed > #wb { flex: 1 1 0; overflow: hidden; }
+.wbrow.ed > .body { flex: 0 0 clamp(360px, var(--chatw, clamp(420px, 38vw, 700px)), calc(100vw - 420px)); border-left: 1px solid var(--hair); padding: 0 16px; }
 #chatgrip { display: none; flex: 0 0 0; position: relative; z-index: 4; }
 .wbrow.ed > #chatgrip { display: block; }
 #chatgrip::after { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; width: 7px; cursor: col-resize; }
@@ -341,6 +344,17 @@ button { font: inherit; color: inherit; }
 .screen { white-space: pre; font: 12.5px/1.35 var(--mono); padding: 14px 22px; overflow: auto; flex: 1; }
 .screen div { min-height: 1.35em; }
 .gone { flex: 1; display: grid; place-items: center; color: var(--dim); font: 14px var(--sans); }
+/* The page opened on its own (4 Dec 2026, the owner opened ui.html in Safari and saw an empty frame): a card that says
+   how to start the app, in place of a window that looks broken. */
+.alone { flex: 1; display: grid; place-items: center; padding: 24px 24px calc(24px + 6vh); }
+.alone .card { width: min(440px, 100%); background: var(--raise); border: 1px solid var(--hair2); border-radius: 14px; padding: 24px; font: 14px/1.55 var(--sans); color: var(--dim); }
+.alone h1 { margin: 0 0 8px; font: 600 20px var(--sans); color: var(--text); }
+.alone p { margin: 0 0 14px; }
+.alone .cmd { display: flex; align-items: center; gap: 10px; background: var(--win); border: 1px solid var(--hair2); border-radius: 8px; padding: 10px 12px; font: 14px var(--mono); color: var(--text); margin-bottom: 14px; }
+.alone .cmd .gt { color: var(--accent); }
+.alone .cmd button { margin-left: auto; height: 28px; border-radius: 8px; border: 1px solid var(--accent-line); background: var(--accent-bg); color: var(--accent); padding: 0 12px; font: 500 12.5px var(--sans); cursor: pointer; }
+.alone .cmd button:hover { background: rgba(95,175,255,.2); }
+.alone .small { font-size: 12.5px; color: var(--faint); margin: 0; }
 /* the keyboard: the control you are on shows a ring (only when you got there by keys), the search box its edge */
 button:focus-visible, .row:focus-visible, .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .search:focus-within { border-color: var(--accent-line); }
@@ -385,7 +399,11 @@ const body = document.getElementById('body'), side = document.getElementById('si
 
 // ---- the line to the app -----------------------------------------------------------------------------
 let ws = null;
+// The page with no window server behind it (opened as a file, or without its word): nothing will ever draw, so it says
+// how to start Agentic Coder instead of staying an empty frame.
+const ALONE = location.protocol === 'file:' || !T;
 function connect() {
+  if (ALONE) { S.alone = true; render(); return; }
   ws = new WebSocket('ws://' + location.host + '/ws?t=' + T);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
@@ -416,6 +434,7 @@ function pressAll(seq) { moving = moving.then(async () => { for (const k of seq)
 // Nor over a question, a list the app drew (/model, /settings…), the / menu or a full-screen view: the keys would go to
 // it (18 Nov 2026, the UI audit: New over a permission question sent /clear and enter to the question).
 function run(cmd) {
+  if (S.alone) return toast('Opened on its own: type coding in Terminal to start Agentic Coder');
   if (!S.last) return toast('Agentic Coder is still starting');
   if (S.last.perm) return toast('Answer the question first');
   if (S.last.panel || S.last.full) return toast('Close what is open first: esc');
@@ -1044,6 +1063,7 @@ const atEnd = (c) => !c || c.scrollHeight - c.scrollTop - c.clientHeight < 40;
 function backButton() { const b = document.getElementById('back'); if (b) b.hidden = atEnd(document.getElementById('convo')); }
 function render() {
   if (S.gone) return frameOf('gone', '<div class="gone">Agentic Coder has quit. Close this window, or run coding again.</div>');
+  if (S.alone) return frameOf('alone', '<div class="alone"><div class="card"><h1>Start Agentic Coder to use this window</h1><p>This is the page of Agentic Coder’s own window. It fills in when the app runs behind it, so opened on its own it stays empty.</p><div class="cmd"><span class="gt">$</span><span>coding</span><button type="button" data-act="copycmd">Copy</button></div><p class="small">Type it in Terminal in any project folder: the window opens with your conversation.</p></div></div>');
   const st = S.last;
   const pn = document.getElementById('pillname'), name = connectedName(st);
   if (pn.textContent !== name) { pn.textContent = name; pn.parentElement.title = st?.served && st.served.model !== st.modelName ? 'Asked for ' + st.modelName + ' · answered by ' + st.served.model + (st.served.door ? ' on ' + doorName(st.served.door) : '') : name; fitBar(); }
@@ -1273,6 +1293,8 @@ function liveToggle(el) {
 document.addEventListener('pointerdown', (e) => { const el = e.button === 0 && e.target.closest?.(LIVE_TOGGLES); if (el) liveToggle(el); });
 document.addEventListener('click', (e) => {
   const t = e.target;
+  // Opened on its own (ALONE): every button but Copy says how to start the app; none of them has an app to reach.
+  if (S.alone && !t.closest('[data-act="copycmd"]')) { if (t.closest('button, [data-act], [data-run]')) toast('Opened on its own: type coding in Terminal to start Agentic Coder'); return; }
   // the mode's pop-up closes on a click anywhere outside it (its own button toggles it)
   if (S.modeMenu && !t.closest('#mpop') && !t.closest('[data-act="modes"]')) openModeMenu(false);
   if (t.closest('#picfull')) { closePicFull(); return; }
@@ -1299,6 +1321,13 @@ document.addEventListener('click', (e) => {
   if (act === 'modes') { openModeMenu(!S.modeMenu); return; }
   if (act === 'subagents') { send({ t: 'act', do: 'subagents', on: S.last?.subagents === false }); return; }
   if (act === 'send') { if (S.last?.input?.value) keys('\r'); return; }
+  if (act === 'copycmd') {
+    // no clipboard (a page opened as a file may have none) or a refused write: the word is selected for ⌘C instead
+    const b = t.closest('[data-act]');
+    const pick = () => { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = '⌘C to copy'; };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText('coding').then(() => { b.textContent = 'Copied'; }, pick); else pick();
+    setTimeout(() => { b.textContent = 'Copy'; }, 1800); return;
+  }
   if (act === 'newwin') { newWindow(); return; }
   const nw = t.closest('[data-newwin]'); if (nw) { newWindow(nw.dataset.newwin); return; }
   const res = t.closest('[data-resume]'); if (res) { send({ t: 'act', do: 'resume', id: res.dataset.resume }); S.find = false; S.side = false; S.q = ''; renderDrops(); renderSide(); return; }

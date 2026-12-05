@@ -519,6 +519,8 @@
       const k = `f:${path}`;
       let doc = docOf(k);
       if (!doc) { doc = { key: k, kind: 'file', path, name: base(path), loading: true }; S.docs.set(k, doc); loadDoc(doc); }
+      // a file that could not be read (not there yet: the agent opened it while still writing it) is read again
+      else if (doc.error && !doc.loading) { doc.error = null; doc.loading = true; loadDoc(doc); }
       S.recent = [path, ...S.recent.filter((p) => p !== path)].slice(0, 30);
       place(doc, o);
     }

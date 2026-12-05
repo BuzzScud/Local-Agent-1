@@ -33,7 +33,8 @@
         if (A.follow) {
           const first = (e.lines ?? []).length ? Math.min(...e.lines) : null;
           const open = api.docOf(`f:${e.path}`);
-          if (!open) api.openFile(e.path, { focus: false, ...(first ? { line: first, col: 1 } : {}) });
+          // opened while it was still being written, it said "is not there": now that it is written, it is read again
+          if (!open || open.error) api.openFile(e.path, { focus: false, ...(first ? { line: first, col: 1 } : {}) });
           else if (first) reveal(e.path, first);
         }
         mark(e.path);

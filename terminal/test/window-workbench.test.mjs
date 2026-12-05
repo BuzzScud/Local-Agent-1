@@ -291,3 +291,51 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: what the page that 
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);
+
+// 4 Dec 2026, the owner's screenshot: the chat's width, dragged in a wider window and saved, left the editor a 100 px
+// sliver in a narrower one, its file name, notice and "is not there" drawn over the conversation; and a file the agent
+// opened while still writing it kept saying "is not there" once it was written.
+test.skipIf(needs('chrome', findChrome))('in a real browser: a chat width saved in a wider window leaves the editor its room, nothing spills over the chat, and a file opened before it was written is read again', async () => {
+  const p = await openWorkbench();
+  try {
+    await p.js(`window.WB.openFile('src/price.mjs')`);
+    expect(await p.until(`document.getElementById('wbrow').classList.contains('ed')`)).toBe(true);
+    // a width from a wider window (the window here is 1500 px): the chat stops where the editor's 420 px begin
+    await p.js(`document.getElementById('wbrow').style.setProperty('--chatw', '1400px')`);
+    expect(await p.js(`(() => { const b = document.getElementById('body').getBoundingClientRect(), w = document.getElementById('wb').getBoundingClientRect(); return { chat: Math.round(b.width), editor: Math.round(w.width), cut: getComputedStyle(document.getElementById('wb')).overflow }; })()`)).toEqual({ chat: 1080, editor: 420, cut: 'hidden' });
+    // a width that fits is kept as dragged
+    await p.js(`document.getElementById('wbrow').style.setProperty('--chatw', '600px')`);
+    expect(await p.js(`Math.round(document.getElementById('body').getBoundingClientRect().width)`)).toBe(600);
+    // the agent starts writing a new file: it opens and is not there yet; written, the next step reads it again
+    const ai = `window.WB.part('ai')`;
+    await p.js(`${ai}.follow({ editing: [{ path: 'src/total.mjs', lines: [] }], working: true })`);
+    expect(await p.until(`[...document.querySelectorAll('.wbx-ed')].some((e) => e.textContent.includes('src/total.mjs is not there.'))`)).toBe(true);
+    writeFileSync(join(p.folder, 'src', 'total.mjs'), 'export const total = (xs) => xs.reduce((a, b) => a + b, 0);\n');
+    await p.js(`${ai}.follow({ editing: [{ path: 'src/total.mjs', lines: [1] }], working: true })`);
+    expect(await p.until(`window.monaco.editor.getModels().some((m) => m.uri.path === '/src/total.mjs' && m.getValue().includes('reduce'))`, 15_000)).toBe(true);
+    expect(await p.js(`[...document.querySelectorAll('.wbx-ed')].some((e) => !e.hidden && e.offsetParent && e.textContent.includes('is not there'))`)).toBe(false);
+    expect(p.typed()).toBe('');
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
+// 4 Dec 2026, the owner opened the window's page in Safari on its own and saw an empty frame: with no window server
+// behind it, the page says how to start Agentic Coder, and its buttons say the same instead of doing nothing.
+test.skipIf(needs('chrome', findChrome))('in a real browser: the window page opened on its own says how to start Agentic Coder, and its buttons say so too', async () => {
+  const p = await openWorkbench();
+  try {
+    // served by the window server, as the app opens it: no start card
+    expect(await p.js(`Boolean(document.querySelector('.alone'))`)).toBe(false);
+    // the page as it is on disk, from a server that is not the window's, with no word in the address (a page from http
+    // may not go to a file: address; protocol file: takes the same way in ui.html, ALONE)
+    const page = readFileSync(join(import.meta.dir, '..', 'src', 'window', 'ui.html'), 'utf8');
+    const plain = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8' } }) });
+    p.later = () => plain.stop(true);
+    await p.js(`location.href = 'http://127.0.0.1:${plain.port}/ui.html'`).catch(() => {});
+    expect(await p.until(`document.querySelector('.alone h1')?.textContent === 'Start Agentic Coder to use this window'`)).toBe(true);
+    expect(await p.js(`document.querySelector('.alone .cmd').textContent.includes('coding')`)).toBe(true);
+    await p.click('[data-run="/loop"]');
+    expect(await p.until(`document.getElementById('drops').textContent.includes('type coding in Terminal')`)).toBe(true);
+    expect(p.errors).toEqual([]);
+  } finally { p.later?.(); await p.close(); }
+}, 60_000);
