@@ -192,6 +192,8 @@ export function fenceHint(output, { open = false, self = false, own = false, com
   const ssh = sshHint(output, { open, command });
   if (ssh) return ssh;
   if (new RegExp(`operation not permitted: (?:${LAUNCHERS})\\b`, 'i').test(output)) {
+    // In Bypass the app opens a page itself (outside.mjs, 5 Dec 2026): only open with one page, PDF, picture or address
+    if (open) return '\n(Apps and scripts cannot be started from here. A page, a PDF, a picture or a web address opens with open and that one path or address alone, as its own command: open ~/Desktop/page.html, open https://example.com. No flags, no && before or after.)';
     return '\n(Apps cannot be started from here, so do not try again: say where the file is, with its full path.)';
   }
   if (SETUID_LOOK.test(output)) {
@@ -212,10 +214,10 @@ export function fenceHint(output, { open = false, self = false, own = false, com
   // In Bypass the folders and this Mac's servers are open: what is still closed is starting apps, signals to what
   // already runs here, the services' data folders and the app's own folder.
   return open && self
-    ? '\n(Blocked even when Agentic Coder works on itself: apps cannot be opened, programs already running on this Mac cannot be stopped, and door.key and trust.json cannot be changed.)'
+    ? '\n(Blocked even when Agentic Coder works on itself: apps cannot be started (open <a page, a PDF, a picture or a web address> on its own works), programs already running on this Mac cannot be stopped, and door.key and trust.json cannot be changed.)'
     : open && own
-    ? '\n(Blocked even with Agentic Coder\'s own files open to you: apps cannot be opened, programs already running on this Mac cannot be stopped, a key file cannot be read, and its hooks, the permission rules, the MCP servers, door.key and trust.json cannot be changed.)'
+    ? '\n(Blocked even with Agentic Coder\'s own files open to you: apps cannot be started (open <a page, a PDF, a picture or a web address> on its own works), programs already running on this Mac cannot be stopped, a key file cannot be read, and its hooks, the permission rules, the MCP servers, door.key and trust.json cannot be changed.)'
     : open
-    ? '\n(Blocked even in Bypass: apps cannot be opened, programs already running on this Mac cannot be stopped, a key file cannot be read, and Agentic Coder\'s own folder cannot be changed.)'
+    ? '\n(Blocked even in Bypass: apps cannot be started (open <a page, a PDF, a picture or a web address> on its own works), programs already running on this Mac cannot be stopped, a key file cannot be read, and Agentic Coder\'s own folder cannot be changed.)'
     : '\n(Files outside the project folder cannot be read or changed, and apps cannot be opened; stay inside the project.)';
 }

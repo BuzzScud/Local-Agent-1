@@ -7,6 +7,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { sandboxAvailable, sandboxed, fenceHint, SHELL } from './sandbox.mjs';
 import { prepareLooks } from './proclook.mjs';
+import { outsideFence } from './outside.mjs';
 
 // The lines of a test run with its passing tests folded into one line (squeeze: a model on another
 // machine, 3 Oct 2026): node --test writes TAP when its output is not a terminal, five lines a passing
@@ -60,6 +61,13 @@ export function startShell(command, { cwd, sandbox = {}, look = null } = {}) {
   // yourself (sandbox: false, "!" in the app) keeps everything, as your shell does.
   const env = { ...(sandbox === false ? process.env : withoutSecrets(process.env)), FORCE_COLOR: '0', NO_COLOR: '1', CI: '1', [COMMAND_MARK]: mark };
   delete env.AGENTIC_RESTART_FILE; // where /update leaves its restart: the app's alone
+  // open <a page or a web address> and git push, in Bypass: the app runs them itself, outside the fence (outside.mjs)
+  const own = outsideFence(command, { cwd, sandbox });
+  if (own) {
+    const child = spawn(own.file, own.args, { cwd: own.cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, GIT_TERMINAL_PROMPT: '0' } });
+    if (look) { child.once('close', look.done); child.once('error', look.done); }
+    return { child, fenced: false, mark };
+  }
   const fenced = sandbox !== false && sandboxAvailable();
   if (fenced && look) env.PATH = `${look.path}:${env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin'}`;
   const child = fenced

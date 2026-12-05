@@ -193,7 +193,7 @@ export const ROUND_NOTE = (said) => `You are going round in circles: your last s
 // With the request while Bypass permissions is on (see send()).
 // The ssh line (18 Oct 2026): with only "Still refused: secrets … .ssh", Qwen3.6 argued for 42 s whether it
 // might run the ssh the user asked for at all (tools/ssh.mjs).
-export const SSH_OPEN = "ssh, scp and rsync log in to servers with this Mac's saved keys: run a command on a server as ssh <server> '<command>'.";
+export const SSH_OPEN = "ssh, scp and rsync log in to servers with this Mac's saved keys: run a command on a server as ssh <server> '<command>'. open with one page, PDF, picture or web address, as its own command (open ~/Desktop/page.html), shows it to the user in their browser or viewer; git push uses this Mac's GitHub sign-in.";
 // Since 25 Nov 2026 (the owner: "all permissions") the servers already running here, ps and top, and ssh's settings.
 export const BYPASS_OPEN = `Bypass permissions is on: Read, List, Search, Write, Edit and commands may use any folder on this Mac (a full path is fine), and commands may reach the internet and the servers already running on this Mac (Ollama at http://127.0.0.1:11434/api/..., a dev server, a database). ps aux and top -l 1 work. ${SSH_OPEN} ~/.ssh's config, known_hosts and public keys may be read, and so may a certificate (a .pem or .crt with no key in it). Still refused: opening key files outside the project yourself (ssh's keys, .env), Agentic Coder's own settings, rm -rf, sudo, stopping processes and the user's never-list. A git push and removing a model from Ollama ask the user first.`;
 // The same on hearth (permissions.mjs isOwnOpen, 25 Nov 2026, the owner: "i need it to be able to do everything alone"):
