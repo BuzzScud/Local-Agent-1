@@ -7,7 +7,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { sandboxAvailable, sandboxed, fenceHint, SHELL } from './sandbox.mjs';
 import { prepareLooks } from './proclook.mjs';
-import { outsideFence } from './outside.mjs';
+import { outsideFence, headOf, recordCheck } from './outside.mjs';
 
 // The lines of a test run with its passing tests folded into one line (squeeze: a model on another
 // machine, 3 Oct 2026): node --test writes TAP when its output is not a terminal, five lines a passing
@@ -64,7 +64,11 @@ export function startShell(command, { cwd, sandbox = {}, look = null } = {}) {
   // open <a page or a web address> and git push, in Bypass: the app runs them itself, outside the fence (outside.mjs)
   const own = outsideFence(command, { cwd, sandbox });
   if (own) {
+    // The full check, outside: its pass is kept for the push that waits for it (outside.mjs pushGate), when the commit is
+    // the same at its end and nothing tracked changed while it ran.
+    const before = own.check ? headOf(own.cwd) : null;
     const child = spawn(own.file, own.args, { cwd: own.cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, GIT_TERMINAL_PROMPT: '0' } });
+    if (before?.clean) child.once('close', (code) => { const after = headOf(own.cwd); if (code === 0 && after?.clean && after.sha === before.sha) recordCheck(after); });
     if (look) { child.once('close', look.done); child.once('error', look.done); }
     return { child, fenced: false, mark };
   }

@@ -8,7 +8,7 @@
 //   { mode }              switch to this mode now (the start-up mode was saved)
 import { homedir } from 'node:os';
 import { BLOCKED, PROTECTED, checkRule, judge, coverage, runsGitCommit, runsGitPush, ruleFor, modeOf } from '../agent/permissions.mjs';
-import { MAX_RULES, entries, addRule, removeRule, promoteRule, setStartMode, startModeFor, readState, permissionsFile } from './perm-store.mjs';
+import { MAX_RULES, entries, addRule, removeRule, promoteRule, setStartMode, startModeFor, readState, permissionsFile, setTests, testsFor } from './perm-store.mjs';
 import { trustedFolders, forgetTrust, realFolder } from './trust.mjs';
 
 const tilde = (p) => (String(p).startsWith(homedir()) ? `~${String(p).slice(homedir().length)}` : p);
@@ -33,7 +33,19 @@ export function summary(cwd, { session } = {}) {
     never: `${FIXED.length} fixed · ${n('never')} yours`,
     protect: `${PROTECTED.length} built in · ${n('protect')} yours`,
     folders: `${trustedFolders().length} trusted`,
+    tests: testsWord(cwd, s),
   };
+}
+
+// Where the project's tests run in Bypass (5 Dec 2026, tools/outside.mjs).
+const testsWord = (cwd, s) => { const t = testsFor(cwd, s); return t?.tests === 'outside' ? `outside, asks every run · ${t.where === 'everywhere' ? 'every folder' : 'this folder'}` : 'inside the protected space'; };
+function testsPanel(cwd) {
+  return { title: `Where the tests run · ${testsWord(cwd, readState())}`, pad: 4, rows: [
+    ['Inside: every command, tests too, runs in Agentic Coder\'s protected space. About 40 of its own tests cannot run there (a sandbox inside it, the program list, stopping programs).'],
+    ['Outside (Bypass only, any model): bun run test, bun run check, bun test and npm test run as your Terminal would. Each run asks first and lists the test files changed since the last commit.'],
+    ['A push waits for bun run check to pass on the commit it sends, in every mode, in a repo with a check script.'],
+    ['/permissions tests outside · /permissions tests inside · add "everywhere" for every folder · /permissions tests reset'],
+  ] };
 }
 
 // The row shown in /settings.
@@ -183,6 +195,16 @@ export function changePermissions(cwd, arg, { mode, session } = {}) {
     const extra = id === 'edits' ? ' Accept edits still asks before commands, and protected files still ask.' : id === 'plan' ? ' It starts read-only.' : id === 'auto' ? ' The model checks what no rule covers; commits and protected files still ask.' : id === 'bypass' ? ' Nothing asks; blocked commands, the project fence and your never-list still hold.' : '';
     return { text: `Start-up mode: ${modeWord(id)} for ${where === 'everywhere' ? 'every folder' : 'this folder'}, and on now.${extra}`, mode: id, changed: true };
   }
+  if (what === 'tests') {
+    const [t = '', ...more] = rest.map((x) => x.toLowerCase());
+    if (!t) return { panel: testsPanel(cwd) };
+    if (!['outside', 'inside', 'reset'].includes(t)) return warn('Say where: /permissions tests outside, /permissions tests inside, or /permissions tests reset (add "everywhere" for every folder).');
+    const where = more.includes('everywhere') ? 'everywhere' : 'folder';
+    const r = setTests(cwd, t === 'reset' ? null : t, { where });
+    if (r.error) return warn(r.error);
+    const place = where === 'everywhere' ? 'every folder' : 'this folder';
+    return { text: t === 'outside' ? `Tests run outside the protected space for ${place}, in Bypass: bun run test, bun run check, bun test and npm test ask you first every time, with the test files changed since the last commit.` : t === 'inside' ? `Tests run inside the protected space for ${place}, as every other command.` : `The saved place for the tests in ${place} is gone: they run inside unless another setting covers it.`, tone: 'dim', changed: true };
+  }
   if (what === 'forget') {
     const list = trustedFolders();
     const i = Number(text);
@@ -196,7 +218,7 @@ export function changePermissions(cwd, arg, { mode, session } = {}) {
     if (!text) return warn('Say what to try: /permissions test npm test && git commit -m x · /permissions test edit .env');
     return tryIt(cwd, text, { mode, session });
   }
-  return warn(`Unknown: /permissions ${word}. Try allow, never, protect, remove, everywhere, mode, forget, folders or test.`);
+  return warn(`Unknown: /permissions ${word}. Try allow, never, protect, remove, everywhere, mode, forget, folders, tests or test.`);
 }
 
 export { ruleFor, MAX_RULES };

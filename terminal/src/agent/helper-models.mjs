@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { streamChat } from './client.mjs';
+import { commandChrome } from '../flows/layoutcheck.mjs';
 import { authHeaders, endpointOf } from '../../../models/index.mjs';
 
 export const MAIN = 'main';
@@ -190,7 +191,7 @@ export async function screenshotPage(abs, chrome) {
   const dir = mkdtempSync(join(tmpdir(), 'agentic-look-'));
   const out = join(dir, 'page.png');
   try {
-    await runQuiet(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=1440,900', `--screenshot=${out}`, pathToFileURL(abs).href]);
+    await runQuiet(chrome, ['--headless=new', '--disable-gpu', ...commandChrome(), `--user-data-dir=${join(dir, 'profile')}`, '--hide-scrollbars', '--window-size=1440,900', `--screenshot=${out}`, pathToFileURL(abs).href]);
     const data = readFileSync(out).toString('base64');
     return { path: abs, mime: 'image/png', data, w: 1440, h: 900 };
   } catch { return null; } finally { rmSync(dir, { recursive: true, force: true }); }

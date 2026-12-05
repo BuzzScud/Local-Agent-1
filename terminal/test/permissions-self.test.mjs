@@ -8,10 +8,11 @@ import { blockedReason, decide, judge, isOwnOpen, isSelf, ownLockedBy, OWN_LOCKE
 const ctx = (extra = {}) => ({ mode: 'bypass', cwd: '/p', inside: true, self: true, ...extra });
 const d = (name, args, extra) => decide(name, args, ctx(extra)).decision;
 
-test('isSelf: Bypass on the Claude API only; selfLockedBy names the door\'s two files', () => {
+test('isSelf: Bypass on the Claude API only; selfLockedBy names the door\'s two files and the record of passed checks', () => {
   expect(isSelf('bypass', 'claude')).toBe(true);
   expect([isSelf('auto', 'claude'), isSelf('bypass', 'openai'), isSelf('bypass', undefined), isSelf('ask', 'claude')]).toEqual([false, false, false, false]);
-  expect(SELF_LOCKED).toEqual(['door.key', 'trust.json']);
+  expect(SELF_LOCKED).toEqual(['door.key', 'trust.json', 'checks.json']); // checks.json: what a push waits for (tools/outside.mjs, 5 Dec 2026)
+  expect(selfLockedBy('.agentic-coder/checks.json')).toBe('checks.json');
   expect(selfLockedBy('.agentic-coder/door.key')).toBe('door.key');
   expect(selfLockedBy(['.agentic-coder/trust.json', '/Users/x/.agentic-coder/trust.json'])).toBe('trust.json');
   expect(selfLockedBy('.agentic-coder/settings.json')).toBeNull();
@@ -85,7 +86,7 @@ test('own on hearth: Bypass there opens the app\'s own files and the App tool, a
   expect(d('Bash', { command: 'cp x .agentic-coder/trust.json' }, own)).toBe('deny');
   // and so do the own files that could lift the limits the owner kept: a hook runs outside the fence, the rules hold
   // their never-list, an MCP server is a program of its own. With self (Claude) they are open, as before.
-  expect(OWN_LOCKED).toEqual(['door.key', 'trust.json', 'hooks.json', 'hooks-state.json', 'permissions.json', 'mcp.json', 'mcp-state.json']);
+  expect(OWN_LOCKED).toEqual(['door.key', 'trust.json', 'checks.json', 'hooks.json', 'hooks-state.json', 'permissions.json', 'mcp.json', 'mcp-state.json']);
   expect([ownLockedBy('.agentic-coder/hooks.json'), ownLockedBy('.agentic/mcp.json'), ownLockedBy('.agentic-coder/settings.json'), ownLockedBy('.agentic-coder/skills/x.md')]).toEqual(['hooks.json', 'mcp.json', null, null]);
   for (const f of ['.agentic-coder/hooks.json', '.agentic-coder/permissions.json', '.agentic-coder/mcp.json', '.agentic/hooks.json', '.agentic/mcp.json']) {
     const no = decide('Write', { path: f }, ctx({ ...own, rel: f }));

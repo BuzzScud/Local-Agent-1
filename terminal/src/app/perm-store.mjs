@@ -5,6 +5,8 @@
 // allow: commands that run without asking · never: commands that never run ·
 // protect: files that always ask before a change · mode: what Agentic Coder
 // starts in. A folder's rules cover it and everything inside it, like its trust.
+// tests: "outside" or "inside": where the project's tests run in Bypass (5 Dec 2026, tools/outside.mjs); outside, each
+// run asks first.
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { homedir } from 'node:os';
@@ -32,7 +34,7 @@ export function readState() {
 }
 
 const list = (x) => (Array.isArray(x) ? [...new Set(x.filter((s) => typeof s === 'string').map((s) => s.trim()).filter(Boolean))] : []);
-const scope = (s) => ({ allow: list(s?.allow), never: list(s?.never), protect: list(s?.protect), mode: MODES.includes(s?.mode) ? s.mode : null });
+const scope = (s) => ({ allow: list(s?.allow), never: list(s?.never), protect: list(s?.protect), mode: MODES.includes(s?.mode) ? s.mode : null, tests: ['outside', 'inside'].includes(s?.tests) ? s.tests : null });
 
 // The saved folders whose rules cover cwd (the folder itself or one above it), outermost first.
 function coveringKeys(data, cwd) {
@@ -57,7 +59,15 @@ export function entries(cwd, kind, state = readState()) {
 export function rulesFor(cwd) {
   const state = readState();
   const pick = (kind) => [...new Set(entries(cwd, kind, state).map((e) => e.text))];
-  return { allow: pick('allow'), never: pick('never'), protect: pick('protect'), broken: state.broken };
+  return { allow: pick('allow'), never: pick('never'), protect: pick('protect'), testsOutside: testsFor(cwd, state)?.tests === 'outside', broken: state.broken };
+}
+
+// Where the tests run, as saved for cwd: its folder's (or the nearest one above), else the everywhere one. { tests, where } or null.
+export function testsFor(cwd, state = readState()) {
+  const { data } = state;
+  if (cwd && isTrusted(cwd)) for (const key of coveringKeys(data, cwd).reverse()) { const tests = scope(data.folders[key]).tests; if (tests) return { tests, where: 'folder', key }; }
+  const tests = scope(data.everywhere).tests;
+  return tests ? { tests, where: 'everywhere' } : null;
 }
 
 // The mode saved for cwd: its folder's (or the nearest one above), else the
@@ -69,7 +79,7 @@ export function startModeFor(cwd, state = readState()) {
   return mode ? { mode, where: 'everywhere' } : null;
 }
 
-const compact = (s) => { const o = {}; for (const k of KINDS) if (s[k].length) o[k] = s[k]; if (s.mode) o.mode = s.mode; return o; };
+const compact = (s) => { const o = {}; for (const k of KINDS) if (s[k].length) o[k] = s[k]; if (s.mode) o.mode = s.mode; if (s.tests) o.tests = s.tests; return o; };
 function prune(data) {
   const out = {};
   const every = compact(data.everywhere);
@@ -136,4 +146,9 @@ export function promoteRule(cwd, kind, n) {
 // The mode Agentic Coder starts in (null takes the saved one away).
 export function setStartMode(cwd, mode, { where = 'folder' } = {}) {
   return change((data) => { target(data, cwd, where).mode = mode; return { ok: true }; });
+}
+
+// Where the tests run: 'outside', 'inside', or null (takes the saved one away).
+export function setTests(cwd, tests, { where = 'folder' } = {}) {
+  return change((data) => { target(data, cwd, where).tests = tests; return { ok: true }; });
 }

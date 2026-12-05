@@ -43,6 +43,11 @@ const PASS_MS = 20_000;
 
 // A headless Chrome on this machine: AGENTIC_CHROME, the installed apps,
 // Playwright's cache (newest first), then the usual names on the PATH (Linux CI).
+// Chrome started from a command the app runs (AGENTIC_COMMAND, tools/run.mjs), which may be inside its protected space: there
+// Chrome's own sandbox and GPU process cannot start (5 Dec 2026: "sandbox initialization failed: Operation not permitted", and
+// every design and page test failed in a run inside the app). One process, software drawing: it works inside and outside.
+export const commandChrome = (env = process.env) => (env.AGENTIC_COMMAND ? ['--no-sandbox', '--use-gl=swiftshader', '--in-process-gpu', '--single-process'] : []);
+
 export function findChrome() {
   const named = process.env.AGENTIC_CHROME;
   if (named) return existsSync(named) ? named : null;
@@ -440,7 +445,7 @@ async function pass(chrome, copyUrl, scratch, p) {
     // The click pass needs page time for up to 32 clicks, 0.3 s each.
     `--virtual-time-budget=${p.clicks ? 15000 : 4000}`, ...(p.dark ? ['--blink-settings=preferredColorScheme=0'] : []),
     // Linux runners without user namespaces cannot start Chrome's sandbox; the page is our own copy.
-    ...(platform() === 'linux' ? ['--no-sandbox'] : []), '--dump-dom', copyUrl];
+    ...(platform() === 'linux' ? ['--no-sandbox'] : []), ...commandChrome().filter((f) => f !== '--no-sandbox' || platform() !== 'linux'), '--dump-dom', copyUrl];
   const r = await run(chrome, args, PASS_MS);
   const m = /id="__agentic_layout">([A-Za-z0-9+/=]+)</.exec(r.out);
   if (!m) return { pass: p, failed: r.timeout ? 'timed out' : r.error ?? 'the probe did not report' };
@@ -626,7 +631,7 @@ async function fetchFor(url, ms) {
 // flags: more of Chrome's own switches.
 export async function devtools(chrome, scratch, { onEvent = null, flags = [] } = {}) {
   const proc = spawn(chrome, ['--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio',
-    `--user-data-dir=${join(scratch, 'profile-address')}`, '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', ...(platform() === 'linux' ? ['--no-sandbox'] : []), ...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    `--user-data-dir=${join(scratch, 'profile-address')}`, '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', ...[...new Set([...(platform() === 'linux' ? ['--no-sandbox'] : []), ...commandChrome(), ...flags])], 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const kill = () => { try { proc.kill('SIGKILL'); } catch {} };
   const wsUrl = await new Promise((resolve) => {
     let err = '';

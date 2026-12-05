@@ -469,6 +469,18 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   those two files. The App tool (`tools.mjs` appTool, `app/app-self.mjs` appBridge) runs a slash command, a
   setting, a restart on new code; `agent-work.mjs` restarts by itself after a turn that changed app code
   (`isAppCode`) with passing tests. A helper never gets it. `SELF_OPEN` is the note sent with the request.
+- **Outside the fence** (`terminal/src/tools/outside.mjs`, 5 Dec 2026): in Bypass the app runs a few plain commands
+  itself, not in the sandbox. `open` with one page, PDF, picture or web address, and `git push` (the keychain's GitHub
+  sign-in). And, with `/permissions tests outside` (the owner: "i want to fix this", on about 40 tests that only fail
+  inside the fence: a sandbox cannot start in a sandbox, Chrome's own sandbox and GPU process, ps and stopping
+  programs; picks "A and B together", "Every run, show changes", "Any Bypass", "Yes, block the push", "No, all must
+  really run"): `bun run test`, `bun run check`, `bun test` and `npm test` of the folder's own scripts, each run asked
+  first with the test files changed since the last commit (`changesLine`, the ask card's `outside` line). A push
+  waits for the repo's full check to pass on the commit it sends (`pushGate`, every mode, only a repo with a check
+  script): the app keeps a full check's pass from an outside run in `~/.agentic-coder/checks.json` (`SELF_LOCKED`,
+  `SELF_SHUT`: no model writes it); outside Bypass a "Repo check" pass in the test record counts too. Chrome started
+  from a command (`AGENTIC_COMMAND`) gets `commandChrome()`'s switches (one process, software drawing), which work
+  inside the fence: the design and page tests pass there now. Tests: `outside.test.mjs`, `perms.test.mjs`.
 - **Screen** (`terminal/src/tools/screen.mjs` + `media-tool.swift`, macOS `screencapture`): a picture of one
   app's front window or the whole screen. It only looks; nothing is clicked or typed. The first look at an
   app asks (this time, this session, always for this folder, no). macOS must let the terminal record the

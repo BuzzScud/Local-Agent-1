@@ -24,7 +24,7 @@ export function PermissionPrompt({ app }) {
   const hunk = req.prepared?.hunk ?? [];
   // The whole prompt fits the window with a line to spare: a live area as
   // tall as the window makes Ink clear and redraw the screen on every frame.
-  const fixed = 2 + 1 + 1 + perm.options.length + 1 + 1 + (req.protectedBy ? 1 : 0) + (req.autoReason ? 1 : 0) + (req.mcp?.changed ? 1 : 0) + (req.mcp?.note ? 1 : 0); // …, the status line, a spare line, the protected-file, Auto and MCP lines
+  const fixed = 2 + 1 + 1 + perm.options.length + 1 + 1 + (req.protectedBy ? 1 : 0) + (req.autoReason ? 1 : 0) + (req.outside ? 1 : 0) + (req.mcp?.changed ? 1 : 0) + (req.mcp?.note ? 1 : 0); // …, the status line, a spare line, the protected-file, Auto and MCP lines
   const room = Math.max(3, app.rows - fixed);
   const cap = Math.max(2, room - 4); // the diff box: its border, file name and "more lines"
   const files = req.prepared?.files ?? [];
@@ -113,6 +113,7 @@ export function PermissionPrompt({ app }) {
     <>
       {req.protectedBy ? <Text color={C.warn}>Protected: {req.protectedBy} always asks before a change, even in Accept edits and Auto.</Text> : null}
       {req.autoReason ? <Text color={C.auto} wrap="truncate-end">Auto asks you: {req.autoReason}</Text> : null}
+      {req.outside ? <Text color={C.warn} wrap="truncate-end">{req.outside}</Text> : null}
       {req.mcp?.changed ? <Text color={C.warn} wrap="truncate-end">This tool changed since you allowed it: its description or its arguments are not what they were.</Text> : null}
       {req.mcp?.note ? <Text color={C.warn} wrap="truncate-end">{req.mcp.note}</Text> : null}
     </>

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { isLocalAddress } from '../flows/layoutcheck.mjs';
 import { bareSite } from '../tools/browser.mjs';
+import { changesLine, pushDir, pushGate, testRunOutside } from '../tools/outside.mjs';
 import { isMcpCall, mcpRule, parseMcpRule } from './mcp.mjs';
 import { BLOCKED, CMD, at, blockedReason, isReadOnly, outsidePaths, readerPart, shellText, shellWords, splitCommand } from './command-words.mjs';
 export { BLOCKED, blockedReason, isReadOnly, outsidePath, runsTests, splitCommand, testRunOf } from './command-words.mjs';
@@ -39,7 +40,9 @@ export const modeOf = (word) => { const w = String(word ?? '').trim().toLowerCas
 // of each own file is kept before it changes (self.mjs). What stays locked even then: the door's
 // key and who may come through it (another Mac could join), and every secret (SECRET_FILES).
 // A local model never gets this: the guards below were written for one.
-export const SELF_LOCKED = ['door.key', 'trust.json'];
+// checks.json: the full checks the app saw pass, which a push waits for (tools/outside.mjs pushGate, 5 Dec 2026): written by
+// the app alone, so no model can let its own push through.
+export const SELF_LOCKED = ['door.key', 'trust.json', 'checks.json'];
 export const isSelf = (mode, kind) => mode === 'bypass' && kind === 'claude';
 // Its own files and the App tool, open (25 Nov 2026, the owner: "we need it to just access everything … to do everything
 // alone"; their pick of four: "Own settings + App tool", not the push and not stopping processes): Bypass permissions
@@ -51,7 +54,8 @@ export const isOwnOpen = (mode, ep) => mode === 'bypass' && Boolean(ep?.hearth);
 // those writable a push or a kill was one edit away. Its settings, rules, skills and memory are what opens.
 export const OWN_LOCKED = [...SELF_LOCKED, 'hooks.json', 'hooks-state.json', 'permissions.json', 'mcp.json', 'mcp-state.json'];
 export const ownLockedBy = (rel) => protectedBy(rel, [], OWN_LOCKED);
-const LOCKED_WHY = (locked, self) => (self || SELF_LOCKED.includes(locked)
+const LOCKED_WHY = (locked, self) => (locked === 'checks.json' ? 'the record of the checks the app saw pass, which a push waits for; only the app writes it'
+  : self || SELF_LOCKED.includes(locked)
   ? `the door's own file (who may reach this Mac), which stays locked even when Agentic Coder works on itself`
   : `one of the files that could lift the limits you work under here (its hooks, the user's permission rules, the MCP servers), which stay the user's to change: tell them what you wanted changed`);
 export const selfLockedBy = (rel) => protectedBy(rel, [], SELF_LOCKED);
@@ -545,6 +549,10 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
     // Your own never-list holds in every mode.
     const mine = neverRule(command, rules?.never);
     if (mine) return { decision: 'deny', reason: `blocked by your rule "${mine}" (/permissions)` };
+    // A push waits for the repo's full check to pass on the commit it sends (tools/outside.mjs pushGate, the owner's pick).
+    if (mode !== 'plan' && cwd && runsGitPush(command)) { const held = pushGate(pushDir(command, cwd), { bypass }); if (held) return { decision: 'deny', reason: held }; }
+    // The tests outside the fence (/permissions tests outside, Bypass): every run asks, with what changed since the last commit.
+    if (bypass && rules?.testsOutside && testRunOutside(command, cwd)) return { decision: 'ask', once: true, why: 'it runs the tests outside the protected space, as your Terminal would, so it asks every time (/permissions tests)', outside: changesLine(cwd) };
     if (removesModel(command)) return mode === 'plan' ? { decision: 'deny', reason: 'plan mode is on, and it removes a model' } : { decision: 'ask', once: true, why: 'it removes a model from Ollama, so it always asks (even in Bypass)' };
     if (mode === 'plan') return isReadOnly(command) ? { decision: 'allow', why: 'it only reads' } : { decision: 'deny', reason: 'plan mode is on, so only read-only commands may run' };
     if (bypass && !self && runsGitPush(command)) return { decision: 'ask', once: true, why: 'a push sends your code to GitHub, so it always asks (even in Bypass, unless the model is Claude)' };

@@ -38,7 +38,7 @@ test('a rule is saved for this folder, listed, refused when it cannot be one, an
   expect(say(proj, 'allow make').text).toContain('"make *" would cover anything after it.');
   expect(say(proj, 'never npm publish').text).toBe('Saved for this folder: "npm publish" never runs, in any mode.');
   expect(say(proj, 'protect config/prod.*').text).toContain('always asks before a change, even in Accept edits and Auto');
-  expect(store.rulesFor(proj)).toEqual({ allow: ['npm test', 'make'], never: ['npm publish'], protect: ['config/prod.*'], broken: null });
+  expect(store.rulesFor(proj)).toEqual({ allow: ['npm test', 'make'], never: ['npm publish'], protect: ['config/prod.*'], testsOutside: false, broken: null });
   expect(say(proj, 'remove allow 1').text).toBe('Removed "npm test" (this folder).');
   expect(say(proj, 'remove allow 9').text).toBe('There is no allow rule 9: /permissions allow shows them.');
   expect(say(proj, 'remove 1').text).toMatch(/Say which list and which number/);
@@ -130,7 +130,7 @@ test('the panels number the lists, say where each rule applies, and the picker r
   const folders = perms.section('folders', proj);
   expect(folders.title).toBe('Trusted folders · 2');
   expect(folders.rows.some((r) => r[1]?.includes('← you are in it'))).toBe(true);
-  expect(perms.summary(proj, { session: new Set(['a b']) })).toEqual({ mode: 'manual · not saved', allow: '2 saved · 1 this session', never: '12 fixed · 1 yours', protect: '12 built in · 1 yours', folders: '2 trusted' });
+  expect(perms.summary(proj, { session: new Set(['a b']) })).toEqual({ mode: 'manual · not saved', allow: '2 saved · 1 this session', never: '12 fixed · 1 yours', protect: '12 built in · 1 yours', folders: '2 trusted', tests: 'inside the protected space' });
   expect(perms.settingsValue(proj)).toBe('4 saved · manual');
   expect(perms.settingsValue(other)).toBe('1 saved · manual');
 });
@@ -169,4 +169,26 @@ test('/permissions test runs the real check and says why, part by part, and runs
   expect(run('edit src/app.js', 'ask').rows[1]).toEqual(['ASKS', 'Manual is on']);
   expect(run('edit ../secrets.txt', 'edits').rows[1]).toEqual(['REFUSED', 'that file is outside the project folder']);
   expect(say(proj, 'test').tone).toBe('warn');
+});
+
+// /permissions tests (5 Dec 2026): where the project's tests run in Bypass; outside, each run asks (tools/outside.mjs).
+test('/permissions tests: outside or inside, for this folder or every folder, kept beside the rules and read by the check', () => {
+  expect(say(proj, 'tests').panel.title).toBe('Where the tests run · inside the protected space');
+  expect(store.rulesFor(proj).testsOutside).toBe(false);
+  expect(say(proj, 'tests outside').text).toMatch(/^Tests run outside the protected space for this folder, in Bypass/);
+  expect(store.rulesFor(proj).testsOutside).toBe(true);
+  expect(store.rulesFor(sub).testsOutside).toBe(true); // a folder's setting covers what is inside it
+  expect(store.rulesFor(other).testsOutside).toBe(false);
+  expect(perms.summary(proj).tests).toBe('outside, asks every run · this folder');
+  // the folder's own setting wins over every folder's
+  say(proj, 'tests inside everywhere');
+  expect(store.rulesFor(other).testsOutside).toBe(false);
+  expect(store.rulesFor(proj).testsOutside).toBe(true);
+  say(proj, 'tests reset');
+  expect(store.rulesFor(proj).testsOutside).toBe(false);
+  say(proj, 'tests outside everywhere');
+  expect(store.rulesFor(other).testsOutside).toBe(true);
+  expect(store.rulesFor(stranger).testsOutside).toBe(true); // every folder means every folder
+  expect(JSON.parse(readFileSync(join(home, 'permissions.json'), 'utf8')).everywhere.tests).toBe('outside');
+  expect(say(proj, 'tests sideways').tone).toBe('warn');
 });

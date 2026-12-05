@@ -92,7 +92,7 @@ function gitDirs(cwd) {
 // folder is open too; only the door's key and trust list stay closed (SELF_LOCKED).
 // own: Bypass on hearth (permissions.mjs isOwnOpen): its own folder is open too, but for the files that could lift the
 // limits it keeps there (OWN_SHUT, the same names as permissions.mjs OWN_LOCKED; sandbox.test.mjs holds the two together).
-export const SELF_SHUT = ['door.key', 'trust.json'];
+export const SELF_SHUT = ['door.key', 'trust.json', 'checks.json']; // checks.json: the passed checks a push waits for (outside.mjs)
 export const OWN_SHUT = [...SELF_SHUT, 'hooks.json', 'hooks-state.json', 'permissions.json', 'mcp.json', 'mcp-state.json'];
 export function sandboxProfile(root, { home = homedir(), readOnly = [], net = false, local = [], open = false, self = false, own = false } = {}) {
   const h = real(home);

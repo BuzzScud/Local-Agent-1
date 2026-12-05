@@ -748,6 +748,7 @@ function permHtml(p) {
   const diff = p.hunk?.length ? '<div class="diff">' + p.hunk.map((h) => '<div class="' + (h.type === '+' ? 'add' : h.type === '-' ? 'del' : '') + '"><span class="n">' + esc(h.newNo ?? h.oldNo ?? '') + '</span>' + esc(h.type === ' ' ? ' ' : h.type) + ' ' + esc(h.text) + '</div>').join('') + '</div>' : '';
   return '<div class="perm needs"><div class="h">' + esc(p.title || (p.name === 'Ask' ? 'Agentic Coder asks' : p.name) || 'Agentic Coder asks') + askWaited() + (p.helper ? ' <span style="color:var(--faint)">· asked by the ' + esc(p.helper) + ' helper</span>' : '') + '</div>' + what + diff
     + (p.autoReason ? '<div class="foot">Auto asks you: ' + esc(p.autoReason) + '</div>' : '')
+    + (p.outside ? '<div class="foot">' + esc(p.outside) + '</div>' : '')
     + p.options.map((o, i) => '<div class="opt' + (i === p.selected ? ' on' : '') + '" data-opt="' + i + '">' + (i === p.selected ? '❯' : ' ') + ' ' + (i + 1) + '. ' + esc(o) + '</div>').join('')
     + '<div class="foot">↑↓ to choose · enter to answer · esc to say no</div></div>';
 }

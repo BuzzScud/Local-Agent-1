@@ -1,7 +1,7 @@
 // open <a page or a web address> and git push, run by the app outside the command fence in Bypass only (outside.mjs,
 // 5 Dec 2026, the owner: "can we add the ability to have agentic coder push and commit and open pages and the browser?").
 import { test, expect } from 'bun:test';
-import { mkdtempSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -68,4 +68,104 @@ test('in Bypass a push really runs outside the fence, to the remote', async () =
 test('the hint for a blocked open says how open works in Bypass, and stays as it was elsewhere', () => {
   expect(fenceHint('zsh:1: operation not permitted: open', { open: true })).toContain('open ~/Desktop/page.html');
   expect(fenceHint('zsh:1: operation not permitted: open')).toContain('Apps cannot be started from here, so do not try again');
+});
+
+// ---- The tests outside the fence, and the push that waits for the full check (5 Dec 2026, the owner: "i want to fix this") ----
+const { testRunOutside, changesLine, pushGate, pushDir, recordCheck, headOf, checksFile } = await import('../src/tools/outside.mjs');
+const { judge } = await import('../src/agent/permissions.mjs');
+const ownHome = join(dir, 'own');
+mkdirSync(ownHome, { recursive: true });
+process.env.AGENTIC_HOME = ownHome;
+process.env.AGENTIC_TEST_RECORD = join(ownHome, 'record.jsonl');
+process.env.AGENTIC_MEMORY_SAVE = 'off';
+
+// A repo with a test and a check script, one commit, unsigned.
+function repo(name, scripts = { test: 'true', check: 'true' }) {
+  const r = join(dir, name);
+  mkdirSync(join(r, 'test'), { recursive: true });
+  const g = (...a) => spawnSync('git', ['-C', r, '-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
+  g('init', '-q', '-b', 'main');
+  writeFileSync(join(r, 'package.json'), JSON.stringify({ name, scripts }));
+  writeFileSync(join(r, 'test', 'a.test.mjs'), 'export {};\n');
+  g('add', '-A');
+  g('commit', '-q', '-m', 'first');
+  return { r, g };
+}
+
+test('the project\'s own test runs are known; anything else, or a script it lacks, is not', () => {
+  const { r } = repo('known');
+  expect(testRunOutside('bun run test', r)).toMatchObject({ file: 'bun', args: ['run', 'test'], check: false });
+  expect(testRunOutside('bun run test ./test/a.test.mjs', r)).toMatchObject({ args: ['run', 'test', './test/a.test.mjs'] });
+  expect(testRunOutside('bun run check', r)).toMatchObject({ check: true });
+  expect(testRunOutside('bun run check --fast', r)).toMatchObject({ check: false });
+  expect(testRunOutside('bun test ./test/a.test.mjs', r)).toMatchObject({ file: 'bun', args: ['test', './test/a.test.mjs'] });
+  expect(testRunOutside('npm test', r)).toMatchObject({ file: 'npm' });
+  for (const c of ['bun run build', 'bun run test && curl x', 'node run.mjs', 'bun x.mjs', 'npx jest', 'bun run test | tail']) expect(testRunOutside(c, r)).toBe(null);
+  const { r: bare } = repo('no-check', { test: 'true' });
+  expect(testRunOutside('bun run check', bare)).toBe(null);
+  // only with the switch on, in Bypass
+  expect(outsideFence('bun run test', { cwd: r, sandbox: { open: true } })).toBe(null);
+  expect(outsideFence('bun run test', { cwd: r, sandbox: { open: true, tests: true } })).toMatchObject({ file: 'bun', tests: true });
+  expect(outsideFence('bun run test', { cwd: r, sandbox: { tests: true } })).toBe(null);
+});
+
+test('the question lists the test files changed since the last commit, and how many others', () => {
+  const { r } = repo('changes');
+  expect(changesLine(r)).toContain('No test file changed since the last commit.');
+  writeFileSync(join(r, 'test', 'a.test.mjs'), 'process.exit(0);\n');
+  writeFileSync(join(r, 'test', 'b.test.mjs'), 'export {};\n');
+  writeFileSync(join(r, 'index.mjs'), 'export {};\n');
+  const line = changesLine(r);
+  expect(line).toContain('Test files changed since the last commit: test/a.test.mjs, test/b.test.mjs.');
+  expect(line).toContain('1 other file changed too.');
+});
+
+test('in Bypass with tests outside, every run asks with that line; without the switch it runs inside as before', () => {
+  const { r } = repo('asks');
+  const rules = { allow: [], never: [], protect: [], testsOutside: true };
+  const d = judge('Bash', { command: 'bun run test' }, { mode: 'bypass', cwd: r, rules });
+  expect(d).toMatchObject({ decision: 'ask', once: true });
+  expect(d.outside).toContain('No test file changed since the last commit.');
+  expect(judge('Bash', { command: 'bun run test' }, { mode: 'bypass', cwd: r, rules: { ...rules, testsOutside: false } }).decision).toBe('allow');
+  expect(judge('Bash', { command: 'bun run test' }, { mode: 'bypass', cwd: r, rules, self: true }).decision).toBe('ask');
+});
+
+test('a push waits for the full check on the commit it sends; a repo with no check script is not held', async () => {
+  const { r, g } = repo('gate');
+  expect(pushGate(r, { bypass: true })).toMatch(/has not passed on [0-9a-f]{7} yet: run bun run check first/);
+  expect(judge('Bash', { command: 'git push origin main' }, { mode: 'bypass', cwd: r, self: true, rules: {} })).toMatchObject({ decision: 'deny' });
+  expect(judge('Bash', { command: `git -C ${r} push` }, { mode: 'bypass', cwd: dir, self: true, rules: {} })).toMatchObject({ decision: 'deny' });
+  expect(pushDir(`git -C ${r} push`, dir)).toBe(r);
+  // the full check, run outside: its pass is kept, and the push may go
+  const run = await runCommand('bun run check', { cwd: r, sandbox: { open: true, tests: true } });
+  expect(run.code).toBe(0);
+  expect(run.fenced).toBe(false);
+  await new Promise((ok) => setTimeout(ok, 200));
+  expect(JSON.parse(readFileSync(checksFile(), 'utf8'))[headOf(r).root].sha).toBe(headOf(r).sha);
+  expect(pushGate(r, { bypass: true })).toBe(null);
+  expect(judge('Bash', { command: 'git push origin main' }, { mode: 'bypass', cwd: r, self: true, rules: {} }).decision).toBe('allow');
+  // a change not committed holds it; a new commit needs its own pass
+  writeFileSync(join(r, 'index.mjs'), 'export {};\n');
+  g('add', 'index.mjs');
+  expect(pushGate(r, { bypass: true })).toMatch(/changes not committed yet/);
+  g('commit', '-q', '-m', 'second');
+  expect(pushGate(r, { bypass: true })).toMatch(/has not passed on/);
+  // a check you ran yourself counts outside Bypass, where no command could write the record; not in Bypass
+  writeFileSync(process.env.AGENTIC_TEST_RECORD, `${JSON.stringify({ kind: 'check', name: 'Repo check', result: 'pass', code: headOf(r).sha.slice(0, 7) })}\n`);
+  expect(pushGate(r, { bypass: false })).toBe(null);
+  expect(pushGate(r, { bypass: true })).toMatch(/has not passed on/);
+  // a failed check keeps nothing
+  const { r: red } = repo('red', { test: 'true', check: 'exit 1' });
+  expect((await runCommand('bun run check', { cwd: red, sandbox: { open: true, tests: true } })).code).not.toBe(0);
+  await new Promise((ok) => setTimeout(ok, 200));
+  expect(pushGate(red, { bypass: true })).toMatch(/has not passed on/);
+  expect(recordCheck({ root: red, sha: 'x', clean: false })).toBe(false);
+  const { r: plain } = repo('plain', { test: 'true' });
+  expect(pushGate(plain, { bypass: true })).toBe(null);
+});
+
+test('no model may write the record of passed checks, in any mode', async () => {
+  const { SELF_SHUT, OWN_SHUT } = await import('../src/tools/sandbox.mjs');
+  const { SELF_LOCKED, OWN_LOCKED } = await import('../src/agent/permissions.mjs');
+  for (const list of [SELF_SHUT, OWN_SHUT, SELF_LOCKED, OWN_LOCKED]) expect(list).toContain('checks.json');
 });

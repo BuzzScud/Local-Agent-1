@@ -455,7 +455,7 @@ export async function execute(name, args, prepared, env) {
       const scripts = Boolean(saved) || usesScripts(args.command, env.cwd);
       // self: the app works on itself (permissions.mjs isSelf): its own folder is open too. own: its own folder but
       // for the files that could lift its limits (isOwnOpen, sandbox.mjs OWN_SHUT).
-      const sandbox = open ? { open: true, self: Boolean(now.self), own: Boolean(now.own) } : scripts ? { readOnly: [scriptsDir()] } : null;
+      const sandbox = open ? { open: true, self: Boolean(now.self), own: Boolean(now.own), tests: now.mode === 'bypass' && Boolean(now.rules?.testsOutside) } : scripts ? { readOnly: [scriptsDir()] } : null;
       // A wait the model chose ("sleep 115; grep … run.log") ends early when a message of yours comes in.
       const wait = env.heard && waitsFirst(args.command);
       const signal = wait ? AbortSignal.any([env.signal, env.heard].filter(Boolean)) : env.signal;
@@ -588,7 +588,7 @@ async function startJob(args, env, max) {
   if (open && usesSsh(args.command)) await keysReady(); // a tunnel needs the key too (tools/ssh.mjs)
   // SCRIPTS/… is the real folder of saved scripts, which the sandbox may read (scripts.mjs).
   const scripts = usesScripts(args.command, env.cwd);
-  const sandbox = open ? { open: true, self: Boolean(now.self), own: Boolean(now.own) } : scripts ? { readOnly: [scriptsDir()] } : null;
+  const sandbox = open ? { open: true, self: Boolean(now.self), own: Boolean(now.own), tests: now.mode === 'bypass' && Boolean(now.rules?.testsOutside) } : scripts ? { readOnly: [scriptsDir()] } : null;
   const r = await env.jobs.start(commandWithScripts(args.command, env.cwd), { cwd: env.cwd, description: args.description ?? '', ...(sandbox ? { sandbox } : {}) });
   if (r.error) return { text: r.error, error: true, view: { kind: 'error', message: 'too many background jobs' } };
   const { job } = r;
