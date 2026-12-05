@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Coder window: every step clickable, each thing shown once</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: #f7f6f2; --surface: #ffffff; --soft: #efede7; --ink: #1c1b18; --muted: #6b675e; --line: #e3dfd5;
+  --accent: #1f66bd; --accent-ink: #ffffff; --accent-soft: #e3edf9;
+  --good: #2f7a4a; --good-soft: #e3f1e7; --wait: #8d570a; --wait-soft: #f8ecd6; --bad: #b8352b; --bad-soft: #f8e1de;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #15161a; --surface: #1d1f24; --soft: #24262c; --ink: #ecebe6; --muted: #a4a19a; --line: #34363e;
+    --accent: #6aa5ec; --accent-ink: #0e1726; --accent-soft: #1d2a3d;
+    --good: #7fcf9a; --good-soft: #1e3326; --wait: #e6b45c; --wait-soft: #3a2f1a; --bad: #ef8a80; --bad-soft: #3d2220;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--paper); color: var(--ink); font: 400 15px/1.5 var(--font); display: flex; flex-direction: column; overflow: hidden; }
+h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.01em; }
+h2 { margin: 0; font-size: 17px; font-weight: 650; }
+p { margin: 0; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.top { display: flex; align-items: center; gap: 16px; padding: 14px 24px 10px; flex-wrap: wrap; }
+.top .sub { color: var(--muted); font-size: 13px; }
+.tabs { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; background: none; padding: 8px 12px; font-weight: 600; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.page { flex: 1; min-height: 0; padding: 16px 24px 20px; display: flex; flex-direction: column; gap: 12px; }
+.page[hidden] { display: none !important; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; align-content: start; gap: 16px; min-height: 0; overflow: auto; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; min-width: 0; }
+.fix { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); font-size: 14px; min-height: 64px; }
+.fix:first-of-type { border-top: 0; }
+.fix .was { color: var(--ink); }
+.fix .now { color: var(--ink); }
+.fix .now .lbl { color: var(--accent); }
+.lbl { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font: 600 12px var(--font); white-space: nowrap; }
+.tag.bad { background: var(--bad-soft); color: var(--bad); }
+.tag.good { background: var(--good-soft); color: var(--good); }
+.tag.wait { background: var(--wait-soft); color: var(--wait); }
+.bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+.seg button { border: 0; background: transparent; color: var(--muted); font: 600 13px var(--font); height: 28px; padding: 0 12px; border-radius: 7px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.hint { font-size: 13px; color: var(--muted); }
+.pick { margin-left: auto; display: flex; gap: 8px; }
+.btn { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font: 600 13px var(--font); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 8px); padding: 10px 16px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 600 14px var(--font); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 9; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---- the window, in one of three looks ---- */
+.win { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; border: 1px solid var(--w-hair2); background: var(--w-bg); color: var(--w-text); font: 13px/1.5 var(--w-font); }
+.win[data-look="a-light"] { --w-bg: #f7f6f2; --w-raise: #ffffff; --w-raise2: #efede7; --w-hair: #e3dfd5; --w-hair2: #d6d1c4; --w-text: #1c1b18; --w-dim: #5f5b53; --w-accent: #1f66bd; --w-accent-bg: #e3edf9; --w-ok: #2f7a4a; --w-bad: #b8352b; --w-add: #2f7a4a; --w-del: #b8352b; --w-think: #6b4fc4; --w-font: var(--font); --w-code: #efede7; }
+.win[data-look="a-dark"] { --w-bg: #15161a; --w-raise: #1d1f24; --w-raise2: #24262c; --w-hair: #34363e; --w-hair2: #40434c; --w-text: #ecebe6; --w-dim: #a4a19a; --w-accent: #6aa5ec; --w-accent-bg: #1d2a3d; --w-ok: #7fcf9a; --w-bad: #ef8a80; --w-add: #7fcf9a; --w-del: #ef8a80; --w-think: #b7a2f2; --w-font: var(--font); --w-code: #101115; }
+.win[data-look="b"] { --w-bg: #161618; --w-raise: #1f1f22; --w-raise2: #29292d; --w-hair: rgba(255,255,255,.07); --w-hair2: rgba(255,255,255,.12); --w-text: #e8e8ea; --w-dim: #a0a0a7; --w-accent: #5fafff; --w-accent-bg: rgba(95,175,255,.11); --w-ok: #4fb59a; --w-bad: #ff6b6b; --w-add: #4fb59a; --w-del: #ff6b6b; --w-think: #b7a2f2; --w-font: ui-monospace, "SF Mono", Menlo, monospace; --w-code: #121214; }
+.win button { cursor: pointer; }
+.w-tb { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--w-hair); background: var(--w-raise); }
+.w-tb .lights { display: flex; gap: 6px; margin-right: 8px; }
+.w-tb .lights i { width: 11px; height: 11px; border-radius: 50%; background: #ec6a5e; }
+.w-tb .lights i:nth-child(2) { background: #f4bf4f; } .w-tb .lights i:nth-child(3) { background: #61c554; }
+.w-bb { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--w-hair2); background: transparent; color: var(--w-text); font: 600 12px var(--font); }
+.w-bb.sq { width: 28px; padding: 0; justify-content: center; }
+.w-bb:hover { background: var(--w-raise2); }
+.w-mid { flex: 1; display: flex; justify-content: center; gap: 8px; min-width: 0; overflow: hidden; }
+.w-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--w-accent); color: var(--w-accent); background: var(--w-accent-bg); font: 600 12px var(--font); }
+.w-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--w-ok); }
+.w-acct { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--w-hair2); font: 600 12px var(--font); }
+.w-acct span { color: var(--w-dim); margin-left: 6px; font-weight: 400; }
+.w-tabs { display: flex; align-items: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--w-hair); background: var(--w-raise); }
+.w-tab { padding: 6px 10px; font: 600 12px var(--font); border-bottom: 2px solid var(--w-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+.w-tab i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--w-accent); margin-right: 6px; }
+.w-convo { flex: 1; min-height: 0; overflow: auto; padding: 14px 0 8px; }
+.w-col { max-width: 940px; margin: 0 auto; padding: 0 20px; display: flex; flex-direction: column; gap: 2px; }
+.w-you { display: flex; gap: 8px; padding: 8px 12px; margin-bottom: 8px; border-radius: 8px; background: var(--w-raise); border: 1px solid var(--w-hair); }
+.w-you .m { color: var(--w-accent); }
+.w-head { display: flex; align-items: center; gap: 8px; padding: 6px 0 4px; font: 12px var(--font); color: var(--w-dim); border-bottom: 1px solid var(--w-hair); margin-bottom: 4px; }
+.w-head .sp { flex: 1; }
+.w-head button { border: 0; background: none; color: var(--w-accent); font: 600 12px var(--font); padding: 2px 4px; border-radius: 4px; }
+.w-head button:hover { background: var(--w-accent-bg); }
+.w-line { display: grid; grid-template-columns: 14px 16px auto minmax(0, 1fr) auto 56px; align-items: baseline; gap: 6px; padding: 3px 6px; border-radius: 6px; min-height: 26px; }
+.w-line[data-k] { cursor: pointer; }
+.w-line[data-k]:hover { background: var(--w-raise); }
+.w-line .cv { color: var(--w-dim); font-size: 12px; transition: transform .12s; display: inline-block; }
+.w-line.op .cv { transform: rotate(90deg); }
+.w-line .b { color: var(--w-ok); }
+.w-line.fail .b { color: var(--w-bad); }
+.w-line.th .b { color: var(--w-think); }
+.w-line .nm { font-weight: 650; white-space: nowrap; }
+.w-line .ar { color: var(--w-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.w-line .rs { color: var(--w-dim); white-space: nowrap; }
+.w-line .du { color: var(--w-dim); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.add { color: var(--w-add); } .del { color: var(--w-del); } .ok { color: var(--w-ok); } .bad { color: var(--w-bad); }
+.w-said { padding: 6px 6px 6px 42px; }
+.w-det { margin: 2px 0 6px 42px; position: relative; border: 1px solid var(--w-hair); border-radius: 8px; background: var(--w-code); padding: 8px 10px; font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
+.w-det .cp { position: absolute; top: 6px; right: 6px; border: 1px solid var(--w-hair2); background: var(--w-raise); color: var(--w-text); border-radius: 6px; font: 600 12px var(--font); height: 22px; padding: 0 8px; }
+.w-det .hot { color: var(--w-bad); }
+.w-det .n { color: var(--w-dim); display: inline-block; width: 28px; }
+.w-todo { margin: 0 0 6px 48px; font-size: 12px; line-height: 20px; }
+.w-todo div { padding: 0; }
+.w-todo .d { color: var(--w-dim); text-decoration: line-through; }
+.w-todo .now { font-weight: 650; }
+.w-job { margin: 8px 0 4px; border: 1px solid var(--w-hair2); border-radius: 10px; background: var(--w-raise); }
+.w-job .hd { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 8px 12px; cursor: pointer; }
+.w-job .hd .sp { color: var(--w-accent); }
+.w-job .hd .nm { font-weight: 650; }
+.w-job .hd .ar { color: var(--w-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-job .hd .t { font-variant-numeric: tabular-nums; color: var(--w-dim); }
+.w-job .bd { border-top: 1px solid var(--w-hair); padding: 8px 12px; font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: var(--w-dim); white-space: pre-wrap; }
+.w-foot { border-top: 1px solid var(--w-hair); padding: 8px 20px 10px; }
+.w-strip { max-width: 940px; margin: 0 auto 8px; display: flex; align-items: center; gap: 14px; font: 12px var(--font); color: var(--w-dim); }
+.w-strip b { color: var(--w-text); font-weight: 600; }
+.w-strip .ctx { width: 70px; height: 5px; border-radius: 3px; background: var(--w-raise2); overflow: hidden; }
+.w-strip .ctx i { display: block; height: 100%; width: 64%; background: var(--w-accent); }
+.w-strip .sp { flex: 1; }
+.w-prompt { max-width: 940px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--w-hair2); border-radius: 10px; background: var(--w-raise); }
+.w-prompt input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--w-text); font: 13px var(--w-font); }
+.w-prompt .go { height: 28px; padding: 0 12px; border-radius: 7px; border: 0; font: 600 12px var(--font); background: var(--w-accent); color: #fff; }
+.win[data-look="a-dark"] .w-prompt .go, .win[data-look="b"] .w-prompt .go { color: #0e1726; }
+.w-prompt .go.stop { background: var(--w-bad); }
+.w-status { max-width: 940px; margin: 6px auto 0; display: flex; gap: 14px; font: 12px var(--font); color: var(--w-dim); }
+.w-status .on { color: var(--w-bad); font-weight: 600; }
+.w-status .sp { flex: 1; }
+.w-menu { position: absolute; z-index: 5; margin-top: 4px; width: 180px; padding: 4px; border-radius: 8px; border: 1px solid var(--w-hair2); background: var(--w-raise); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.w-menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 6px; font: 13px var(--font); color: var(--w-text); }
+.w-menu button:hover { background: var(--w-raise2); }
+@media (max-width: 900px) { .w-tb .lights, .w-tb [data-say^="New"] { display: none; } .w-tb { gap: 6px; padding: 8px; } .grid2 { grid-template-columns: minmax(0, 1fr); } .fix { grid-template-columns: minmax(0, 1fr); } .w-acct { display: none; } .w-line { grid-template-columns: 14px 16px auto minmax(0, 1fr) 48px; } .w-line .rs { display: none; } }
+@media (prefers-reduced-motion: reduce) { .toast, .w-line .cv { transition: none; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Agentic Coder's window: every step clickable, each thing shown once</h1>
+  <span class="sub">5 Dec 2026 · a preview for your pick; nothing is built yet · keys 1–3 and ← → switch tabs</span>
+</div>
+<div class="tabs" role="tablist">
+  <button role="tab" data-tab="0" aria-selected="true">1 · What changes</button>
+  <button role="tab" data-tab="1" aria-selected="false">2 · Look A: paper and blue</button>
+  <button role="tab" data-tab="2" aria-selected="false">3 · Look B: today's dark, tidied</button>
+</div>
+
+<section class="page" data-page="0">
+  <div class="grid2">
+    <div class="card">
+      <div class="bar" style="margin-bottom:6px"><h2>What doesn't work today</h2><span class="tag bad">4 problems</span></div>
+      <div class="fix"><div class="was"><div class="lbl">Today</div>Finished steps (Ran, Read, Changed, Thought) are the terminal's text copied in: no click opens them, no Copy.</div><div class="now"><div class="lbl">New</div>The window draws every step itself, whatever /steps is set to: each line opens to its command, output or change.</div></div>
+      <div class="fix"><div class="was"><div class="lbl">Today</div>The reply's bar reads "0 steps · 26:06" after dozens of steps, because it only counts the step under way.</div><div class="now"><div class="lbl">New</div>It sits at the top of the reply and counts all its steps (14 in tab 2).</div></div>
+      <div class="fix"><div class="was"><div class="lbl">Today</div>Open all and Close all reach only the Jobs card under them, which has nothing to open, so they do nothing.</div><div class="now"><div class="lbl">New</div>They open and close every step of that reply. Try them in tab 2.</div></div>
+      <div class="fix"><div class="was"><div class="lbl">Today</div>A click on the "Jobs… job3" card changes nothing: a job you wait on had no body to show.</div><div class="now"><div class="lbl">New</div>It opens to the job's command and its newest output lines.</div></div>
+    </div>
+    <div class="card">
+      <div class="bar" style="margin-bottom:6px"><h2>Shown more than once today</h2><span class="tag wait">3 doubles</span></div>
+      <div class="fix"><div class="was"><div class="lbl">Today</div>The model, "claude-opus-5-5", 3 times: the top pill, the strip over the prompt box and the bottom line.</div><div class="now"><div class="lbl">New</div>Once, in the top pill (a click there still changes it).</div></div>
+      <div class="fix"><div class="was"><div class="lbl">Today</div>The running job twice: the card ("4m 49s") and the strip ("+ Jobs… running 4:49").</div><div class="now"><div class="lbl">New</div>Once, as its card; the strip keeps the request's time, tokens and context.</div></div>
+      <div class="fix"><div class="was"><div class="lbl">Today</div>The to-do list twice: the whole list in the conversation and "Full tests, push, report 8 of 8" in the strip.</div><div class="now"><div class="lbl">New</div>Once, in the conversation where it was updated; the strip drops it.</div></div>
+      <div class="fix"><div class="was"><div class="lbl">Kept as is</div>The icons, the bottom line's hints and the "reused … of …" on thoughts: you didn't pick those.</div><div class="now"><div class="lbl">Your pick</div>Choose a look in tab 2 or 3 with its button; the build follows it.</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" data-page="1" hidden>
+  <div class="bar">
+    <div class="seg" id="modeA"><button aria-pressed="true" data-mode="a-light">Light</button><button aria-pressed="false" data-mode="a-dark">Dark</button></div>
+    <span class="hint">Your paper-and-blue look; light or dark follows the Mac. Click a step, Open all, Close all, the job card, Copy, Stop.</span>
+    <span class="pick"><button class="btn primary" data-pick="Look A: paper and blue">Pick this look</button></span>
+  </div>
+  <div class="win" data-look="a-light" id="winA"></div>
+</section>
+
+<section class="page" data-page="2" hidden>
+  <div class="bar">
+    <span class="hint">Today's dark colours and monospace text, kept; only the doubles go and every step is clickable. Dark only, as today.</span>
+    <span class="pick"><button class="btn primary" data-pick="Look B: today's dark, tidied">Pick this look</button></span>
+  </div>
+  <div class="win" data-look="b" id="winB"></div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// Real steps from this conversation's work on 5 Dec 2026 (the re-reading change), as the new window would draw them.
+const STEPS = [
+  { k: 's1', b: '⏺', nm: 'Bash', ar: 'bun /tmp/oceanus.mjs door-jobs.jsonl m4', rs: '12 lines', du: '1.2 s', det: 'm4 on oceanus-seats, steps the door had seen before: 544\n 20k-30k: 47 steps, kept 39 (83%), read again 8, 6.7 min' },
+  { k: 's2', b: '∴', th: true, nm: 'Thought', ar: 'The restarts both landed on the same server and still cached nothing, so the 2 GB set-aside is the real limit', rs: 'reused 243.5k of 245.3k', du: '4 s', det: 'The restarts both landed on the same server and still cached nothing, so the 2 GB set-aside is the real limit, and routing by conversation would not have helped them.' },
+  { k: 's3', b: '⏺', nm: 'Update', ar: 'terminal/src/agent/agent-room.mjs', rs: '<span class="add">+9</span> <span class="del">−4</span>', du: '0.1 s', diff: [['+', 101, '    const notesFirst = this.lateTidy();'], ['+', 102, '    if (between && notesFirst) return;'], ['', 103, '    if (this.model?.remote) {'], ['-', 104, '      if (between && this.lateTidy()) return;']] },
+  { k: 's4', b: '⏺', nm: 'Write', ar: 'terminal/test/hearth-instructions-kept.test.mjs', rs: '<span class="add">+86</span>', du: '0.1 s', det: '// On hearth a conversation keeps the instructions it started with (5 Dec 2026)\nimport { test, expect, afterAll } from \'bun:test\';\n… 84 more lines' },
+  { k: 's5', b: '⏺', nm: 'Bash', ar: 'bun test ./terminal/test/no-rereads.test.mjs ./terminal/test/hearth-tools-kept.test.mjs …', rs: '<span class="ok">✓ 22 passed</span>', du: '6.4 s', det: ' 22 pass\n 0 fail' },
+  { k: 's6', b: '⏺', fail: true, nm: 'Bash', ar: 'git commit -F ~/Desktop/commit-rereads.txt', rs: '<span class="bad">exit 128</span>', du: '0.3 s', det: '<span class="hot">error: No private key found for "~/.ssh/git-signing-ed25519"?</span>\n<span class="hot">fatal: failed to write commit object</span>' },
+  { k: 's7', b: '⏺', nm: 'Update Todos', ar: '', rs: '7 of 8 done', du: '', todo: true },
+];
+const TODOS = [['Measure re-reads by cause now (baseline)', 1], ['Set up a separate working copy for the changes', 1], ['Memory full on hearth: notes once, early', 1], ['Rule changes mid-chat: note with next message', 1], ['Find and fix the two tool-list changes', 1], ['Conversation ID to hearth: found already in hearth\'s door, skipped', 1], ['Measure Oceanus fit by chat size (measure only)', 1], ['Full tests, push, report', 0]];
+const JOB = { cmd: 'cd ~/worktrees/ac-rereads-less && bun run test 2>&1 | tail -40', out: '(pass) findings: LGTM is none; "- " lines are the findings, at most three\n(pass) try-outs are kept by service and model; the list words\n(pass) the helpers ask their own model on the same service' };
+// earlier steps of the same reply, folded into one line each so the count is the reply's real 14
+const EARLIER = 7;
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function makeWindow(el) {
+  const st = { open: new Set(), job: true, working: true, start: Date.now() - (26 * 60 + 6) * 1000, jobStart: Date.now() - (4 * 60 + 49) * 1000, menu: false };
+  const mmss = (ms) => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const detOf = (s) => s.diff ? s.diff.map(([m, n, t]) => '<span class="' + (m === '+' ? 'add' : m === '-' ? 'del' : '') + '"><span class="n">' + n + '</span>' + m + ' ' + esc(t) + '</span>').join('\n') : s.fail ? s.det : esc(s.det);
+  function draw() {
+    const all = EARLIER + STEPS.length;
+    let h = '<div class="w-tb"><span class="lights"><i></i><i></i><i></i></span>'
+      + '<button class="w-bb" data-act="toast" data-say="Chats: the list of conversations opens on the left">▤ Chats</button>'
+      + '<button class="w-bb" data-act="toast" data-say="New: a new chat in a new window">+ New</button>'
+      + '<span style="position:relative"><button class="w-bb sq" data-act="menu" aria-haspopup="menu" title="Remote, Loops, Help">⋯</button>' + (st.menu ? '<div class="w-menu" role="menu"><button data-act="toast" data-say="Remote opens">Remote</button><button data-act="toast" data-say="Loops opens">Loops</button><button data-act="toast" data-say="Help opens">Help</button></div>' : '') + '</span>'
+      + '<span class="w-mid"><span class="w-acct">Account<span>…d5de</span></span><button class="w-pill" data-act="toast" data-say="The model list opens (/model)"><i></i>claude-opus-5-5</button></span>'
+      + '<button class="w-bb sq" data-act="toast" data-say="Settings open" title="Settings">⚙</button><button class="w-bb sq" data-act="toast" data-say="The folder menu opens" title="Folder">▱</button><button class="w-bb sq" data-act="toast" data-say="Search opens (⌘K)" title="Search">⌕</button></div>'
+      + '<div class="w-tabs"><span class="w-tab"><i></i>can we change how the agentic coder does re reading conversations?</span></div>'
+      + '<div class="w-convo"><div class="w-col">'
+      + '<div class="w-you"><span class="m">❯</span><span>then i need you to ensure we can commit and push everything to the repo, even the work you just did</span></div>'
+      + '<div class="w-head"><span>' + all + ' steps</span><span>·</span><span>' + mmss((st.ended ?? Date.now()) - st.start) + '</span><span class="sp"></span><button data-act="all" data-open="1">Open all</button><span>·</span><button data-act="all" data-open="0">Close all</button></div>'
+      + '<div class="w-line' + (st.open.has('e') ? ' op' : '') + '" data-k="e"><span class="cv">▸</span><span class="b">⏺</span><span class="nm">Read 4 files, searched 3 patterns</span><span class="ar"></span><span class="rs">1,206 lines read</span><span class="du">2.1 s</span></div>'
+      + (st.open.has('e') ? '<div class="w-det">Read  terminal/src/agent/agent-room.mjs\nRead  terminal/src/agent/agent.mjs\nRead  terminal/src/agent/agent-start.mjs\nRead  terminal/test/no-rereads.test.mjs\nSearch  holdSystem|takeSystemNews|settleSystem\nSearch  whenFull = \nSearch  stepsView</div>' : '')
+      + '<div class="w-said">⏺ I\'m checking where the restarted conversations landed, to see whether routing by conversation would have helped.</div>';
+    for (const s of STEPS) {
+      const op = st.open.has(s.k);
+      h += '<div class="w-line' + (op ? ' op' : '') + (s.fail ? ' fail' : '') + (s.th ? ' th' : '') + '" data-k="' + s.k + '"><span class="cv">▸</span><span class="b">' + s.b + '</span><span class="nm">' + s.nm + '</span><span class="ar">' + (s.ar ? '(' + esc(s.ar) + ')' : '') + '</span><span class="rs">' + s.rs + '</span><span class="du">' + s.du + '</span></div>';
+      if (s.todo) h += '<div class="w-todo">' + TODOS.map(([t, d], i) => '<div class="' + (d ? 'd' : i === 7 ? 'now' : '') + '">' + (d ? '☒ ' : '☐ ') + esc(t) + '</div>').join('') + '</div>';
+      else if (op) h += '<div class="w-det"><button class="cp" data-act="copy" data-k="' + s.k + '">Copy</button>' + detOf(s) + '</div>';
+    }
+    h += '<div class="w-job"><div class="hd" data-act="job"><span class="sp">' + '✻' + '</span><span class="nm">Bash</span><span class="ar">in the background · ' + esc(JOB.cmd) + '</span><span class="t">' + mmss(Date.now() - st.jobStart) + '</span></div>'
+      + (st.job ? '<div class="bd">' + esc(JOB.out) + '</div>' : '') + '</div>'
+      + '</div></div>'
+      + '<div class="w-foot"><div class="w-strip">' + (st.working ? '<span><b>Working</b> ' + mmss(Date.now() - st.start) + '</span><span>24.4k tokens</span><span>context 64% of 391k</span><span class="ctx"><i></i></span>' : '<span><b>Stopped</b> · the job was left running in the background</span>') + '<span class="sp"></span></div>'
+      + '<div class="w-prompt"><span style="color:var(--w-accent)">❯</span><input aria-label="Message" placeholder="Try &quot;find where … is set&quot;"><button class="go' + (st.working ? ' stop' : '') + '" data-act="go">' + (st.working ? 'Stop' : 'Send') + '</button></div>'
+      + '<div class="w-status"><span class="on">▸▸ bypass permissions on</span><span>sub agents on</span><span>(shift+tab to cycle)</span><span class="sp"></span><span>agentic-coder</span></div></div>';
+    el.innerHTML = h;
+  }
+  el.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-act],[data-k]');
+    if (!a || !el.contains(a)) { if (st.menu) { st.menu = false; draw(); } return; }
+    const act = a.dataset.act;
+    if (act === 'menu') { st.menu = !st.menu; draw(); return; }
+    st.menu = false;
+    if (act === 'toast') { toast(a.dataset.say); draw(); return; }
+    if (act === 'all') { const on = a.dataset.open === '1'; for (const k of ['e', ...STEPS.filter((s) => !s.todo).map((s) => s.k)]) on ? st.open.add(k) : st.open.delete(k); st.job = on; draw(); toast(on ? 'Every step of this reply is open' : 'Every step of this reply is closed'); return; }
+    if (act === 'job') { st.job = !st.job; draw(); return; }
+    if (act === 'copy') { const s = STEPS.find((x) => x.k === a.dataset.k); const text = s.diff ? s.diff.map(([m, , t]) => (m || ' ') + ' ' + t).join('\n') : s.det.replace(/<[^>]+>/g, ''); try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy needs the page open in a browser window'); } return; }
+    if (act === 'go') { if (st.working) { st.working = false; st.ended = Date.now(); toast('Stopped: the request ends, the background job keeps running'); } else { const v = el.querySelector('input').value.trim(); toast(v ? 'Sent: ' + v : 'Type a message first'); if (v) { st.working = true; st.start = Date.now(); st.ended = null; } } draw(); return; }
+    const k = a.dataset.k;
+    if (k && !STEPS.find((s) => s.k === k)?.todo) { st.open.has(k) ? st.open.delete(k) : st.open.add(k); draw(); }
+  });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) el.querySelector('[data-act="go"]').click(); });
+  draw();
+  setInterval(() => { if (!el.closest('[hidden]') && !el.querySelector('input:focus')) draw(); }, 1000); // the job's time runs on after Stop
+}
+let tt;
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1800); }
+makeWindow(document.getElementById('winA'));
+makeWindow(document.getElementById('winB'));
+// light or dark for look A: the Mac's at first, then the buttons
+const winA = document.getElementById('winA');
+function modeA(m) { winA.dataset.look = m; for (const b of document.querySelectorAll('#modeA button')) b.setAttribute('aria-pressed', String(b.dataset.mode === m)); }
+modeA(matchMedia('(prefers-color-scheme: dark)').matches ? 'a-dark' : 'a-light');
+document.getElementById('modeA').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) modeA(b.dataset.mode); });
+for (const b of document.querySelectorAll('[data-pick]')) b.addEventListener('click', () => toast(b.dataset.pick + ': tell Agentic Coder "' + b.dataset.pick.split(':')[0] + '" to build it'));
+// tabs: click, keys 1–3, ← →
+const tabs = [...document.querySelectorAll('[data-tab]')];
+function show(i) { tabs.forEach((t, j) => t.setAttribute('aria-selected', String(i === j))); document.querySelectorAll('[data-page]').forEach((p) => { p.hidden = Number(p.dataset.page) !== i; }); }
+tabs.forEach((t) => t.addEventListener('click', () => show(Number(t.dataset.tab))));
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input')) return;
+  const cur = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+  if (/^[1-3]$/.test(e.key)) show(Number(e.key) - 1);
+  else if (e.key === 'ArrowRight') show((cur + 1) % 3);
+  else if (e.key === 'ArrowLeft') show((cur + 2) % 3);
+});
+show(1); // the new window first; tab 1 says what changes
+</script>
+</body>
+</html>
