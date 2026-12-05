@@ -151,7 +151,8 @@
       if (v?.k === 'diff') { const p = relOf(v.path); if (p) editing.push({ path: p, lines: (v.hunk ?? []).filter((x) => x[0] === '+' && x[2]).map((x) => x[2]) }); }
       else if (v?.k === 'read' || v?.k === 'same') { const p = relOf(v.arg); if (p) reading.push(p); }
     }
-    const w = m.live?.writing?.path ? relOf(m.live.writing.path) : null;
+    // only a whole path: one still being typed ("termin", "workbench-") opened a tab that said "is not there" (5 Dec 2026)
+    const w = m.live?.writing?.path && m.live.writing.pathDone !== false ? relOf(m.live.writing.path) : null;
     if (w) editing.push({ path: w, lines: [] });
     if (reading.length || editing.length || now !== working) ai.follow({ reading, editing, working: now });
     working = now;

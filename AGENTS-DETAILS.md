@@ -2575,3 +2575,17 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   `ASK_NOTE_MS` (30 s) is said once by a Mac notification (`AGENTIC_WINDOW_NOTIFY=off` turns it off; never with a stand-in).
 - **Tests**: `terminal/test/window.test.mjs` "the window's tabs" (a stand-in app per tab: new, shown, its own keys, one that
   asks, the most at once, a bad saved id, closed, the window ending with the last).
+
+## The editor follows whole paths only (5 Dec 2026)
+
+- **What and why.** The owner's screenshot of a narrow window: the editor had tabs named "termin", "window", "src",
+  "workbench-" and "window-workbench.test" (no .mjs), the open one saying "is not there", on six rows of tabs that left the
+  file no room. The cause: a service that streams a tool call's arguments (Claude's API, hearth's seats gateway 18) gave the
+  window the path as it was typed, and `workbench-host.js` followed each piece.
+- **How.** `call-words.mjs`: `partialStrings(json, open)` names the strings still being written; `callWords` says `pathDone`.
+  `bridge.mjs` sends `live.writing.pathDone` (a path the app names itself is whole). `workbench-host.js` follows a writing
+  path only once whole. `workbench.js`: a tab kept from last time whose file is gone closes itself (`dropGone`, the read's
+  `gone`), so tabs such pieces left in a folder's kept state go at the next start. `workbench.css`: the tabs are one row
+  that scrolls sideways, the split button kept at its end, the shown tab scrolled into view.
+- **Tests**: `call-words.test.mjs` (a path is whole once its closing quote has come); `window-workbench.test.mjs` "a path
+  still being typed opens nothing…" (fails on the old code at its first check).

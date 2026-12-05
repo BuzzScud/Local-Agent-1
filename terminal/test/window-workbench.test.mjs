@@ -77,7 +77,9 @@ async function openWorkbench() {
   const state = async () => JSON.parse(await js(`JSON.stringify(window.WB.state())`));
   const close = async () => { ws.close(); chrome.kill(); process.emit('SIGTERM'); await Promise.race([done, Bun.sleep(4000)]); };
   await until(`Boolean(window.WB)`);
-  return { folder, js, until, click, type, press, typed, state, errors, close };
+  // the app's state as the stand-in says it next (it reads the file again when it changes)
+  const setState = (more) => { const was = JSON.parse(readFileSync(stateFile, 'utf8')); writeFileSync(stateFile, JSON.stringify({ ...was, ...more })); };
+  return { folder, js, until, click, type, press, typed, state, errors, close, setState, on };
 }
 
 test.skipIf(needs('chrome', findChrome))('in a real browser: the window opens as it did with the activity bar; Files, tabs side by side, Search, Source control and the palette work on the folder', async () => {
@@ -339,3 +341,36 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the window page ope
     expect(p.errors).toEqual([]);
   } finally { p.later?.(); await p.close(); }
 }, 60_000);
+
+// 5 Dec 2026 (the owner's screenshot of a narrow window): the editor followed a path the model was still typing ("termin",
+// "workbench-", a test file without its .mjs), each a tab saying "is not there", kept at every start, on six rows of tabs
+// that left the file no room. Now a path is followed once whole, a kept tab whose file is gone closes itself, and the tabs
+// are one row that scrolls sideways.
+test.skipIf(needs('chrome', findChrome))('in a real browser: a path still being typed opens nothing, a kept tab whose file is gone closes itself, and the tabs stay on one row in a narrow window', async () => {
+  const p = await openWorkbench();
+  try {
+    const tabNames = `JSON.stringify(window.WB.state().tabs.flat())`;
+    // the model writing a call: its path half typed, then whole
+    p.setState({ live: { phase: 'working', writing: { path: 'src/to', pathDone: false, name: 'Write', tokens: 3 } } });
+    await Bun.sleep(900);
+    expect(await p.js(tabNames)).not.toContain('src/to');
+    p.setState({ live: { phase: 'working', writing: { path: 'src/price.mjs', pathDone: true, name: 'Edit', tokens: 9 } } });
+    expect(await p.until(`window.WB.state().tabs.flat().includes('f:src/price.mjs')`)).toBe(true);
+    expect(await p.js(tabNames)).not.toContain('src/to"');
+    // a tab kept from last time whose file is gone: closed by itself, no "is not there" left
+    await p.js(`window.WB.openFile('src/gone-since.mjs', { dropGone: true, focus: false })`);
+    expect(await p.until(`!window.WB.state().tabs.flat().includes('f:src/gone-since.mjs')`)).toBe(true);
+    expect(await p.js(`[...document.querySelectorAll('.wbx-tab')].some((t) => t.textContent.includes('gone-since'))`)).toBe(false);
+    // a narrow window with many tabs: one row that scrolls, the shown tab in view, the file with its room
+    for (let i = 1; i <= 12; i++) writeFileSync(join(p.folder, 'src', `part-${i}-with-a-long-name.mjs`), `export const part${i} = ${i};\n`);
+    await p.on('Emulation.setDeviceMetricsOverride', { width: 760, height: 860, deviceScaleFactor: 1, mobile: false });
+    for (let i = 1; i <= 12; i++) await p.js(`window.WB.openFile('src/part-${i}-with-a-long-name.mjs')`);
+    expect(await p.until(`[...document.querySelectorAll('.wbx-tab')].filter((t) => t.offsetParent).length >= 12`)).toBe(true);
+    const bar = await p.js(`(() => { const t = document.querySelector('.wbx-group.focus .wbx-tabs') ?? document.querySelector('.wbx-tabs'); const on = t.querySelector('.wbx-tab.on').getBoundingClientRect(), r = t.getBoundingClientRect(); return { rows: new Set([...t.querySelectorAll('.wbx-tab')].map((x) => Math.round(x.getBoundingClientRect().top))).size, scrolls: t.scrollWidth > t.clientWidth, onInView: on.left >= r.left - 1 && on.right <= r.right + 1, ed: Math.round(document.querySelector('.wbx-group.focus .wbx-ed').getBoundingClientRect().height) }; })()`);
+    expect(bar.rows).toBe(1);
+    expect(bar.scrolls).toBe(true);
+    expect(bar.onInView).toBe(true);
+    expect(bar.ed).toBeGreaterThan(500);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 90_000);

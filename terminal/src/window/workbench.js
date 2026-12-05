@@ -410,6 +410,9 @@
           h('button', { type: 'button', class: 'x', 'aria-label': `Close ${d.name}`, title: `Close ${key('⌘', 'W')}`, onclick: (e) => { e.stopPropagation(); closeTab(g, k); }, html: I.x }));
       });
       put(g.tabsEl, ...tabs.filter(Boolean), h('span', { class: 'more' }, S.groups.length < 3 && g.active ? ib('split', `Split to the side ${key('⌘', '\\')}`, () => splitRight(g)) : null));
+      // one row that scrolls sideways (5 Dec 2026: in a narrow window the tabs wrapped onto six rows and the file had no room):
+      // the shown one is scrolled into view
+      g.tabsEl.querySelector('.wbx-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
     function bar(g, text, buttons) {
       if (!text) { g.barEl.hidden = true; put(g.barEl); return; }
@@ -480,6 +483,9 @@
       } else {
         const r = await host.read(doc.path);
         doc.loading = false;
+        // a tab kept from last time whose file is gone since closes itself (5 Dec 2026: tabs a cut-off path had opened came
+        // back at every start, each saying "is not there")
+        if (r?.gone && doc.dropGone) { doc.error = r.error; for (const g of [...S.groups]) closeTab(g, doc.key, { force: true }); S.docs.delete(doc.key); return; }
         if (r?.error) doc.error = r.error; else if (r?.binary) { doc.binary = true; doc.size = r.size; }
         else {
           doc.stamp = r.stamp; doc.cut = Boolean(r.cut); doc.size = r.size;
@@ -518,7 +524,7 @@
     function openFile(path, o = {}) {
       const k = `f:${path}`;
       let doc = docOf(k);
-      if (!doc) { doc = { key: k, kind: 'file', path, name: base(path), loading: true }; S.docs.set(k, doc); loadDoc(doc); }
+      if (!doc) { doc = { key: k, kind: 'file', path, name: base(path), loading: true, dropGone: Boolean(o.dropGone) }; S.docs.set(k, doc); loadDoc(doc); }
       // a file that could not be read (not there yet: the agent opened it while still writing it) is read again
       else if (doc.error && !doc.loading) { doc.error = null; doc.loading = true; loadDoc(doc); }
       S.recent = [path, ...S.recent.filter((p) => p !== path)].slice(0, 30);
@@ -851,8 +857,8 @@
     if (S.panel) renderPanel();
     refreshGit();
     startMonaco().then(() => {
-      // the tabs the folder had open last time (a file gone since is left out by its own "is not there")
-      (kept.groups ?? []).slice(0, 3).forEach((g, i) => { for (const p of g.tabs ?? []) openFile(p, { group: i, focus: false }); if (g.active) openFile(g.active, { group: i, focus: false }); });
+      // the tabs the folder had open last time (a file gone since closes itself: dropGone)
+      (kept.groups ?? []).slice(0, 3).forEach((g, i) => { for (const p of g.tabs ?? []) openFile(p, { group: i, focus: false, dropGone: true }); if (g.active) openFile(g.active, { group: i, focus: false, dropGone: true }); });
       S.focus = 0; for (const x of S.groups) x.el.classList.toggle('focus', x === S.groups[0]);
       layout();
     });

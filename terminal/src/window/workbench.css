@@ -93,7 +93,8 @@
 .wbx-groups { flex: 1; min-height: 0; display: flex; }
 .wbx-group { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .wbx-group + .wbx-group { border-left: 1px solid var(--wbx-line); }
-.wbx-tabs { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--wbx-pane); border-bottom: 1px solid var(--wbx-line); min-height: 32px; }
+.wbx-tabs { display: flex; flex-wrap: nowrap; align-items: stretch; background: var(--wbx-pane); border-bottom: 1px solid var(--wbx-line); min-height: 32px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.wbx-tabs > .wbx-tab { flex: none; }
 .wbx-tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 12px; color: var(--wbx-faint); border-right: 1px solid var(--wbx-line); max-width: 100%; }
 .wbx .wbx-tab { padding: 0 6px 0 12px; }
 .wbx-tab:hover { color: var(--wbx-text); }
@@ -104,7 +105,7 @@
 .wbx .wbx-tab .x { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; color: var(--wbx-faint); }
 .wbx-tab .x:hover { background: var(--wbx-raise2); color: var(--wbx-text); }
 .wbx-tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wbx-text); margin: 0 5px; }
-.wbx-tabs .more { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 0 6px; }
+.wbx-tabs .more { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 0 6px; position: sticky; right: 0; background: var(--wbx-pane); }
 .wbx-crumbs { padding: 3px 14px; color: var(--wbx-faint); font-size: 11.5px; border-bottom: 1px solid var(--wbx-line); overflow-wrap: anywhere; }
 .wbx-ed { flex: 1; min-height: 0; position: relative; }
 .wbx-ed > div, .wbx-ed > textarea { position: absolute; inset: 0; }

@@ -46,8 +46,9 @@ function skipValue(text, at) {
   return null;
 }
 
-// The string fields at the top of a JSON object written so far: { key: text }. Never throws.
-export function partialStrings(json) {
+// The string fields at the top of a JSON object written so far: { key: text }. Never throws. open: a Set that gets the keys
+// whose text is still being written (no closing quote yet), so a path is used only once it is whole.
+export function partialStrings(json, open = null) {
   const text = String(json ?? '');
   const out = {};
   let i = text.indexOf('{');
@@ -67,7 +68,7 @@ export function partialStrings(json) {
     if (text[i] === '"') {
       const v = readString(text, i);
       out[key.value] = v.value;
-      if (v.end == null) break;
+      if (v.end == null) { open?.add(key.value); break; }
       i = v.end;
     } else {
       const end = skipValue(text, i);
@@ -88,14 +89,20 @@ export function lastLines(t, lines = KEEP_LINES, chars = KEEP_CHARS) {
 }
 
 // What the card shows of a call being written: an edit (old then new), a file's text, a command, or only its file.
+// pathDone: its path is whole (5 Dec 2026: the window's editor opened "termin", "workbench-" and a test file without its
+// .mjs as the model typed them, each a tab saying "is not there").
 export function callWords(name, args) {
-  const s = partialStrings(args);
-  const path = s.path ?? s.file_path ?? s.filePath ?? null;
+  const open = new Set();
+  const s = partialStrings(args, open);
+  const pathKey = ['path', 'file_path', 'filePath'].find((k) => s[k] != null) ?? null;
+  const path = pathKey ? s[pathKey] : null;
+  const pathDone = Boolean(pathKey) && !open.has(pathKey);
+  const done = (o) => ({ ...o, pathDone: o.path != null && pathDone });
   const oldText = s.old_text ?? s.old_string;
   const newText = s.new_text ?? s.new_string;
-  if (oldText != null || newText != null) return { kind: 'edit', name: name ?? null, path, old: lastLines(oldText), new: lastLines(newText) };
+  if (oldText != null || newText != null) return done({ kind: 'edit', name: name ?? null, path, old: lastLines(oldText), new: lastLines(newText) });
   const content = s.content ?? s.file_text;
-  if (content != null) return { kind: 'write', name: name ?? null, path, text: lastLines(content) };
-  if (s.command != null) return { kind: 'command', name: name ?? null, path: null, text: lastLines(s.command) };
-  return { kind: 'other', name: name ?? null, path };
+  if (content != null) return done({ kind: 'write', name: name ?? null, path, text: lastLines(content) });
+  if (s.command != null) return { kind: 'command', name: name ?? null, path: null, pathDone: false, text: lastLines(s.command) };
+  return done({ kind: 'other', name: name ?? null, path });
 }

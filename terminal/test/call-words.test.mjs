@@ -30,7 +30,7 @@ test('a call cut anywhere: the string fields written so far, the last one up to 
 
 test('what the card shows of it: an edit\'s old and new lines, a file with its count, a command; each by its last lines', () => {
   const edit = callWords('Edit', '{"path": "models/runtime/remote.mjs", "old_text": "  return res;", "new_text": "  for (let attempt = 1; ; attempt++) {\\n    const res = await fetch(url');
-  expect(edit).toEqual({ kind: 'edit', name: 'Edit', path: 'models/runtime/remote.mjs', old: { lines: 1, text: '  return res;' }, new: { lines: 2, text: '  for (let attempt = 1; ; attempt++) {\n    const res = await fetch(url' } });
+  expect(edit).toEqual({ kind: 'edit', name: 'Edit', path: 'models/runtime/remote.mjs', pathDone: true, old: { lines: 1, text: '  return res;' }, new: { lines: 2, text: '  for (let attempt = 1; ; attempt++) {\n    const res = await fetch(url' } });
   // Claude Code's names for the same fields
   expect(callWords('Edit', '{"file_path": "a.mjs", "old_string": "x", "new_string": "y"}')).toMatchObject({ kind: 'edit', path: 'a.mjs', old: { text: 'x' }, new: { text: 'y' } });
   const file = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join('\n');
@@ -38,8 +38,8 @@ test('what the card shows of it: an edit\'s old and new lines, a file with its c
   expect(write.kind).toBe('write');
   expect(write.text.lines).toBe(40);
   expect(write.text.text.split('\n')).toEqual(Array.from({ length: KEEP_LINES }, (_, i) => `line ${40 - KEEP_LINES + i + 1}`));
-  expect(callWords('Bash', '{"command": "bun run test ./terminal/test/door')).toEqual({ kind: 'command', name: 'Bash', path: null, text: { lines: 1, text: 'bun run test ./terminal/test/door' } });
-  expect(callWords('Read', '{"path": "README.md"')).toEqual({ kind: 'other', name: 'Read', path: 'README.md' });
+  expect(callWords('Bash', '{"command": "bun run test ./terminal/test/door')).toEqual({ kind: 'command', name: 'Bash', path: null, pathDone: false, text: { lines: 1, text: 'bun run test ./terminal/test/door' } });
+  expect(callWords('Read', '{"path": "README.md"')).toEqual({ kind: 'other', name: 'Read', path: 'README.md', pathDone: true });
   // a very long line is cut from its start, so its newest characters stay
   expect(lastLines('x'.repeat(9000), 14, 4000).text.length).toBe(4000);
   expect(lastLines(null)).toBe(null);
@@ -98,4 +98,23 @@ test('on hearth: a call\'s pieces as it is written go to onWriting, the whole ca
     // the pieces read as the card shows them
     expect(callWords(wrote[1].name, wrote[1].args)).toMatchObject({ kind: 'edit', path: 'src/cart.mjs', old: { text: 'Math.floor' }, new: { text: 'Mat' } });
   } finally { dropEndpoint(url); svc.stop(); }
+});
+
+// 5 Dec 2026 (the owner's screenshot): the window's editor opened "termin", "workbench-" and "window-workbench.test" as the model
+// typed them, each a tab saying "is not there". A path is whole only once its closing quote has come.
+test('a path is whole only once its closing quote has come, under every name a tool gives it', () => {
+  for (const [args, path, whole] of [
+    ['{"path": "termin', 'termin', false],
+    ['{"path": "terminal/test/window-workbench.test', 'terminal/test/window-workbench.test', false],
+    ['{"path": "terminal/test/window-workbench.test.mjs"', 'terminal/test/window-workbench.test.mjs', true],
+    ['{"file_path": "a.mjs", "old_string": "x', 'a.mjs', true],
+    ['{"filePath": "src/wo', 'src/wo', false],
+    ['{"content": "hello', null, false],
+  ]) {
+    const w = callWords('Write', args);
+    expect([w.path, w.pathDone]).toEqual([path, whole]);
+  }
+  const open = new Set();
+  expect(partialStrings('{"path": "a.mjs", "content": "hi', open)).toEqual({ path: 'a.mjs', content: 'hi' });
+  expect([...open]).toEqual(['content']);
 });
