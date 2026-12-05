@@ -394,7 +394,8 @@ export function ownStart(messages, conversation) {
 // anyway is the caller's to catch (chat() keeps a plain greeting, the notes ask once more with none).
 const SAMPLING = ['temperature', 'top_p', 'top_k', 'min_p', 'repeat_penalty', 'presence_penalty', 'frequency_penalty', 'seed'];
 // onWriting: a tool call while hearth writes it (4 Dec 2026, the owner's pick "Two stages", the second): a door whose server
-// sends a call's arguments so far as `hearth_call` { index, name, args } on its lines (Ollama itself sends a call only whole).
+// sends what is new of a call's arguments as `hearth_call` { index, name, more } on its lines (the seats gateway, version 18;
+// Ollama itself sends a call only whole): added up here, a call's arguments so far go to onWriting.
 // A preview for the window's card, never a call: the call still comes whole in tool_calls, and is run from there.
 async function* streamOllama({ url, ep, side = false, subagents, messages, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra, onServed, onWriting }) {
   const lv = thinkingLevel(model ?? {}, Boolean(thinking), effort);
@@ -444,6 +445,7 @@ async function* streamOllama({ url, ep, side = false, subagents, messages, tools
   const per = (n, ns) => (n && ns ? n / (ns / 1e9) : undefined);
   const ms = (ns) => (Number.isFinite(ns) ? ns / 1e6 : undefined);
   // One line of the stream as events (the last one also says how it ended and what it cost).
+  const pieces = {}; // a call's arguments so far, by its index (hearth_call)
   const read = (line) => {
     if (!line.trim()) return [];
     let j;
@@ -452,7 +454,8 @@ async function* streamOllama({ url, ep, side = false, subagents, messages, tools
     const evs = [];
     // hearth's door, while the request waits in its line: why (the API page's own words).
     if (ep.hearth && typeof j.hearth?.waiting === 'string') evs.push({ type: 'queued', why: j.hearth.waiting.slice(0, 300), ahead: Number(j.hearth.ahead) || 0 });
-    if (ep.hearth && typeof j.hearth_call?.args === 'string') onWriting?.({ name: String(j.hearth_call.name ?? ''), args: j.hearth_call.args });
+    const hc = ep.hearth ? j.hearth_call : null;
+    if (hc && typeof hc.more === 'string') { const i = Number(hc.index) || 0; pieces[i] = (pieces[i] ?? '') + hc.more; onWriting?.({ name: String(hc.name ?? ''), args: pieces[i] }); }
     const m = j.message ?? {};
     if (m.thinking) evs.push({ type: 'reasoning', text: m.thinking });
     if (m.content) evs.push({ type: 'text', text: m.content });

@@ -70,8 +70,8 @@ test('the bridge sends the call\'s words, this step\'s tokens and first word, wh
   } finally { bridge.close(); srv.close(); }
 });
 
-// hearth's door, its server sending a call's arguments as they are written (`hearth_call` on its lines; the gateway's side of
-// the owner's second stage): each piece is a preview (onWriting), never a call; the call itself still comes whole, once.
+// hearth's door, its server sending what is new of a call's arguments as they are written (`hearth_call` {index, name, more} on
+// its lines: the seats gateway, version 18, hearth PR #2035): each piece is a preview (onWriting), never a call; the call itself still comes whole, once.
 // The door's headers name who answers (onServed) before the first word.
 test('on hearth: a call\'s pieces as it is written go to onWriting, the whole call is the one call, and the door says who answers at once', async () => {
   const { streamChat } = await import('../src/agent/client.mjs');
@@ -80,8 +80,8 @@ test('on hearth: a call\'s pieces as it is written go to onWriting, the whole ca
   const line = (o) => JSON.stringify({ model: 'bonsai-2.5:27b', created_at: '2026-12-04T20:00:00Z', done: false, message: { role: 'assistant', content: '' }, ...o }) + '\n';
   const body = [
     line({ message: { role: 'assistant', content: 'Fixing it.' } }),
-    line({ hearth_call: { index: 0, name: 'Edit', args: args.slice(0, 20) } }),
-    line({ hearth_call: { index: 0, name: 'Edit', args: args.slice(0, 62) } }),
+    line({ hearth_call: { index: 0, name: 'Edit', more: args.slice(0, 20) } }),
+    line({ hearth_call: { index: 0, name: 'Edit', more: args.slice(20, 62) } }),
     line({ message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'Edit', arguments: JSON.parse(args) } }] } }),
     JSON.stringify({ model: 'bonsai-2.5:27b', done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 30 }) + '\n',
   ].join('');
