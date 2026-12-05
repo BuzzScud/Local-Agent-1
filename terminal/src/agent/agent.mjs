@@ -37,7 +37,7 @@ import { complete } from '../flows/llm.mjs';
 import { changedLines } from '../tools/edit.mjs';
 import { helpersOn } from './helpers.mjs';
 import { useOf } from './helper-models.mjs';
-import { CHECK_INS, FULL, MAX_STEPS, RESULT_MAX, TRIM_AT, aboutTheCode, asksForWork, budgetFromEnv, helperPrompt, helperToolFilter, newConversation, tokensOf } from './agent-said.mjs';
+import { CHECK_INS, FULL, MAX_STEPS, RESULT_MAX, TRIM_AT, aboutTheCode, asksForWork, budgetFromEnv, helperPrompt, helperToolFilter, newConversation, systemNews, tokensOf } from './agent-said.mjs';
 export { MAX_CALLS, MCP_BACKS, THINK_BUDGET_SECS, STEP_DOWN_CAP, RESULT_MAX, filesNamed, isLooping, AUTO, asksTheUser, announcesNextStep, claimsAlreadyThere, asksForWork, aboutTheCode, fullPathsIn, filesInAnswer, CHECK_IT, looksGood, wantsCheck, missingParts, claimsAllGood, claimsFound, severalAsks, wantsDesktop, claimsDone, keyLines, namesAFix, KEEP_FROM, keptPart, keptWriteNote, CALL_MARK, beforeCall, leakedThinking, leakedCall, toolCallInText, bareCallInText, safeArgs, READ_TIP, CHECK_INS, helperPrompt, helperToolFilter, requestReminder, planReminder } from './agent-said.mjs';
 import { McpPart } from './agent-mcp.mjs';
 import { MemoryPart } from './agent-memory.mjs';
@@ -182,7 +182,49 @@ export class Agent extends EventEmitter {
   // (App.jsx, headless.mjs): a practice run without it never reads the user's own.
   notesFrom() { return { memory: Boolean(this.memory), home: this.memory?.home }; }
   // The prompt of this way: the model's own tool lines when it decides (way.mjs wayPrompt).
-  setSystem(system) { this.messages[0] = { role: 'system', content: leanPrompt(wayPrompt(system, this.way), this.lean) }; }
+  setSystem(system) { this.messages[0] = { role: 'system', content: leanPrompt(wayPrompt(system, this.way), this.lean) }; this.systemNext = null; this.systemKnown = null; }
+  // ---- The instructions a conversation on hearth keeps (5 Dec 2026, the owner: "thats where it felt slow"; their pick
+  // "Note with next message") ----
+  // hearth's models write the instructions near the very top of the prompt, and its door knows a conversation by them and its
+  // first message (doorconv.mjs convOf): instructions built again mid-conversation (a skill saved, AGENTS.md edited) had the
+  // server read all of it again, 72k tokens in 180 s on 4 Dec, and the door took it for a new conversation. Now the
+  // conversation keeps the instructions it started with; what changed goes with your next message (takeSystemNews), and the
+  // instructions as they are now go in where it is read again from the top anyway (settleSystem: notes when memory fills, /clear,
+  // /effort's Who decides, /hooks). Too much changed (systemNews null): built again at once, as before.
+  // systemNext: the instructions as setSystem would take them, not yet at the top (null: the top is up to date).
+  // systemKnown: what the model has been told so far (the top and the notes since); null: the top alone.
+  systemNext = null;
+  systemKnown = null;
+  topBefore = null; // the top the server held before the tool list changed (agent-mcp.mjs mcpTake; agent-room.mjs fitContext)
+  systemHeld() { return !this.isHelper && Boolean(endpointOf(this.url)?.hearth) && this.messages.some((m) => m.role !== 'system'); }
+  // → true when the conversation keeps its instructions and the change waits for the next message.
+  holdSystem(next) {
+    if (!this.systemHeld() || typeof next !== 'string' || typeof this.messages[0]?.content !== 'string') return false;
+    const built = leanPrompt(wayPrompt(next, this.way), this.lean);
+    // Back as the top has it, with nothing told since: nothing waits. (Told something since, and it goes back: that is told too.)
+    if (built === this.messages[0].content && !this.systemKnown) { this.systemNext = null; return true; }
+    if (systemNews(this.systemKnown ?? this.messages[0].content, built) === null) return false;
+    this.systemNext = next;
+    return true;
+  }
+  // What changed since the model was last told, as a note for the request (agent-notes.mjs turnNotes); '' with nothing new.
+  takeSystemNews() {
+    if (!this.systemNext || !this.systemHeld()) return '';
+    const built = leanPrompt(wayPrompt(this.systemNext, this.way), this.lean);
+    const news = systemNews(this.systemKnown ?? this.messages[0].content, built);
+    if (news === null) { this.settleSystem(); return ''; }
+    this.systemKnown = built;
+    if (news) this.emit('note', { text: 'Your saved instructions go with this message as a note, so the conversation keeps its start and nothing is read again.', tone: 'dim', fold: true });
+    return news;
+  }
+  // The instructions as they are now, at the top: where the conversation is read again from there anyway.
+  settleSystem() {
+    if (!this.systemNext) { this.systemKnown = null; return false; }
+    const before = tokensOf(this.messages[0].content);
+    this.setSystem(this.systemNext);
+    this.ctxUsed += tokensOf(this.messages[0].content) - before;
+    return true;
+  }
   // The tools the model is offered: the app's eight, and its own five when it decides.
   // On hearth the list is taken once a conversation and then sent the same, letter for letter (3 Dec 2026, the owner:
   // "the agentic coder is waiting too long"). hearth's models write the tools at the very top of the prompt, so any
@@ -386,6 +428,7 @@ export class Agent extends EventEmitter {
     const next = this.lean ? 'model' : this.wayChosen;
     if (hooks !== undefined) this.hooks = hooksOn(hooks ?? []);
     if (next === this.way) return false;
+    this.settleSystem();
     const before = tokensOf(this.messages[0].content);
     this.way = next;
     this.messages[0] = { role: 'system', content: wayPrompt(this.messages[0].content, next) };
@@ -397,6 +440,7 @@ export class Agent extends EventEmitter {
   setLean(on) {
     const next = Boolean(on);
     if (next === this.lean) return false;
+    this.settleSystem();
     this.lean = next;
     if (next && this.way !== 'model') { const chosen = this.wayChosen; this.setWay('model'); this.wayChosen = chosen; }
     const before = tokensOf(this.messages[0].content);
@@ -450,13 +494,17 @@ export class Agent extends EventEmitter {
   }
   // The rules changed (/rules): the next message reads them. The instructions
   // are read again once, as after a move to another folder.
-  refreshNotes() {
+  // On hearth a conversation under way keeps its instructions and is told what changed (holdSystem); hold: false where the top
+  // changes anyway (mcpTake: the tool list changed with them).
+  refreshNotes({ hold = true } = {}) {
     const before = tokensOf(this.messages[0].content);
     this.notesRoomUsed = this.notesRoomNow;
     this.promptStampUsed = this.promptStamp();
     this.rulesSetUsed = this.rulesSet();
     this.helperLineUsed = this.helperLineNow();
-    this.setSystem(systemPrompt({ cwd: this.cwd, notes: projectNotes(this.cwd, this.notesRoomUsed, this.notesFrom()).text, git: gitSummary(this.cwd), instructions: this.workingInstructions, set: this.rulesSetUsed, agents: this.agentsOffered(), helperLine: this.helperLineUsed, mcp: (this.mcpInPrompt = this.mcpPrompt()), web: Boolean(this.webTools()?.fetch), here: Boolean(this.model?.remote?.here) }));
+    const next = systemPrompt({ cwd: this.cwd, notes: projectNotes(this.cwd, this.notesRoomUsed, this.notesFrom()).text, git: gitSummary(this.cwd), instructions: this.workingInstructions, set: this.rulesSetUsed, agents: this.agentsOffered(), helperLine: this.helperLineUsed, mcp: (this.mcpInPrompt = this.mcpPrompt()), web: Boolean(this.webTools()?.fetch), here: Boolean(this.model?.remote?.here) });
+    if (hold && this.holdSystem(next)) return;
+    this.setSystem(next);
     this.ctxUsed += tokensOf(this.messages[0].content) - before;
   }
   // The prompt files as they are now: the rules files (AGENTS.md or CLAUDE.md, whole, without
@@ -503,7 +551,7 @@ export class Agent extends EventEmitter {
   // and `coding -p` give one), so a move to another project switches the lists;
   // read at every call, so a rule saved in another window counts at once.
   savedRules() { return (typeof this.permissions === 'function' ? this.permissions(this.cwd) : this.permissions) ?? null; }
-  reset(system) { for (const j of this.jobs.all) j.orphan = true; this.jobNews = []; this.conversation = newConversation(); this.messages = [{ role: 'system', content: system ?? this.messages[0].content }]; this.todos = null; this.readFiles = new SeenFiles(); this.mapGiven = false; this.keptWrite = null; this.desktopAsked = false; this.desktopMade = null; this.mcpFrozen = null; this.mcpPlans = null; this.toolPlace = null; this.toolsJoined = []; this.timedTo = 0; this.cardsGiven = new Set(); this.task = null; this.ctxUsed = tokensOf(this.messages[0].content) + 1200; }
+  reset(system) { if (system == null) this.settleSystem(); this.systemNext = null; this.systemKnown = null; this.topBefore = null; for (const j of this.jobs.all) j.orphan = true; this.jobNews = []; this.conversation = newConversation(); this.messages = [{ role: 'system', content: system ?? this.messages[0].content }]; this.todos = null; this.readFiles = new SeenFiles(); this.mapGiven = false; this.keptWrite = null; this.desktopAsked = false; this.desktopMade = null; this.mcpFrozen = null; this.mcpPlans = null; this.toolPlace = null; this.toolsJoined = []; this.timedTo = 0; this.cardsGiven = new Set(); this.task = null; this.ctxUsed = tokensOf(this.messages[0].content) + 1200; }
   // A new conversation (/clear) starts in the folder Agentic Coder was started
   // in: a yes to "Work in <project>?" lasts for its conversation only, and each
   // project can be offered again. True when it moved back.

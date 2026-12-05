@@ -4,8 +4,9 @@
 // little the notes were asked for anyway, in a conversation the service then had to read again (275 s and 302 s)
 // for notes that started it over; and after an answer it tidied at 60%, long before the room was needed (299 s).
 // Now: what a drop would free is counted with nothing changed; too little, and the notes come first on the
-// conversation as the service holds it; after an answer on hearth nothing is touched until it is nearly full, and
-// then only copies, when that is enough. And a read-again is said, with why.
+// conversation as the service holds it; after an answer on hearth nothing is touched. And a read-again is said, with why.
+// Since 5 Dec 2026 (the owner's pick "Notes once, early") on hearth the notes come first even when copies would free enough,
+// and a long conversation whose tool list changed writes them before the new list is read.
 import { test, expect } from 'bun:test';
 import { createServer } from 'node:http';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -167,7 +168,74 @@ test('copies that free enough go as before, with no notes; the next reply says w
   } finally { dropEndpoint(svc.url); await svc.close(); }
 });
 
-test('after an answer on hearth: nothing is touched until it is nearly full, then only copies, when that is enough', async () => {
+// On hearth the notes come first (5 Dec 2026, the owner's pick "Notes once, early"): copies that would free enough stay where
+// the server holds them, the notes are written on that conversation, and the copies still go when the notes come out empty.
+test('memory full on hearth: the notes come first even when the copies free enough; the copies go only if no notes came', async () => {
+  const HEARTH = 'http://127.0.0.1:3';
+  setEndpoint(HEARTH, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'hearth', numCtx: 32768, thinks: false, tools: true });
+  try {
+    const a = agentWith(muchToDrop(), { url: HEARTH });
+    const said = notesOf(a);
+    const order = [];
+    a.notesInPlace = async () => { order.push(`notes, copies ${a.dropSuperseded({ dry: true }).freed ? 'still there' : 'gone'}`); return true; };
+    a.ctxUsed = 29_500; // the next reply no longer fits, though notes still do
+    const before = JSON.stringify(a.messages);
+    await a.fitContext(null, { at: a.roomAt });
+    expect(order).toEqual(['notes, copies still there']);
+    expect(JSON.stringify(a.messages)).toBe(before);
+    expect(said.some((t) => /dropped what it has a newer copy of/.test(t))).toBe(false);
+    // the notes came out empty: the copies go, as anywhere else
+    const b = agentWith(muchToDrop(), { url: HEARTH });
+    const saidB = notesOf(b);
+    b.notesInPlace = async () => false;
+    b.ctxUsed = 29_500;
+    await b.fitContext(null, { at: b.roomAt });
+    expect(saidB.some((t) => /^Memory: dropped what it has a newer copy of \(2 older reads of 1 file\)/.test(t))).toBe(true);
+  } finally { dropEndpoint(HEARTH); }
+});
+
+// 4 Dec 2026, 15:56: MCP servers joined a conversation on hearth (16 tools to 87); the step read all 99k tokens again (282 s),
+// then memory filled and the notes started it over at 25k. Now a long conversation writes its notes first, on the top the
+// server still holds, and only they are read with the new list.
+test('the tool list changed on hearth mid-conversation: a long one writes its notes first on the top the server holds', async () => {
+  const svc = await service((body) => (/Write your notes now/.test(String(body.messages.at(-1)?.content)) ? { content: NOTES } : { content: 'ok' }));
+  setEndpoint(svc.url, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'hearth', numCtx: 32768, thinks: false, tools: true, free: true });
+  const extra = { type: 'function', function: { name: 'mcp__shop__get_ticket', description: 'A ticket.', parameters: { type: 'object', properties: {} } } };
+  try {
+    const a = agentWith(muchToDrop(), { url: svc.url });
+    const said = notesOf(a);
+    a.turn = { steps: 1, diffs: '' };
+    await a.generate(); // the server holds the conversation, with the list as it was
+    const held = svc.seen.at(-1).body;
+    // what mcpTake keeps when the list changes (agent-mcp.mjs), and the new list
+    a.topBefore = { system: { role: 'system', content: a.lastSent.sys }, tools: a.lastAsk.tools };
+    const before = a.tools();
+    a.tools = () => [...before, extra];
+    a.messages.push({ role: 'user', content: 'and now look up ticket 7 in the shop' });
+    a.ctxUsed = 28_000; // over 20k more than a restart from notes (about 5k here)
+    await a.fitContext(null, { at: a.roomAt });
+    const notesAsk = svc.seen.at(-1);
+    expect(String(notesAsk.body.messages.at(-1).content)).toMatch(/Write your notes now/);
+    expect(notesAsk.body.tools).toEqual(held.tools);
+    expect(notesAsk.same).toBe(held.messages.length);
+    expect(said).toContain('The tool list changed: saving notes first, so the server reads only them with the new list');
+    expect(String(a.messages.find((m) => m.role === 'assistant').content)).toContain(NOTES);
+    expect(a.messages.some((m) => m.content === 'and now look up ticket 7 in the shop')).toBe(true);
+    expect(a.topBefore).toBe(null);
+    // A short conversation: no notes; its next step reads it once with the new list, as before.
+    const b = agentWith(littleToDrop(), { url: svc.url });
+    b.topBefore = { system: b.messages[0], tools: [] };
+    const asked = svc.seen.length;
+    const was = JSON.stringify(b.messages);
+    b.ctxUsed = 3000;
+    await b.fitContext(null, { at: b.roomAt });
+    expect(svc.seen.length).toBe(asked);
+    expect(JSON.stringify(b.messages)).toBe(was);
+    expect(b.topBefore).toBe(null);
+  } finally { dropEndpoint(svc.url); await svc.close(); }
+});
+
+test('after an answer on hearth: nothing is touched, however full; elsewhere it tidies as before', async () => {
   const untouched = async (a) => { const before = JSON.stringify(a.messages); await a.tidyBetween(); return JSON.stringify(a.messages) === before; };
   const HEARTH = 'http://127.0.0.1:2';
   setEndpoint(HEARTH, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'hearth', numCtx: 32768, thinks: false, tools: true });
@@ -178,12 +246,12 @@ test('after an answer on hearth: nothing is touched until it is nearly full, the
   const cap = early.cleanCap;
   early.ctxUsed = Math.round(cap * 0.66);
   expect(await untouched(early)).toBe(true);
-  // Nearly full, and the copies free enough: they go, between messages.
+  // Nearly full, and the copies would free enough: they stay too (5 Dec 2026); the next request's notes come first.
   const late = asked(agentWithHearth(muchToDrop()));
   const said = notesOf(late);
   late.ctxUsed = Math.round(cap * (LATE_AT - BETWEEN_LATE + 0.02));
-  expect(await untouched(late)).toBe(false);
-  expect(said.some((t) => /^Memory: dropped what it has a newer copy of \(2 older reads of 1 file\), about [\d,]+ tokens, between messages\.$/.test(t))).toBe(true);
+  expect(await untouched(late)).toBe(true);
+  expect(said.some((t) => /^Memory: dropped/.test(t))).toBe(false);
   expect(said.some((t) => /^Trimmed old tool output/.test(t))).toBe(false);
   // Nearly full, and the copies free too little: left for the next request's notes, which cost no read.
   const little = asked(agentWithHearth(littleToDrop()));

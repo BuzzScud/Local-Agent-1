@@ -142,11 +142,12 @@ test('on hearth a tidy between messages that changed the conversation says so, a
     expect(await early.tidyBetween()).toBe(false);
     expect(dropped(early)).toBe(0);
   }
-  // Nearly full, with older runs of the same command to drop: they go, and it says it changed the conversation.
+  // Nearly full, with older runs of the same command to drop: since 5 Dec 2026 they stay too (agent-room.mjs notesFirst),
+  // so there is nothing new to read ahead; the read-ahead below still goes when forced.
   const late = make();
   fill(late, LATE_AT - BETWEEN_LATE + 0.02);
-  expect(await late.tidyBetween()).toBe(true);
-  expect(dropped(late)).toBeGreaterThan(0);
+  expect(await late.tidyBetween()).toBe(false);
+  expect(dropped(late)).toBe(0);
   // read ahead: forced, it goes though the answer didn't think; not forced, as before
   const was = process.env.AGENTIC_WARM_NEXT;
   process.env.AGENTIC_WARM_NEXT = 'on';
@@ -158,4 +159,21 @@ test('on hearth a tidy between messages that changed the conversation says so, a
   await late.warming;
   if (was === undefined) delete process.env.AGENTIC_WARM_NEXT; else process.env.AGENTIC_WARM_NEXT = was;
   dropEndpoint(url);
+});
+
+// An MCP server joined mid-conversation (/mcp, 5 Dec 2026): the top the last step sent is kept for the notes the next step may
+// write first (agent-room.mjs fitContext, no-rereads.test.mjs); another service keeps nothing.
+test('on hearth an MCP change mid-conversation keeps the top the server holds; elsewhere nothing is kept', async () => {
+  for (const hearth of [true, false]) {
+    const { agent } = await talk({ hearth });
+    const sentTools = agent.lastAsk.tools;
+    const sentSys = agent.lastSent.sys;
+    const c = fakeMcpCommand({});
+    agent.mcp.configure([store.serverOf('desk', { command: c.command, args: c.args, env: c.env, sandbox: false })]);
+    agent.mcpStale = true;
+    await agent.mcpTake();
+    if (!hearth) { expect(agent.topBefore).toBe(null); continue; }
+    expect(agent.topBefore).toEqual({ system: { role: 'system', content: sentSys }, tools: sentTools });
+    expect(names(agent.tools())).not.toEqual(names(sentTools));
+  }
 });

@@ -19,14 +19,20 @@ export class McpPart {
     const entries = this.mcp.catalog();
     const stamp = catalogStamp(entries);
     const had = this.mcpFrozen?.stamp ?? catalogStamp([]);
+    // The top of the prompt as the last step sent it (agent-model.mjs lastSent, lastAsk), before the new list: on hearth a long
+    // conversation writes its notes on it first (agent-room.mjs fitContext, topBefore), so the server reads only them with the
+    // new list (5 Dec 2026: MCP servers joined mid-conversation, 16 tools to 87, and 99k tokens were read again in 282 s, then
+    // memory filled and the notes started it over at 25k anyway).
+    const top = this.messages.length > 1 && this.toolsHeld() && typeof this.lastSent?.sys === 'string' && this.lastAsk?.tools ? { system: { role: 'system', content: this.lastSent.sys }, tools: this.lastAsk.tools } : null;
     this.mcpStale = false;
     this.mcpFrozen = { entries, stamp, notes: this.mcp.notes?.() ?? {}, connectors: (this.mcp.connectors?.() ?? []).map(({ name, url }) => ({ name, url })) };
     this.mcpPlans = new Map();
     if (late.length) this.emit('note', { text: `MCP: ${late.join(', ')} ${late.length === 1 ? 'is' : 'are'} still starting, so ${late.length === 1 ? 'its' : 'their'} tools are not in this conversation. They join at the next one (/clear), or when you save in /mcp.`, tone: 'warn' });
     if (had !== stamp && this.messages.length > 1) this.emit('note', { text: 'The MCP tools changed (/mcp): the model reads the conversation again with the new list.', tone: 'dim' });
+    if (top && had !== stamp) this.topBefore = top;
     // The MCP guide and TOOLS.md's MCP lines are in the instructions only while a tool is offered
     // (a prompt this app built; a caller's own is left as it is).
-    if ((this.mcpInPrompt ?? '') !== this.mcpPrompt() && typeof this.messages[0]?.content === 'string' && this.messages[0].content.includes('\nTool use\n')) this.refreshNotes();
+    if ((this.mcpInPrompt ?? '') !== this.mcpPrompt() && typeof this.messages[0]?.content === 'string' && this.messages[0].content.includes('\nTool use\n')) this.refreshNotes({ hold: false });
   }
   // The tools a retry offers (mcpFocus: requestHits of the request): the ones the request's note
   // named, by their own definitions, and Mcp for those reached through it; nothing else, so "that tool

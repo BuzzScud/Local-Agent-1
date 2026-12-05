@@ -57,6 +57,27 @@ export const TIDY_EARLY = 0.18;
 // only drops older copies (agent-room.mjs tidyBetween, 30 Nov 2026): a tidy at 60% read 55.8k tokens again in 299 s
 // to free 3,748, with the conversation at little more than half its room.
 export const BETWEEN_LATE = 0.08;
+// Instructions saved mid-conversation on hearth (agent.mjs holdSystem, 5 Dec 2026, the owner's pick "Note with next message"):
+// the conversation keeps the instructions it started with, and what changed goes with your next message as its lines, now
+// in and no longer in. Over SYSTEM_NEWS_MAX characters of them, the instructions are built again instead (read once).
+// '' when no line changed; null when too much did.
+export const SYSTEM_NEWS_MAX = 6000;
+// A tool list changed mid-conversation on hearth (agent-room.mjs fitContext, topBefore): the notes come first when the
+// conversation is this many tokens longer than a restart from them would be (about 100 s of reading on Poseidon's seats).
+export const TOP_NOTES_GAIN = 20_000;
+export function systemNews(was, now, max = SYSTEM_NEWS_MAX) {
+  const a = String(was ?? '').split('\n');
+  const b = String(now ?? '').split('\n');
+  const inA = new Set(a);
+  const inB = new Set(b);
+  const added = b.filter((l) => l.trim() && !inA.has(l));
+  const gone = a.filter((l) => l.trim() && !inB.has(l));
+  if (!added.length && !gone.length) return '';
+  const text = ['Your instructions changed since this conversation began (a file of them was saved: AGENTS.md, TOOLS.md, a skill, the memory or the working instructions).',
+    ...(added.length ? ['From now on they hold these lines too:', ...added] : []),
+    ...(gone.length ? ['They no longer hold these lines:', ...gone] : [])].join('\n');
+  return text.length > max ? null : text;
+}
 export const RESULT_MAX = 30_000; // the most characters one tool result keeps (Claude Code's own for a command)
 // Room kept free for one reply: thinking (up to the server's reasoning budget)
 // plus the answer. At 16k, a trim at 78% left too little, and a High reply

@@ -2370,6 +2370,29 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   (`warmNext({ force })`): nothing read the tidied conversation ahead unless the last answer thought, so the next
   message waited for a read of everything after the first output dropped (that day 42 older runs of one command,
   about 28k tokens). Test: `hearth-tools-kept.test.mjs` (the first five fail 4 of 5 on the code before).
+- **On hearth a conversation keeps its start** (5 Dec 2026, the owner: "can we change how the agentic coder does re
+  reading conversations? thats wherre it felt slow"; picks "All of it", "Notes once, early", "Note with next message",
+  Oceanus "Measure first"). hearth's door log, 3-5 Dec: Agentic Coder's steps read about 306 minutes of text again; the
+  app's own share came from three things, each now changed. (1) Memory full: on hearth the notes come first even when
+  older copies would free enough, and nothing is changed between messages at all (agent-room.mjs `fitContext`,
+  `notesFirst`): a dropped copy had the server read everything after it (up to 80k tokens, about 200 a second on
+  Poseidon's seats), where the notes are written on the conversation as it holds it and only the new start (about 25k)
+  is read; the copies still go when no notes come. (2) Instructions saved mid-conversation (AGENTS.md, TOOLS.md, a
+  skill, the memory, the hub's working instructions) are no longer built in at the top (agent.mjs `holdSystem`,
+  `takeSystemNews`, `settleSystem`; agent-said.mjs `systemNews`): what changed goes with your next message as a note of
+  lines now in and no longer in (`turn.system`, first of `requestNotes`), and the instructions as they are go in at the
+  top where it is read again anyway (a restart from notes, /clear, /effort's Who decides, /hooks). A change over
+  `SYSTEM_NEWS_MAX` (6,000 characters) is built in at once, as before; so is one with the tool list (mcpTake). 4 Dec:
+  72k tokens read again in 180 s for one such change, and the door took it for a new conversation (doorconv.mjs
+  `convOf` knows one by its instructions and first message). (3) An MCP change mid-conversation (/mcp) must change the
+  tool list; a conversation `TOP_NOTES_GAIN` (20k tokens) longer than a restart writes its notes first, on the top the
+  last step sent (agent-mcp.mjs `topBefore`), and starts over from them with the new list (4 Dec: 16 → 87 tools, 99k
+  read in 282 s, then the notes started it over at 25k anyway). Not done: telling hearth the conversation's id. Its door
+  already sends a conversation back to the server that read it (doorconv.mjs, 28 Nov), restarts landed on the same
+  server and still read from nothing there, and a door expecting a short read for a restarted conversation would move
+  it off its server too soon. Oceanus, measured only: its seats kept 97-99% of steps of conversations from 30k to 70k
+  tokens and 89% over 70k (22 steps read again, 96 min), so 40k is no limit worth keeping. Tests:
+  `no-rereads.test.mjs`, `hearth-instructions-kept.test.mjs`, `hearth-tools-kept.test.mjs`.
 - **An empty answer goes back on Model way too** (3 Dec 2026, the owner, on a screenshot of "The model ended with an
   empty answer": "we need to fix that asap"). On hearth, which works on Model way, a 29-minute run of 56 commands ended
   blank: Empty reply was not one of `MODEL_HOOKS`, so the blank stood. Now it is (way.mjs); after steps of work the

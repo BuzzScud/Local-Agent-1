@@ -16,11 +16,16 @@ export class StartPart {
     const instructions = readInstructions();
     const was = this.workingInstructions?.model ?? '';
     this.workingInstructions = withModelNotes(instructions.sections, this.model?.ownNotes);
-    const before = this.messages[0].content;
+    // On hearth a conversation under way keeps its instructions and is told what changed (agent.mjs holdSystem): from the
+    // ones waiting to go in, when there are some.
+    const before = this.systemNext ?? this.messages[0].content;
     const after = replaceInstructionBlock(before, this.workingInstructions);
     if (after !== before) {
-      this.setSystem(after);
-      this.ctxUsed += tokensOf(after) - tokensOf(before);
+      if (!this.holdSystem(after)) {
+        const was = this.messages[0].content;
+        this.setSystem(after);
+        this.ctxUsed += tokensOf(this.messages[0].content) - tokensOf(was);
+      }
       const mine = this.workingInstructions.model ?? '';
       this.emit('note', { text: mine !== was ? `${this.model?.remote?.model ?? this.model?.name ?? 'The model'}’s own instructions (/tune) ${mine ? 'loaded' : 'taken out'}.` : 'Updated working instructions loaded.', tone: 'dim' });
     }

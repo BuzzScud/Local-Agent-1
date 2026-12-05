@@ -84,6 +84,11 @@ export class NotesPart {
     // said once a session, and again only after it was off (7 Oct 2026: it was printed every turn)
     // On hearth: short steps (HEARTH_STEPS_NOTE), with every request of yours there, a follow-up too.
     // And hearth 3.0's working rules (HEARTH_WORK_NOTE), with the helpers' line while the Agent tool is on offer.
+    // Instructions saved since the conversation began, on hearth (agent.mjs holdSystem): what changed goes with this request.
+    if (request?.role === 'user' && typeof request.content === 'string') {
+      const news = this.takeSystemNews();
+      if (news) { this.turn.system = { request, notes: news }; this.ctxUsed += tokensOf(news); }
+    }
     if (!this.isHelper && endpointOf(this.url)?.hearth && request?.role === 'user' && typeof request.content === 'string') this.turn.shortSteps = { request, notes: `${HEARTH_STEPS_NOTE} ${HEARTH_WORK_NOTE}${!this.hearthUse('lookup') ? '' : this.agentsOn() ? HEARTH_HELPERS_NOTE : this.agentsOffered() ? HEARTH_HELPERS_OFF_NOTE : ''}` };
     if (!this.isHelper && !follow) { if (this.lean && !this.leanSaid) this.emit('note', { text: LEAN_NOTE, tone: 'dim', fold: true }); this.leanSaid = this.lean; }
     if (lookFloor && request?.role === 'user' && typeof request.content === 'string') {

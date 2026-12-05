@@ -8,7 +8,7 @@ import { basename, relative } from 'node:path';
 import { SeenFiles } from './seen.mjs';
 import { pairedResults } from './tool-ids.mjs';
 import { replyTiming, keptOf } from './timing.mjs';
-import { AUTO, BETWEEN_LATE, CALL_STOPS, CUT_MARK, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
+import { AUTO, BETWEEN_LATE, CALL_STOPS, CUT_MARK, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
 
 export class RoomPart {
   // How full a request may get before it tidies (agent-said.mjs LATE_AT): Trim at, or later.
@@ -24,6 +24,8 @@ export class RoomPart {
   // → true when it changed the conversation: on hearth agent-work.mjs then reads it ahead even after an answer that
   // didn't think (3 Dec 2026, the owner: "the agentic coder is waiting too long"; that day 42 older runs of one
   // command, about 28k tokens, were dropped between messages and the next message waited for the whole read).
+  // Since 5 Dec 2026 nothing is changed between messages on hearth at all (fitContext, notesFirst): when the room runs
+  // out during a request, the notes come first.
   lateTidy() { return Boolean(endpointOf(this.url)?.hearth); }
   async tidyBetween() {
     const before = this.estNow();
@@ -64,6 +66,8 @@ export class RoomPart {
     this.todos = null;
     this.keptWrite = null;
     this.readFiles = new SeenFiles();
+    // What it was told of saved instructions after this point is gone with it: the next message tells it again (holdSystem).
+    this.systemKnown = null;
     this.mapGiven = this.messages.some((m) => m.role === 'tool' && String(m.content).startsWith('Code files in the project'));
     this.ctxUsed = this.messages.reduce((n, m) => n + tokensOf(typeof m.content === 'string' ? m.content : '') + tokensOf(m.reasoning_content ?? ''), 0) + 1300;
     return true;
@@ -86,6 +90,15 @@ export class RoomPart {
     const room = replyRoom(this.thinking, this.thinkRoom(est));
     // Where the cleanup starts: the model's whole memory, or /remote's Clean up at (cleanCap).
     const cap = this.cleanCap;
+    // The tool list changed on hearth mid-conversation (agent-mcp.mjs mcpTake, topBefore): the next step reads everything again
+    // anyway. A conversation TOP_NOTES_GAIN longer than a restart writes its notes first, on the top the server still holds,
+    // and starts over from them with the new list: one short read instead of the whole conversation.
+    if (!between && this.topBefore) {
+      const top = this.topBefore;
+      this.topBefore = null;
+      const kept = this.keptTokens();
+      if (this.whenFull === 'notes' && est > kept + NOTES_ROOM + TOP_NOTES_GAIN && kept + NOTES_ROOM + room < cap * at && est + NOTES_ROOM + NOTES_THINK < this.ctx * 0.97 && await this.notesInPlace(signal, { top })) return;
+    }
     if (est + room < cap * at) return;
     // Notes and a summary both start over from what a restart keeps. When that
     // alone leaves no room for a reply, they free nothing and come back after
@@ -120,10 +133,15 @@ export class RoomPart {
       const what = [d.reads ? `${d.reads} older read${d.reads === 1 ? '' : 's'} of ${d.files} file${d.files === 1 ? '' : 's'}` : '', d.writes ? `${d.writes} older version${d.writes === 1 ? '' : 's'} it wrote` : '', d.runs ? `${d.runs} older run${d.runs === 1 ? '' : 's'} of the same command` : ''].filter(Boolean).join(', ');
       this.emit('note', { text: `Memory: dropped what it has a newer copy of (${what}), about ${d.freed.toLocaleString('en-US')} tokens${between ? ', between messages' : ''}.`, tone: 'dim' });
     };
+    // On hearth the notes come first, and nothing is touched between messages (5 Dec 2026, the owner: "thats where it felt
+    // slow, i want to optimize that"; their pick "Notes once, early"). A dropped copy had the server read everything after
+    // it again, up to 80k tokens at about 200 a second on Poseidon's seats, where the notes are written on the conversation
+    // as it holds it and only the new start (about 25k) is read once. The copies still go when no notes can come, or none came.
+    const notesFirst = this.lateTidy();
+    if (between && notesFirst) return;
     if (this.model?.remote) {
       const would = this.dropSuperseded({ dry: true }).freed;
-      if (would && est - would + room < cap * (at - 0.08)) { dropCopies(); return; }
-      if (between && this.lateTidy()) return;
+      if (would && !(notesFirst && notesFit()) && est - would + room < cap * (at - 0.08)) { dropCopies(); return; }
       if (would) { if (notesFit()) copies = true; else dropCopies(); }
     }
     // Notes first. Emptying old output makes the model read again everything
@@ -247,11 +265,12 @@ export class RoomPart {
   // Its notes, written by the model in the conversation it already holds
   // (nothing to read but the request for them), then the conversation starts
   // over from the request and the notes. False when no usable notes came.
-  async notesInPlace(signal) {
+  // top ({ system, tools }): the top of the prompt the server holds, when the conversation's own has changed since (fitContext).
+  async notesInPlace(signal, { top = null } = {}) {
     if (this.messages.length <= 3) return false;
     // Numbered within the request, so a fourth time reads as a fourth time.
     const n = this.turn ? (this.turn.fulls = (this.turn.fulls ?? 0) + 1) : 1;
-    this.emit('note', { text: `Memory full (${n}): saving notes, then carrying on`, tone: 'dim' });
+    this.emit('note', { text: top ? 'The tool list changed: saving notes first, so the server reads only them with the new list' : `Memory full (${n}): saving notes, then carrying on`, tone: 'dim' });
     this.emit('busy', { task: 'saving notes' });
     const t0 = Date.now();
     const ask = auto(`Your memory is nearly full. Write your notes now, in plain words and under 200 words, with no tool call: what you have done so far, the files and line numbers that matter, any cause you have already worked out (word for word), and the single next step.`);
@@ -272,8 +291,10 @@ export class RoomPart {
       const remote = Boolean(this.model?.remote);
       const think = this.thinking && !remote;
       const sampling = think ? this.model.thinkingSampling : this.model.sampling;
-      const notesCall = (tools) => streamChat({ url: this.url, conversation: this.conversation, messages: [...this.withTurnNotes(asked), { role: 'user', content: ask }], tools, toolChoice: 'none', extra: { stop: CALL_STOPS }, thinking: think, effort: this.stepEffort(), model: this.model, sampling, maxTokens: NOTES_ROOM + (remote ? 1024 : think ? NOTES_THINK : 0), thinkCap: NOTES_THINK, slot: this.slots?.main, signal });
-      for await (const ev of notesCall(this.tools())) {
+      const sent = [...this.withTurnNotes(asked)]; // a copy: it may be this.messages itself
+      if (top) sent[0] = top.system;
+      const notesCall = (tools) => streamChat({ url: this.url, conversation: this.conversation, messages: [...sent, { role: 'user', content: ask }], tools, toolChoice: 'none', extra: { stop: CALL_STOPS }, thinking: think, effort: this.stepEffort(), model: this.model, sampling, maxTokens: NOTES_ROOM + (remote ? 1024 : think ? NOTES_THINK : 0), thinkCap: NOTES_THINK, slot: this.slots?.main, signal });
+      for await (const ev of notesCall(top ? top.tools : this.tools())) {
         if (ev.type === 'text') summary += ev.text;
         if (ev.type === 'tool') called = true;
         // The notes are written in the conversation the service holds, so nothing but their request is new: a long
@@ -352,6 +373,9 @@ export class RoomPart {
       if (req) opening.push({ role: 'user', content: capped(req.content) });
       else return false; // nothing to anchor on: leave the conversation as it is
     }
+    // Instructions saved since the conversation began (agent.mjs holdSystem) go in at the top now, where it is read again
+    // anyway; the note that told them goes, as the earlier messages that told them do.
+    if (this.settleSystem() && this.turn) this.turn.system = null;
     const facts = this.turn?.findings?.length ? `\n\nWhat I have already worked out (I keep these):\n${this.turn.findings.map((f) => `- ${f}`).join('\n')}` : '';
     // Its plan of this message goes with the notes: the TodoWrite that held it is left behind.
     const steps = this.turn?.planAt != null ? planList(this.todos) : '';
