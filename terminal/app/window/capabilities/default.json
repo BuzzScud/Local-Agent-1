@@ -1,6 +1,6 @@
 {
   "identifier": "window-page",
-  "description": "The window server's page on this Mac may move and resize its own window (the title bar it draws).",
+  "description": "The window server's page on this Mac may move and resize its own window (the title bar it draws), and put a badge on its Dock icon and bounce it while a conversation waits on you.",
   "windows": [
     "main"
   ],
@@ -12,6 +12,8 @@
   "permissions": [
     "core:window:allow-start-dragging",
     "core:window:allow-toggle-maximize",
-    "core:window:allow-internal-toggle-maximize"
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-set-badge-count",
+    "core:window:allow-request-user-attention"
   ]
 }

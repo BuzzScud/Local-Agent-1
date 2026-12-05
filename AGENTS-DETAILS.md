@@ -2551,3 +2551,27 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   package-file change on main has broken the launcher's build before.
 - **Tests**: `terminal/test/window-memory.test.mjs`; folders.test.mjs's real-window click now compares rows on the screen after
   the click (opening prints the conversation again).
+
+## Tabs: up to four conversations in one window (5 Dec 2026)
+
+- **What and why.** The owner, after a window waited 9 h 12 min on three questions with nothing to say so: "drastically
+  improve everything and the ui". Of three live designs on that night's real run
+  (`~/Desktop/agentic-coder-redesign-2026-12-05.html`), their pick: **1 · Tabs on top**, one column as before, a tab for each
+  conversation, one that waits on you in amber.
+- **How** (`terminal/src/window/server.mjs`): the window server runs up to `TABS_MAX` (4) runs, each the real app in its own
+  pretend terminal with its own bridge socket (`<pid>.sock` for the first, `<pid>-<n>.sock` after), key and kept state. The
+  page sees the active run as it saw the one app before (`hello`, `state`, `reset`, `screen`); keys, pastes, drops and
+  actions go to it alone; a resize goes to every run, so a tab shown later is drawn for the window. `tabs` carries every run
+  in short (`tabsOf`: id, `titleOf` = its first message, `stateOf` = asks / work / idle / starting, since when). The page's
+  `{ t: 'tab', op: 'new' | 'go' | 'close' }` opens one (`resume` for a saved one; a fifth is refused with words), shows one
+  (a new `hello`), or ends one (it saves first). A new tab drops the window's own `--resume` (`withoutResume`). The window
+  ends with the last run.
+- **The page** (`ui.html`, `.ctabs`): the strip under the title bar, always shown, + at its end; ⌘T a new one, ⌘1–⌘9 one
+  of them, ⌘W closes the shown one while there are two or more (⌘N still opens a window of its own). A tab's dot is blue
+  while it works, amber while it waits on you, grey when idle. The question card (`.perm.ask`, `.perm.needs`) is amber and
+  says how long it has waited.
+- **Telling you** : the Dock icon carries a badge with how many tabs wait on you and bounces once when one more starts to
+  (the window's capability `core:window:allow-set-badge-count` and `allow-request-user-attention`); a tab still waiting after
+  `ASK_NOTE_MS` (30 s) is said once by a Mac notification (`AGENTIC_WINDOW_NOTIFY=off` turns it off; never with a stand-in).
+- **Tests**: `terminal/test/window.test.mjs` "the window's tabs" (a stand-in app per tab: new, shown, its own keys, one that
+  asks, the most at once, a bad saved id, closed, the window ending with the last).

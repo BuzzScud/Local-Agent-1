@@ -439,3 +439,74 @@ test('the window server opens another window on its folder: a new chat, or a sav
   expect(await done).toBe(0);
   ws.close();
 });
+
+// Tabs (5 Dec 2026, the owner's pick "1 · Tabs on top"): up to four conversations in one window, each its own app; the page shows
+// the active one as before and every one in short (title, working / asks / idle). One that asks turns its tab amber.
+test('the window\'s tabs: a new conversation, another shown, its keys to it alone, one that asks, the most at once, and one closed', async () => {
+  const { stateOf, titleOf, withoutResume, TABS_MAX } = await import('../src/window/server.mjs');
+  expect(TABS_MAX).toBe(4);
+  expect(stateOf({ st: { last: null } })).toBe('starting');
+  expect(stateOf({ st: { last: { perm: { name: 'Ask' }, live: { phase: 'working' } } } })).toBe('asks');
+  expect(stateOf({ st: { last: { live: { phase: 'thinking' } } } })).toBe('work');
+  expect(stateOf({ st: { last: { live: { phase: 'idle' } } } })).toBe('idle');
+  expect(titleOf({ st: { order: ['n', 'u'], items: { n: { t: 'note', text: 'x' }, u: { t: 'user', text: '  fix   the tabs ' } } } })).toBe('fix the tabs');
+  expect(titleOf({ st: { order: [], items: {} } })).toBe('New conversation');
+  expect(withoutResume(['--model', 'opus', '--resume', '2026-12-05T03-00-56-763Z', '--resume=x', '--mode', 'auto'])).toEqual(['--model', 'opus', '--mode', 'auto']);
+
+  const dir = mkdtempSync(join(tmpdir(), 'window-tabs-'));
+  // The stand-in app: its first message names its socket; "a" opens a question, "k" closes it, anything else is echoed; q ends it.
+  const stand = join(dir, 'stand-in.mjs');
+  writeFileSync(stand, `
+    import net from 'node:net';
+    const me = process.env.AGENTIC_WINDOW_SOCK.split('/').pop();
+    const s = net.connect(process.env.AGENTIC_WINDOW_SOCK);
+    const say = (more) => s.write(JSON.stringify({ t: 'state', now: Date.now(), order: ['u'], items: { u: { t: 'user', key: 'u', text: 'hello from ' + me } }, live: { phase: 'idle' }, perm: null, ...more }) + '\\n');
+    s.on('connect', () => { s.write(JSON.stringify({ t: 'hi', key: process.env.AGENTIC_WINDOW_KEY }) + '\\n'); say({}); });
+    process.stdin.setRawMode?.(true);
+    process.stdin.on('data', (d) => { const t = String(d); if (t.includes('q')) process.exit(5); if (t === 'a') say({ perm: { name: 'Ask', question: 'Which?' } }); else if (t === 'k') say({}); else s.write(JSON.stringify({ t: 'typed', text: t, me }) + '\\n'); });
+  `);
+  let url = null;
+  const done = runWindow({ folder: dir, open: false, command: [process.execPath, stand], onUrl: (u) => { url = u; }, say: () => {} });
+  for (let i = 0; i < 80 && !url; i++) await Bun.sleep(25);
+  const got = [];
+  const ws = new WebSocket(url.replace('http://', 'ws://').replace('/?', '/ws?'));
+  ws.onmessage = (e) => got.push(JSON.parse(e.data));
+  const until = async (f) => { for (let i = 0; i < 160 && !f(); i++) await Bun.sleep(25); return f(); };
+  const tabs = () => got.filter((m) => m.t === 'tabs').at(-1);
+  await until(() => tabs()?.tabs?.[0]?.title?.startsWith('hello from'));
+  expect(got[0]).toMatchObject({ t: 'hello', active: 1 });
+  expect(tabs().tabs).toHaveLength(1);
+  // a second conversation: shown at once, and its own keys
+  ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
+  await until(() => tabs()?.tabs?.length === 2 && tabs().tabs[1].state === 'idle');
+  expect(got.filter((m) => m.t === 'hello').at(-1).active).toBe(2);
+  expect(tabs().tabs[1].title).toMatch(/hello from \d+-2\.sock/);
+  ws.send(JSON.stringify({ t: 'keys', data: 'x' }));
+  await until(() => got.some((m) => m.t === 'typed'));
+  expect(got.find((m) => m.t === 'typed').me).toMatch(/-2\.sock$/);
+  // back to the first, which asks: its tab says so while the second is shown or not
+  ws.send(JSON.stringify({ t: 'tab', op: 'go', id: 1 }));
+  await until(() => got.filter((m) => m.t === 'hello').at(-1).active === 1);
+  ws.send(JSON.stringify({ t: 'keys', data: 'a' }));
+  await until(() => tabs()?.tabs?.[0]?.state === 'asks');
+  expect(tabs().tabs.map((t) => t.state)).toEqual(['asks', 'idle']);
+  ws.send(JSON.stringify({ t: 'keys', data: 'k' }));
+  await until(() => tabs()?.tabs?.[0]?.state === 'idle');
+  // the most at once: a fifth is refused with words
+  ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
+  ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
+  await until(() => tabs()?.tabs?.length === 4);
+  ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
+  await until(() => got.some((m) => m.t === 'tabs' && m.why));
+  expect(got.find((m) => m.why).why).toContain('4 conversations are open');
+  // a bad saved id never starts one
+  ws.send(JSON.stringify({ t: 'tab', op: 'new', resume: '--mode' }));
+  // close three: the window stays with the last, and ends when it ends
+  for (const id of [2, 3, 4]) ws.send(JSON.stringify({ t: 'tab', op: 'close', id }));
+  await until(() => tabs()?.tabs?.length === 1);
+  expect(tabs().tabs[0].id).toBe(1);
+  ws.send(JSON.stringify({ t: 'tab', op: 'go', id: 1 }));
+  ws.send(JSON.stringify({ t: 'keys', data: 'q' }));
+  expect(await done).toBe(5);
+  ws.close();
+}, 30000);

@@ -100,75 +100,161 @@ const clamp = (n, a, b) => Math.max(a, Math.min(b, Math.round(Number(n) || a)));
 const bot = (pose) => trimmed(rigPixels(pose)).px.map((row) => row.map((c) => (c == null ? null : xterm(c))));
 const BOT = { ready: bot({ size: 'full', state: 'ready' }), work: bot({ size: 'full', state: 'ready', arms: 'type', armPhase: 0.5, eyes: 'half', look: { x: 0, y: 1 } }), happy: bot({ size: 'full', state: 'ready', arms: 'up', eyes: 'happy' }) };
 
-// One window on one folder. Resolves with the app's exit code once both are gone.
+// The tab strip (5 Dec 2026, design 1 · Tabs on top): at most TABS_MAX conversations in one window; one that waits on you
+// is said by the Mac after ASK_NOTE_MS.
+export const TABS_MAX = 4;
+export const ASK_NOTE_MS = 30e3;
+// What a run is doing, from the app's last state: asks (a question or a permission waits on you), work (a turn under way),
+// starting (nothing said yet), else idle.
+export function stateOf(run) {
+  const l = run?.st?.last;
+  if (!l) return 'starting';
+  if (l.perm) return 'asks';
+  if (l.live && l.live.phase && l.live.phase !== 'idle') return 'work';
+  return 'idle';
+}
+// The window's own arguments for another tab: the same, without the conversation the first tab resumed.
+export function withoutResume(args) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) { if (args[i] === '--resume') { i++; continue; } if (/^--resume=/.test(args[i])) continue; out.push(args[i]); }
+  return out;
+}
+// A tab's title: the conversation's first message, else "New conversation".
+export function titleOf(run) {
+  const st = run?.st;
+  for (const k of st?.order ?? []) { const v = st.items[k]; if (v?.t === 'user' && v.text) return String(v.text).replace(/\s+/g, ' ').trim().slice(0, 60); }
+  return 'New conversation';
+}
+
+// One window on one folder. Resolves with the last conversation's exit code once every one has ended.
 export async function runWindow({ folder = process.cwd(), args = [], env = process.env, open = true, port = 0, cols = 140, rows = 44, onUrl = null, say = (t) => process.stdout.write(t), command = null, another = (at, more) => openAnother(at, more, env) } = {}) {
   const key = randomBytes(18).toString('hex');
   const dir = join(HOME, 'window');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const sockPath = join(dir, `${process.pid}.sock`);
-  try { rmSync(sockPath, { force: true }); } catch {}
 
-  // What the app said last, whole, for a window that opens or reloads now.
-  const st = { items: {}, order: [], steps: {}, last: null };
+  // Up to TABS_MAX conversations in one window (5 Dec 2026, the owner's pick "1 · Tabs on top": a tab for each, ⌘1–⌘4,
+  // one that waits on you in amber). Each is a run: the real app in its own pretend terminal, with its own bridge socket,
+  // key and kept state. The page sees the active run as it saw the one app before (hello, state, reset, screen), and every
+  // run in short as the tab strip (tabsOf). The first run keeps the socket's old name (<pid>.sock).
   const clients = new Set();
   const sendAll = (m) => { const s = JSON.stringify(m); for (const ws of clients) ws.send(s); };
-
-  // The app's side (bridge.mjs): one line of JSON per state; a new connection is the app started again (/update).
-  // Only a connection whose first line is this window's key is the app (14 Oct 2026): a test's copy of the app that
-  // had the socket in its environment connected too, and the window dropped the conversation for that copy's drawing.
-  const appKey = randomBytes(18).toString('hex');
-  let appSock = null;
-  const onLine = (line) => {
-    let m; try { m = JSON.parse(line); } catch { return; }
-    if (m.t === 'state') {
-      Object.assign(st.items, m.items);
-      if (m.order) { st.order = m.order; const keep = new Set(m.order); for (const k of Object.keys(st.items)) if (!keep.has(k)) delete st.items[k]; }
-      // the timeline's steps (bridge.mjs stepsOf): kept for a page that opens later, the newest 4,000
-      if (m.steps) { Object.assign(st.steps, m.steps); const ks = Object.keys(st.steps); if (ks.length > 4000) for (const k of ks.slice(0, ks.length - 4000)) delete st.steps[k]; }
-      const { items, order, steps, ...rest } = m;
-      st.last = rest;
-    }
-    sendAll(m);
-  };
-  const bridge = Bun.listen({
-    unix: sockPath,
-    socket: {
-      open(s) { s.data = { inbox: '', app: false }; },
-      data(s, d) {
-        s.data.inbox += Buffer.from(d).toString('utf8');
-        let i;
-        while ((i = s.data.inbox.indexOf('\n')) >= 0) {
-          const l = s.data.inbox.slice(0, i); s.data.inbox = s.data.inbox.slice(i + 1);
-          if (s.data.app) { if (s === appSock) onLine(l); continue; }
-          let m; try { m = JSON.parse(l); } catch { m = null; }
-          if (m?.t !== 'hi' || !sameKey(m.key, appKey)) { s.end(); return; }
-          s.data.app = true; appSock = s; st.items = {}; st.order = []; st.steps = {}; st.last = null; sendAll({ t: 'reset' });
-        }
+  const runs = new Map(); // id → run
+  let active = null; // the run the page shows
+  let nextId = 1;
+  let ended = null; // the exit code of the last run, once every run has ended
+  let resolveEnd = null;
+  const allEnded = new Promise((r) => { resolveEnd = r; });
+  const childBase = { ...env, AGENTIC_WINDOW_CHILD: '1', AGENTIC_SESSIONS: 'off', TERM: env.TERM && env.TERM !== 'dumb' ? env.TERM : 'xterm-256color' };
+  delete childBase.AGENTIC_IN_HOST;
+  const helloOf = (run) => ({ t: 'hello', state: run.st.last ? { ...run.st.last, items: run.st.items, order: run.st.order, steps: run.st.steps } : null, folder: tilde(folder), cols: run.vt.cols, rows: run.vt.rows, bot: BOT, tabs: tabsOf(), active: run.id });
+  let tabsSent = '';
+  const pushTabs = () => { const t = tabsOf(); const j = JSON.stringify(t); if (j === tabsSent) return; tabsSent = j; sendAll({ t: 'tabs', tabs: t, active: active?.id ?? null }); noteAsks(t); };
+  function tabsOf() { return [...runs.values()].map((r) => ({ id: r.id, title: titleOf(r), state: stateOf(r), since: r.since })); }
+  function makeRun(more = []) {
+    const id = nextId++;
+    const sockPath = join(dir, id === 1 ? `${process.pid}.sock` : `${process.pid}-${id}.sock`);
+    try { rmSync(sockPath, { force: true }); } catch {}
+    // What the app said last, whole, for a page that opens, reloads or switches to it now.
+    const st = { items: {}, order: [], steps: {}, last: null };
+    // The app's side (bridge.mjs): one line of JSON per state; a new connection is the app started again (/update).
+    // Only a connection whose first line is this run's key is the app (14 Oct 2026): a test's copy of the app that
+    // had the socket in its environment connected too, and the window dropped the conversation for that copy's drawing.
+    const appKey = randomBytes(18).toString('hex');
+    const run = { id, st, appKey, sockPath, appSock: null, proc: null, vt: null, screenTimer: null, since: Date.now(), was: 'starting' };
+    const onLine = (line) => {
+      let m; try { m = JSON.parse(line); } catch { return; }
+      if (m.t === 'state') {
+        Object.assign(st.items, m.items);
+        if (m.order) { st.order = m.order; const keep = new Set(m.order); for (const k of Object.keys(st.items)) if (!keep.has(k)) delete st.items[k]; }
+        // the timeline's steps (bridge.mjs stepsOf): kept for a page that opens later, the newest 4,000
+        if (m.steps) { Object.assign(st.steps, m.steps); const ks = Object.keys(st.steps); if (ks.length > 4000) for (const k of ks.slice(0, ks.length - 4000)) delete st.steps[k]; }
+        const { items, order, steps, ...rest } = m;
+        st.last = rest;
+        const now = stateOf(run);
+        if (now !== run.was) { run.was = now; run.since = Date.now(); }
+      }
+      if (run === active) sendAll(m);
+      pushTabs();
+    };
+    run.bridge = Bun.listen({
+      unix: sockPath,
+      socket: {
+        open(s) { s.data = { inbox: '', app: false }; },
+        data(s, d) {
+          s.data.inbox += Buffer.from(d).toString('utf8');
+          let i;
+          while ((i = s.data.inbox.indexOf('\n')) >= 0) {
+            const l = s.data.inbox.slice(0, i); s.data.inbox = s.data.inbox.slice(i + 1);
+            if (s.data.app) { if (s === run.appSock) onLine(l); continue; }
+            let m; try { m = JSON.parse(l); } catch { m = null; }
+            if (m?.t !== 'hi' || !sameKey(m.key, appKey)) { s.end(); return; }
+            s.data.app = true; run.appSock = s; st.items = {}; st.order = []; st.steps = {}; st.last = null;
+            if (run === active) sendAll({ t: 'reset' });
+          }
+        },
+        close(s) { if (s === run.appSock) run.appSock = null; },
       },
-      close(s) { if (s === appSock) appSock = null; },
-    },
-  });
-  try { chmodSync(sockPath, 0o600); } catch {}
-
-  // The app, in a pretend terminal; what it draws is also kept as a screen (vt.mjs) for what the window has no view of.
-  let proc = null;
-  const vt = new VtScreen(cols, rows, { reply: (s) => { try { proc?.terminal?.write(s); } catch {} } });
-  let screenTimer = null;
-  const pushScreen = () => {
-    if (screenTimer || ![...clients].some((ws) => ws.data.screen)) return;
-    screenTimer = setTimeout(() => {
-      screenTimer = null;
-      const m = JSON.stringify({ t: 'screen', rows: cellRows(vt.cells()), cols: vt.cols, nrows: vt.rows, cursor: { x: vt.x, y: vt.y, on: vt.cursorOn } });
-      for (const ws of clients) if (ws.data.screen) ws.send(m);
-    }, 50);
-  };
-  const childEnv = { ...env, AGENTIC_WINDOW_SOCK: sockPath, AGENTIC_WINDOW_KEY: appKey, AGENTIC_WINDOW_CHILD: '1', AGENTIC_SESSIONS: 'off', TERM: env.TERM && env.TERM !== 'dumb' ? env.TERM : 'xterm-256color' };
-  delete childEnv.AGENTIC_IN_HOST;
-  // command: what runs in the pretend terminal instead of the app (the tests' stand-in).
-  proc = Bun.spawn(command ?? appCommand(args.filter((a) => a !== '--terminal'), env), {
-    cwd: folder, env: childEnv,
-    terminal: { cols, rows, data(_t, bytes) { vt.write(bytes); pushScreen(); } },
-  });
+    });
+    try { chmodSync(sockPath, 0o600); } catch {}
+    // The app, in a pretend terminal; what it draws is also kept as a screen (vt.mjs) for what the window has no view of.
+    const size = active?.vt ? [active.vt.cols, active.vt.rows] : [cols, rows];
+    run.vt = new VtScreen(size[0], size[1], { reply: (x) => { try { run.proc?.terminal?.write(x); } catch {} } });
+    run.pushScreen = () => {
+      if (run !== active || run.screenTimer || ![...clients].some((ws) => ws.data.screen)) return;
+      run.screenTimer = setTimeout(() => {
+        run.screenTimer = null;
+        const m = JSON.stringify({ t: 'screen', rows: cellRows(run.vt.cells()), cols: run.vt.cols, nrows: run.vt.rows, cursor: { x: run.vt.x, y: run.vt.y, on: run.vt.cursorOn } });
+        for (const ws of clients) if (ws.data.screen) ws.send(m);
+      }, 50);
+    };
+    // command: what runs in the pretend terminal instead of the app (the tests' stand-in).
+    run.proc = Bun.spawn(command ?? appCommand([...(id === 1 ? args : withoutResume(args)).filter((a) => a !== '--terminal'), ...more], env), {
+      cwd: folder, env: { ...childBase, AGENTIC_WINDOW_SOCK: sockPath, AGENTIC_WINDOW_KEY: appKey },
+      terminal: { cols: size[0], rows: size[1], data(_t, bytes) { run.vt.write(bytes); run.pushScreen(); } },
+    });
+    runs.set(id, run);
+    run.proc.exited.then((code) => runGone(run, code));
+    return run;
+  }
+  // Show another run: the page is told it all again, as a page that opens now is.
+  function showRun(run) {
+    if (!run || !runs.has(run.id)) return;
+    active = run;
+    const h = JSON.stringify(helloOf(run));
+    for (const ws of clients) ws.send(h);
+    tabsSent = JSON.stringify(tabsOf());
+    run.pushScreen();
+  }
+  // A run ended (its /exit, its tab closed, or the app quit): its tab goes; the window ends with the last one.
+  async function runGone(run, code) {
+    runs.delete(run.id);
+    try { run.bridge.stop(true); } catch {}
+    try { rmSync(run.sockPath, { force: true }); } catch {}
+    if (!runs.size) { ended = code ?? 0; resolveEnd(ended); return; }
+    if (run === active) showRun([...runs.values()].at(-1));
+    pushTabs();
+  }
+  function endRun(run) {
+    if (!run || run.closing) return; run.closing = true;
+    try { run.proc.terminal.close(); } catch {}
+    setTimeout(() => { try { run.proc.kill('SIGHUP'); } catch {} }, 300).unref?.();
+    setTimeout(() => { try { run.proc.kill('SIGKILL'); } catch {} }, 8000).unref?.();
+  }
+  // A conversation that waits on you (a question or a permission open) for ASK_NOTE_MS is said once by the Mac
+  // (5 Dec 2026: one waited 9 h 12 min on three questions with nothing to tell you). Off with AGENTIC_WINDOW_NOTIFY=off.
+  const asked = new Map(); // run id → timer
+  function noteAsks(tabs) {
+    for (const t of tabs) {
+      if (t.state === 'asks' && !asked.has(t.id)) {
+        if (command || env.AGENTIC_WINDOW_NOTIFY === 'off') { asked.set(t.id, null); continue; }
+        asked.set(t.id, setTimeout(() => {
+          const r = runs.get(t.id);
+          if (r && stateOf(r) === 'asks') execFile('osascript', ['-e', `display notification ${JSON.stringify(`${titleOf(r)} is waiting for your answer`)} with title "Agentic Coder needs you" sound name "Glass"`], () => {});
+        }, ASK_NOTE_MS));
+      } else if (t.state !== 'asks' && asked.has(t.id)) { clearTimeout(asked.get(t.id)); asked.delete(t.id); }
+    }
+  }
+  active = makeRun();
 
   // The workbench (workbench.mjs): the terminal pane's shells, each closed with the page that opened it, and a note to
   // the page when files change under the folder (the model's edits show in the tree and the open tabs).
@@ -206,7 +292,7 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
         // A picture in the prompt's tray or in a message you sent (bridge.mjs trayOf, view.mjs picsOf): only a file the
         // app named there, never any other path.
         const f = u.searchParams.get('f') ?? '';
-        const named = (st.last?.tray ?? []).some((x) => x.file === f) || Object.values(st.items).some((v) => v?.pics?.some((p) => p.file === f));
+        const named = [...runs.values()].some(({ st }) => (st.last?.tray ?? []).some((x) => x.file === f) || Object.values(st.items).some((v) => v?.pics?.some((p) => p.file === f)));
         if (!named || !existsSync(f)) return new Response('Not here.', { status: 404 });
         return new Response(Bun.file(f), { headers: { 'content-type': PIC_TYPE[extname(f).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-store' } }); // a copy's name can come back after the week's clean-up: never an old picture
       }
@@ -232,16 +318,28 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
     websocket: {
       open(ws) {
         clients.add(ws);
-        ws.send(JSON.stringify({ t: 'hello', state: st.last ? { ...st.last, items: st.items, order: st.order, steps: st.steps } : null, folder: tilde(folder), cols: vt.cols, rows: vt.rows, bot: BOT }));
+        ws.send(JSON.stringify(helloOf(active)));
       },
       message(ws, raw) {
         let m; try { m = JSON.parse(String(raw)); } catch { return; }
-        if (m.t === 'keys' && typeof m.data === 'string') proc.terminal.write(m.data);
-        else if (m.t === 'paste' && typeof m.text === 'string') proc.terminal.write(`\x1b[200~${m.text}\x1b[201~`);
-        else if (m.t === 'drop' && Array.isArray(m.paths) && dropText(m.paths)) proc.terminal.write(`\x1b[200~${dropText(m.paths)}\x1b[201~`);
-        else if (m.t === 'resize') { const c = clamp(m.cols, 80, 320), r = clamp(m.rows, 24, 140); if (c !== vt.cols || r !== vt.rows) { proc.terminal.resize(c, r); vt.resize(c, r); } }
-        else if (m.t === 'act') appSock?.write(`${JSON.stringify(m)}\n`);
-        else if (m.t === 'screen') { ws.data.screen = Boolean(m.on); if (m.on) pushScreen(); }
+        const run = active;
+        if (m.t === 'keys' && typeof m.data === 'string') run?.proc.terminal.write(m.data);
+        else if (m.t === 'paste' && typeof m.text === 'string') run?.proc.terminal.write(`\x1b[200~${m.text}\x1b[201~`);
+        else if (m.t === 'drop' && Array.isArray(m.paths) && dropText(m.paths)) run?.proc.terminal.write(`\x1b[200~${dropText(m.paths)}\x1b[201~`);
+        // every run takes the window's size, so a tab shown later is drawn for it
+        else if (m.t === 'resize') { const c = clamp(m.cols, 80, 320), r = clamp(m.rows, 24, 140); for (const x of runs.values()) if (c !== x.vt.cols || r !== x.vt.rows) { try { x.proc.terminal.resize(c, r); } catch {} x.vt.resize(c, r); } }
+        else if (m.t === 'act') run?.appSock?.write(`${JSON.stringify(m)}\n`);
+        else if (m.t === 'screen') { ws.data.screen = Boolean(m.on); if (m.on) run?.pushScreen(); }
+        // The tab strip: a new conversation (or a saved one, resume), another shown, one closed (it saves, then ends).
+        else if (m.t === 'tab') {
+          if (m.op === 'new') {
+            if (runs.size >= TABS_MAX) { ws.send(JSON.stringify({ t: 'tabs', tabs: tabsOf(), active: active?.id ?? null, why: `${TABS_MAX} conversations are open, the most at once. Close one first.` })); return; }
+            if (m.resume != null && !chatId(m.resume)) return;
+            showRun(makeRun(m.resume ? ['--resume', m.resume] : []));
+            pushTabs();
+          } else if (m.op === 'go') showRun(runs.get(Number(m.id)));
+          else if (m.op === 'close') endRun(runs.get(Number(m.id)));
+        }
         else if (m.t === 'wbx-term' && typeof m.id === 'string' && /^t[a-z0-9]{1,12}$/.test(m.id)) {
           if (m.op === 'open') { const r = shells.open(m.id, { cols: m.cols, rows: m.rows }); if (r.ok) (ws.data.terms ??= new Set()).add(m.id); else ws.send(JSON.stringify({ t: 'wbx-term', id: m.id, why: r.why })); }
           else if (!ws.data.terms?.has(m.id)) return;
@@ -274,24 +372,18 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
     else execFile('open', [url]);
     say(`Agentic Coder is open in its own window (${tilde(folder)}). Closing it quits. \`coding --terminal\` runs it here instead.\n`);
   }
-  let closing = false;
-  const endApp = () => {
-    if (closing) return; closing = true;
-    try { proc.terminal.close(); } catch {}
-    setTimeout(() => { try { proc.kill('SIGHUP'); } catch {} }, 300).unref?.();
-    setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} }, 8000).unref?.();
-  };
+  // Closing the window ends every conversation in it, as closing its terminal did: each saves, then ends.
+  const endApp = () => { for (const r of runs.values()) endRun(r); };
   win?.exited.then(endApp);
   const stopAll = () => { endApp(); };
   process.on('SIGINT', stopAll); process.on('SIGTERM', stopAll); process.on('SIGHUP', stopAll);
 
-  const code = await proc.exited;
+  const code = await allEnded;
   sendAll({ t: 'exit', code });
   await Bun.sleep(150);
   try { win?.kill(); } catch {}
+  for (const t of asked.values()) clearTimeout(t);
   shells.closeAll(); watcher.close(); testRuns.stopAll(); debug.stopAll();
   server.stop(true);
-  try { bridge.stop(true); } catch {}
-  try { rmSync(sockPath, { force: true }); } catch {}
   return code ?? 0;
 }
