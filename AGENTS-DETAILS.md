@@ -2527,3 +2527,27 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
 - **Tests**: `terminal/test/agents-back.test.mjs` (the tool's fields, the job on its own, an agent sent back with its
   conversation and an unknown name, a background agent through a reply and its wake). hearth's door side, three of
   one key's agents at once: hearth's `dooragents-e2e.test.mjs`.
+
+## A long window's memory (4 Dec 2026)
+
+- **What and why.** An Agentic Coder window on hearth (Bonsai 2.5, which thinks in many small pieces) grew to 16 GB in 5 hours
+  and filled the Mac's disk with swap; the owner: "we need to fix this". Measured on a stand-in Ollama service through the real
+  window (40 replies of 1,500 thinking pieces): 297 MB → 1,518 MB and never given back, the JS heap flat at about 75 MB. Not the
+  cause: the session's big tool outputs, its saves, reading the stream (plain Bun: 56 MB). The causes, each measured:
+  every piece set the live state on its own, so the window drew once a piece; the loop check sliced the whole streamed text for
+  every piece, and a slice of a string built piece by piece makes Bun copy all of it first; and the app carried React's
+  development build (a bare Ink app: 525 MB after 60,000 draws in development, 308 MB in production).
+- **Pieces drawn together** (app-run.mjs `agentEvents`: `liveSoon`, `flushLive`, `LIVE_MS` 80, `AGENTIC_LIVE_MS` for a test):
+  reasoning, text and tool-writing queue their change and are applied together, in order, as one draw within LIVE_MS; every
+  other event applies what waits first, so nothing comes after the answer it belongs before; a reset to idle that came after
+  them wins; closing the events draws what waits.
+- **The loop check on a tail** (agent-said.mjs `tailOf`, `LOOP_TAIL` 480; agent-model.mjs): isLooping reads the last 240
+  characters, so it reads a short tail kept as the pieces come; it says the same as on the whole text.
+- **Built as production** (the launcher's build): `--define process.env.NODE_ENV="production"`, still without the shell's
+  NODE_ENV (an app built with the tests' made a throwaway home). The app's own checks only ask for `test`. `bun run build` is
+  as it was: package.json is compared byte for byte by the launcher (`same_packages`), so it is left alone.
+- **After**: the same 40 replies 290 → 438 MB; 120 replies level off at about 490 MB. Not done: Ink's text measure cache
+  (measure-text.js, a Map never cleared: about 34 MB a 60,000 draws) needs a change to patches/ink@7.1.1.patch, left out because a
+  package-file change on main has broken the launcher's build before.
+- **Tests**: `terminal/test/window-memory.test.mjs`; folders.test.mjs's real-window click now compares rows on the screen after
+  the click (opening prints the conversation again).

@@ -52,6 +52,8 @@ function replayed(items) {
 
 // How often a conversation is saved while a reply works (agentEvents' stepSave); AGENTIC_STEP_SAVE_MS for the tests.
 const STEP_SAVE_MS = () => Number(process.env.AGENTIC_STEP_SAVE_MS ?? 10_000);
+// The longest a streamed piece waits to be drawn (agentEvents' liveSoon); AGENTIC_LIVE_MS for a test.
+const LIVE_MS = () => Number(process.env.AGENTIC_LIVE_MS ?? 80);
 
 // The messages typed while it works, in order (App.jsx queuedRef; the audit of 18 Nov 2026: it was one slot, and a
 // second message typed during a reply took the first one's place). `current` is the next to go, null when none: a part
@@ -168,7 +170,34 @@ export function runPart(self) {
       stepSavedAt = now;
       self.saveNow();
     };
-    const on = (name, fn) => { self.agent.on(name, fn); return () => self.agent.off(name, fn); };
+    // Streamed pieces drawn at most every LIVE_MS (4 Dec 2026, the owner: "we need to fix this"). Each piece of a reply's
+    // thinking, text or tool call set the live state on its own, so the window drew once a piece: a model that thinks in
+    // small pieces (Bonsai 2.5 on hearth, about 1,500 a reply) drew 1,500 frames a reply, and the app's memory outside
+    // JavaScript grew about 30 MB a reply and was never given back: one window reached 16 GB in 5 hours and filled the
+    // disk with swap. Measured on a stand-in, 40 replies of 1,500 pieces: 297 MB → 1,518 MB with the JS heap flat at
+    // ~75 MB; reading the same stream with no window stays at 56 MB. Now a piece only queues its change; the changes are
+    // applied together, in order, as one draw within LIVE_MS, and every other event applies what waits first, so nothing
+    // comes after the answer it belongs before. A terminal shows no more than that anyway.
+    let pending = null;
+    let pendingTimer = null;
+    const flushLive = () => {
+      if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
+      if (!pending) return;
+      const queued = pending;
+      pending = null;
+      // A reset to idle that came after them (a second opinion, /compact, a stop) wins, as it did when each piece drew at once.
+      self.setLive((l) => (l.phase === 'idle' ? l : queued.reduce((acc, f) => f(acc), l)));
+    };
+    const liveSoon = (f) => {
+      (pending ??= []).push(f);
+      if (!pendingTimer) { pendingTimer = setTimeout(flushLive, LIVE_MS()); pendingTimer.unref?.(); }
+    };
+    const STREAMED = new Set(['reasoning', 'text', 'tool-writing']);
+    const on = (name, fn) => {
+      const run = STREAMED.has(name) ? fn : (...a) => { flushLive(); return fn(...a); };
+      self.agent.on(name, run);
+      return () => self.agent.off(name, run);
+    };
     // The helpers panel (helpers-panel.mjs): a helper's and a side job's rows, and on an Ollama service the memory its
     // loaded models take (every 3 s); a tick each second while a row shows, so its seconds move and a finished row goes.
     let helpersNow = [];
@@ -223,10 +252,10 @@ export function runPart(self) {
       on('reply-dropped', () => self.setLive((l) => ({ ...l, thinking: null, text: null, writing: null }))),
       // The app working between replies (notes, a summary): the working line says so.
       on('busy', ({ task }) => self.setLive((l) => ({ ...l, thinking: null, text: null, writing: null, waiting: false, liveTps: null, stepStart: Date.now(), task }))),
-      on('reasoning', ({ all }) => self.setLive((l) => stream(l, { thinking: { text: all, startedAt: l.thinking?.startedAt ?? Date.now(), tokens: (l.thinking?.tokens ?? 0) + 1 } }))),
+      on('reasoning', ({ all }) => liveSoon((l) => stream(l, { thinking: { text: all, startedAt: l.thinking?.startedAt ?? Date.now(), tokens: (l.thinking?.tokens ?? 0) + 1 } }))),
       // textAt: when the answer began to come (the window's line under way times it from there, not from the thinking)
-      on('text', ({ all }) => self.setLive((l) => stream(l, { text: all, textAt: l.text ? l.textAt : Date.now() }))),
-      on('tool-writing', ({ name, args, tokens }) => self.setLive((l) => stream(l, { writing: { name, args, tokens } }, Math.max(1, (tokens ?? 0) - (l.writing?.name === name ? l.writing.tokens ?? 0 : 0))))),
+      on('text', ({ all }) => liveSoon((l) => stream(l, { text: all, textAt: l.text ? l.textAt : Date.now() }))),
+      on('tool-writing', ({ name, args, tokens }) => liveSoon((l) => stream(l, { writing: { name, args, tokens } }, Math.max(1, (tokens ?? 0) - (l.writing?.name === name ? l.writing.tokens ?? 0 : 0))))),
       on('assistant', ({ text, reasoning, thinkSecs, reused }) => {
         const add = [];
         if (reasoning?.trim()) {
@@ -325,7 +354,7 @@ export function runPart(self) {
         else if (q) setTimeout(() => self.sendPrompt(q), 50);
       }),
     ];
-    return () => { offs.forEach((f) => f()); clearTimeout(helpersTimer); };
+    return () => { offs.forEach((f) => f()); clearTimeout(helpersTimer); flushLive(); };
   };
   const arenaTick = () => {
     if (self.opts.url) return undefined;

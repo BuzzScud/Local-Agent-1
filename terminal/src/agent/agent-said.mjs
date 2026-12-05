@@ -118,6 +118,12 @@ export function filesNamed(cwd, text, { lookAlike = true, skip = null } = {}) {
 }
 export const tokensOf = (s) => Math.ceil((s?.length ?? 0) / 3.6);
 
+// The end of a stream as it grows (agent-model.mjs): what isLooping reads, kept short, so a streamed text is never copied whole
+// for each piece (a slice of a string built piece by piece copies all of it first; 4 Dec 2026). LOOP_TAIL is more than the 240
+// characters isLooping reads, so it sees exactly what it saw on the whole text.
+export const LOOP_TAIL = 480;
+export const tailOf = (tail, piece) => `${tail}${piece ?? ''}`.slice(-LOOP_TAIL);
+
 // A reply that keeps repeating a short piece ("// // // //") is a known
 // failure of low-bit models; catch it while it streams.
 export function isLooping(text) {

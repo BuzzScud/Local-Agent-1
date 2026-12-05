@@ -10,7 +10,7 @@ import { oldThinking } from '../flows/llm.mjs';
 import { replyTiming, keptOf, reusedWords, readAgain, compactTok } from './timing.mjs';
 import { freshIds } from './tool-ids.mjs';
 import { COOL_MS } from './profile-spill.mjs';
-import { CALL_STOPS, CALL_UNREADABLE, STEP_DOWN_CAP, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tokensOf, toolCallInText } from './agent-said.mjs';
+import { CALL_STOPS, CALL_UNREADABLE, STEP_DOWN_CAP, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tailOf, tokensOf, toolCallInText } from './agent-said.mjs';
 
 // The most of a reply's thinking kept when it passed the cap (keepPlan): about 4.5k tokens.
 const PLAN_KEEP = 16_000;
@@ -357,6 +357,13 @@ export class ModelPart {
       const sent = this.withTurnNotes(this.messages);
       change = this.sentChange(sent, sentTools, since);
       // The sub agents switch goes with each step of yours on hearth (X-Hearth-Subagents: on | off), a helper's steps without it.
+      // The loop check reads only the last 240 characters (agent-said.mjs isLooping), so it reads a short tail kept as the
+      // pieces come (4 Dec 2026). Given the whole text, its slice made Bun copy all of it first (a string grown piece by piece
+      // is copied whole the first time part of it is read), so a reply of 1,500 pieces copied everything before each piece:
+      // about 100 MB a reply, and a window on hearth grew to 16 GB in 5 hours.
+      let reasonTail = '';
+      let textTail = '';
+      const argTails = [];
       const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, subagents: this.isHelper ? undefined : this.subagents !== false ? 'on' : 'off', messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use, onServed: (served) => this.emit('served', served), onWriting: (c) => this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokensOf(c.args) }) });
       for await (const ev of stream) {
         if (ev.type !== 'done' && ev.type !== 'spill' && firstToken === null) firstToken = Date.now();
@@ -364,13 +371,15 @@ export class ModelPart {
           turn.reasoning += ev.text;
           reasonPieces++;
           this.emit('reasoning', { text: ev.text, all: turn.reasoning });
-          if (isLooping(turn.reasoning)) { turn.looping = true; local.abort(); break; }
+          reasonTail = tailOf(reasonTail, ev.text);
+          if (isLooping(reasonTail)) { turn.looping = true; local.abort(); break; }
           if (serviceCap && turn.reasoning.length > serviceCap * 3 && tokensOf(turn.reasoning) > serviceCap) { turn.overThought = true; local.abort(); break; }
         } else if (ev.type === 'text') {
           if (thinkEnd === null && turn.reasoning) thinkEnd = Date.now();
           turn.text += ev.text;
           this.emit('text', { text: ev.text, all: turn.text });
-          if (isLooping(turn.text)) { turn.looping = true; local.abort(); break; }
+          textTail = tailOf(textTail, ev.text);
+          if (isLooping(textTail)) { turn.looping = true; local.abort(); break; }
         } else if (ev.type === 'tool') {
           if (thinkEnd === null && turn.reasoning) thinkEnd = Date.now();
           const c = (turn.calls[ev.index] ??= { id: ev.id, name: '', args: '' });
@@ -378,7 +387,8 @@ export class ModelPart {
           if (ev.name) c.name += ev.name;
           c.args += ev.args;
           this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokensOf(c.args) });
-          if (isLooping(c.args)) { turn.looping = true; local.abort(); break; }
+          argTails[ev.index] = tailOf(argTails[ev.index] ?? '', ev.args);
+          if (isLooping(argTails[ev.index])) { turn.looping = true; local.abort(); break; }
         } else if (ev.type === 'queued') {
           // hearth's door says why this request still waits in its line (client.mjs): the working line shows it.
           if (ev.why !== turn.queued) { turn.queued = ev.why; this.emit('queued', { why: ev.why, ahead: ev.ahead }); }

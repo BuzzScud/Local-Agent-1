@@ -221,10 +221,12 @@ rebuild() {
       install_packages "$new"
     fi
     tmp="$APP.$$"
-    # Built without NODE_ENV: bun build writes the NODE_ENV it runs with into the app, and an app built
+    # Built without the shell's NODE_ENV: bun build writes the NODE_ENV it runs with into the app, and an app built
     # with the tests' (NODE_ENV=test) made a throwaway home at every start, so it never found your
-    # settings or its window and opened in the terminal (18 Oct 2026).
-    if ! (cd "$new" && env -u NODE_ENV "$BUN" build --compile --minify terminal/src/cli.jsx --outfile "$tmp") >"$LOG" 2>&1; then
+    # settings or its window and opened in the terminal (18 Oct 2026). It is built as production instead
+    # (4 Dec 2026): with none, the app carried React's development build, which keeps more for every draw of
+    # the window; a window on hearth grew to 16 GB in 5 hours (docs: "A long window's memory").
+    if ! (cd "$new" && env -u NODE_ENV "$BUN" build --compile --minify --define 'process.env.NODE_ENV="production"' terminal/src/cli.jsx --outfile "$tmp") >"$LOG" 2>&1; then
       # The last copy keeps its packages back.
       if [ -d "$new/node_modules" ] && [ ! -L "$new/node_modules" ] && [ -d "$SRC" ] && [ ! -e "$SRC/node_modules" ]; then mv "$new/node_modules" "$SRC/node_modules"; fi
       rm -rf "$new" "$tmp"

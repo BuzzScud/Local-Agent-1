@@ -257,7 +257,7 @@ test('the real window: a reply’s steps as a task row; the pointer resting on i
   ]);
   const rowOf = (text, has) => { const lines = text.split('\n'); const at = lines.findIndex((l) => l.includes(has)); return at < 0 ? -1 : at - (lines.length - 40); };
   const click = (row) => ({ fn: async ({ write }) => { if (row() >= 0) { write(`\x1b[<0;20;${row() + 1}M`); await new Promise((r) => setTimeout(r, 150)); write(`\x1b[<0;20;${row() + 1}m`); } } });
-  let runRow = null, partRow = null;
+  let runRow = null, partRow = null, openRow = null;
   const seen = {};
   const mouseNow = (name) => ({ fn: ({ raw }) => { seen[name] = raw().lastIndexOf(MOUSE_ON) > raw().lastIndexOf(MOUSE_OFF) ? 'app' : 'Terminal'; } });
   const r = await runInPty({ cwd, env: { ...env, AGENTIC_STEPS: 'grouped' }, args: ['--url', fake.url, '--no-flows'], cols: 120, rows: 40, timeoutMs: 90_000, steps: [
@@ -267,7 +267,7 @@ test('the real window: a reply’s steps as a task row; the pointer resting on i
     { fn: ({ text, write }) => { runRow = rowOf(text, '▸ EXPLORING'); if (runRow >= 0) write(`\x1b[<35;20;${runRow + 1}M`); } }, // resting on it first
     { sleep: REST_MS + 350 }, mouseNow('onRun'),
     click(() => runRow), { wait: '▾ EXPLORING', ms: 10_000 }, { sleep: 500 }, { snapshot: 'run' },
-    { fn: ({ text }) => { partRow = rowOf(text, '▸ Read export.mjs'); } },
+    { fn: ({ text }) => { partRow = rowOf(text, '▸ Read export.mjs'); openRow = rowOf(text, '▾ EXPLORING'); } },
     click(() => partRow), { wait: 'I will read the export first', ms: 10_000 }, { sleep: 500 }, { snapshot: 'part' },
     { key: 'ctrlO' }, { wait: 'Open or close a task row' }, { snapshot: 'list' }, { key: 'enter' }, { waitGone: '▾ EXPLORING', ms: 10_000 }, { sleep: 500 }, { snapshot: 'shut' },
     // resting on the reply's own words: Terminal's, for its own highlight; typing takes it back
@@ -287,7 +287,10 @@ test('the real window: a reply’s steps as a task row; the pointer resting on i
   expect(runRow).toBeGreaterThan(0);
   expect(seen.onRun).toBe('app');
   expect(seen.onWords).toBe('Terminal');
-  expect(partRow).toBeGreaterThan(runRow);
+  // The open row's part is the line under it, on the screen after the click: opening prints the conversation again, so a row
+  // read before the click is on another screen (4 Dec 2026: with the live pieces drawn together the window no longer kept two
+  // stray blank rows over the prompt box, and the reprint moved the rows up where it had moved them down).
+  expect(partRow).toBe(openRow + 1);
   expect(r.snapshots.part).toContain('I will read the export first'); // the thought, inside the open row
   expect(r.snapshots.list).toMatch(/EXPLORING · 1 part · \d steps/);
   expect(r.snapshots.shut).toContain('▸ EXPLORING');
