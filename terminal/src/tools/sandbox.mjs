@@ -193,7 +193,7 @@ export function fenceHint(output, { open = false, self = false, own = false, com
   if (ssh) return ssh;
   if (new RegExp(`operation not permitted: (?:${LAUNCHERS})\\b`, 'i').test(output)) {
     // In Bypass the app opens a page itself (outside.mjs, 5 Dec 2026): only open with one page, PDF, picture or address
-    if (open) return '\n(Apps and scripts cannot be started from here. A page, a PDF, a picture or a web address opens with open and that one path or address alone, as its own command: open ~/Desktop/page.html, open https://example.com. No flags, no && before or after.)';
+    if (open) return '\n(Apps and scripts cannot be started from here. A page, a PDF, a picture or a web address opens with open and that one path or address alone, as its own command: open ~/Desktop/page.html, or open and a web address. No flags, no && before or after.)';
     return '\n(Apps cannot be started from here, so do not try again: say where the file is, with its full path.)';
   }
   if (SETUID_LOOK.test(output)) {
