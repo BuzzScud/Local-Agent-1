@@ -550,8 +550,11 @@ const turnState = (raw, working) => {
 // Each part as drawn (19 Nov 2026, Claude Code's lines): its head (▸ a to-do, ⏺ the model's line), under way or folded, its
 // lines (the tool's name or the model's words | (what it was on) | how it went, after ⎿), what is open. The step under way
 // is the spinner line, read on its own (LIVE).
-const PARTS = `[...document.querySelectorAll('#items .ch7')].map((el) => { const h = el.querySelector('.hd7:not(.none)'); return { title: h ? (h.querySelector('.pl7') ? '▸ ' : '⏺ ') + h.querySelector('.ti').firstChild.textContent.trim() : '', live: el.classList.contains('live'), shut: el.classList.contains('shut'), lines: [...el.querySelectorAll('.tl7 > .s7 > .l7:not(.live)')].map((l) => { const sub = l.nextElementSibling?.classList.contains('sub7') ? l.nextElementSibling.querySelector('.v').textContent : ''; return [l.querySelector('.nm, .sy').textContent, l.querySelector('.ar')?.textContent ?? '', sub].join(' | '); }), thoughts: el.querySelector('.th7')?.textContent ?? null, open: el.querySelectorAll('.det7').length }; })`;
+const PARTS = `[...document.querySelectorAll('#items .ch7')].map((el) => { const h = el.querySelector('.hd7:not(.none)'); return { title: h ? (h.querySelector('.pl7') ? '▸ ' : '⏺ ') + h.querySelector('.ti').firstChild.textContent.trim() : '', live: el.classList.contains('live'), shut: el.classList.contains('shut'), lines: [...el.querySelectorAll('.tl7 > .s7 > .l7:not(.live)')].map((l) => { const sub = l.nextElementSibling?.classList.contains('sub7') ? l.nextElementSibling.querySelector('.v').textContent : l.querySelector('.rs7')?.textContent ?? ''; return [l.querySelector('.nm, .sy').textContent, l.querySelector('.ar')?.textContent ?? '', sub].join(' | '); }), thoughts: el.querySelector('.th7')?.textContent ?? null, open: el.querySelectorAll('.det7').length }; })`;
 const LIVE = `(() => { const l = document.querySelector('.ch7.live .l7.live'); return l ? [l.querySelector('.vb').textContent, l.querySelector('.ar')?.textContent ?? '', l.querySelector('.mt').textContent] : null; })()`;
+// The strip at the chat box (4 Dec 2026, the owner: "combine it at the chat box"): its rows, and the bar over the reply's steps.
+const STRIP = `[...document.querySelectorAll('#pframe.on #status .ln')].map((l) => l.textContent)`;
+const BAR = `[...document.querySelectorAll('.th8')].map((b) => b.textContent)`;
 
 // The reply under way in parts (27 Oct 2026, the owner's pick "7 · Smooth" after five rounds, and "keep everything here,
 // not in the bottom chat box"): each part a box with every step on a line, the part under way says what it does now; a
@@ -566,18 +569,26 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the reply under way
     // the plan named each part; the model's line stays as its first line; a finished thought is hidden behind one line;
     // the part under way ends with the step under way
     expect(await p.js(PARTS)).toEqual([
-      { title: '▸ Find the bug', live: false, shut: false, open: 0, thoughts: '∴ 1 thought hidden · show thinking', lines: ['Looking at the cart first. |  | ', 'Update Todos |  | 2 to-dos · 0 done', 'Read | (cart.mjs) | '] },
+      { title: '▸ Find the bug', live: false, shut: false, open: 0, thoughts: '∴ 1 thought hidden · show thinking', lines: ['Looking at the cart first. |  | ', 'Update Todos |  | 2 to-dos · 0 done', 'Read | (cart.mjs) | 2 lines'] },
       { title: '▸ Fix and test it', live: true, shut: false, open: 0, thoughts: null, lines: ['Update Todos |  | 2 to-dos · 1 done', 'Update | (cart.mjs) | +1 −1'] },
     ]);
-    // when each step started from the turn's start and how long it took, in its tip (the model's line has neither), and
-    // the spinner line: what it does now, for how long, the turn's counts
+    // when each step started from the turn's start and how long it took, in its tip (the model's line has neither); how
+    // long each took, always in sight on its right (4 Dec 2026, the owner's pick "times shown, not on hover")
     expect(await p.js(`[...document.querySelectorAll('.ch7')[0].querySelectorAll('.tl7 .l7')].map((l) => l.title)`)).toEqual(['', '0:02 · 0.0 s', '0:03 · 0.0 s']);
+    expect(await p.js(`[...document.querySelectorAll('.ch7')[0].querySelectorAll('.tl7 .l7 .du')].map((d) => [d.textContent, getComputedStyle(d).opacity])`)).toEqual([['0.0 s', '1'], ['0.0 s', '1']]);
+    // the card's line: what it does now and for how long this step; the command under it; the turn's counts on the bar
+    // over the steps and in the strip at the chat box, with how to stop it
     const live = await p.js(LIVE);
-    expect(live.slice(0, 2)).toEqual(['Testing…', 'bun test']);
-    expect(live[2]).toMatch(/^\(\d+\.\d s · 4 calls · 12 thinking · 1m 0\ds in all · esc to interrupt\)$/);
+    expect(live).toEqual(['Testing…', 'bun test', expect.stringMatching(/^\d+\.\d s$/)]);
+    expect(await p.js(`document.querySelector('.ch7.live .cd7 .cmd7').textContent`)).toBe('bun test');
+    expect(await p.js(BAR)).toEqual([expect.stringMatching(/^4 steps·1:0\dOpen all·Close all$/)]);
+    const strip = await p.js(STRIP);
+    expect(strip[0]).toMatch(/^✻ Testing…|^. Testing…/);
+    expect(strip[0]).toMatch(/request 1:0\d.*running 0:0\d.*esc to interrupt$/);
+    expect(strip[1]).toContain('Stand-in');
     // the thought shows on a press of its line, kept for the next state, and hides again
     await p.click('[data-thinks7]');
-    expect((await p.js(PARTS))[0]).toMatchObject({ thoughts: '∴ 1 thought · hide thinking', lines: ['Looking at the cart first. |  | ', 'Update Todos |  | 2 to-dos · 0 done', 'Read | (cart.mjs) | ', 'Thought for 2.5 s | It floors. | '] });
+    expect((await p.js(PARTS))[0]).toMatchObject({ thoughts: '∴ 1 thought · hide thinking', lines: ['Looking at the cart first. |  | ', 'Update Todos |  | 2 to-dos · 0 done', 'Read | (cart.mjs) | 2 lines', 'Thought for 2.5 s | It floors. | '] });
     await p.click('[data-thinks7]');
     expect((await p.js(PARTS))[0].lines).toHaveLength(3);
     // A line opens in place: the file as read; a change with its line numbers and Copy inside its box.
@@ -593,8 +604,9 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the reply under way
     await p.say(at(8, { thinking: 'Two of them fail on the totals.', thinkStart: Date.now() - 1500 }));
     const now = await p.js(PARTS);
     expect(now[0]).toMatchObject({ shut: true, open: 1 });
-    expect(now[1].lines).toEqual(['Update Todos |  | 2 to-dos · 1 done', 'Update | (cart.mjs) | +1 −1', 'Bash | (bun test) | ✗ 1 failed · 0.9 s']);
-    expect(await p.js(LIVE)).toEqual(['Thinking…', '', expect.stringMatching(/^\(\d+\.\d s · ↓ 0 tokens · 5 calls · 12 thinking · /)]);
+    expect(now[1].lines).toEqual(['Update Todos |  | 2 to-dos · 1 done', 'Update | (cart.mjs) | +1 −1', 'Bash | (bun test) | ✗ 1 failed']);
+    expect(await p.js(LIVE)).toEqual(['Thinking…', '', expect.stringMatching(/^\d+\.\d s$/)]);
+    expect((await p.js(BAR))[0]).toMatch(/^5 steps·/);
     expect(now[1].open).toBe(1);
     expect(await p.js(`[document.querySelector('[data-k="e1"]').__kept, document.querySelector('[data-k="b1"]').classList.contains('enter7'), document.querySelector('[data-k="e1"]').classList.contains('enter7')]`)).toEqual([1, true, false]);
     // Unfolded again by its title; nothing went to the app: no keys, no actions.
@@ -622,7 +634,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a web search with i
       { key: 'd2', rail: true, type: 'done', reason: 'done', past: 'Baked', secs: 9, at: t0 + 9000, steps: 1, calls: 2 },
     ];
     await p.say({ ...base, ...turnState(raw, false) });
-    expect((await p.js(PARTS))[0].lines).toEqual(['Web Search | (“bun 1.3”) | 6 sources', 'Read | (index.html) | ']);
+    expect((await p.js(PARTS))[0].lines).toEqual(['Web Search | (“bun 1.3”) | 6 sources', 'Read | (index.html) | 2 lines']);
     // the times from the turn's start, as its end line gives it (as they read while it worked)
     expect(await p.js(`[...document.querySelectorAll('.l7')].map((e) => e.title)`)).toEqual(['0:01 · 1.2 s', '0:03 · 0.0 s']);
     const srcs = () => p.js(`[...document.querySelectorAll('.src7')].map((a) => a.querySelector('.host').textContent + ' ' + a.getAttribute('href'))`);
@@ -651,30 +663,30 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a web search with i
 }, 60_000);
 
 // The thinking as it streams (18 Oct 2026, the owner, with three pictures: "fix the thinking too, it moves the whole
-// page"; 27 Oct 2026, "NOW EVERUTHING LOOKS CUT OFF"): what streams grows with its text up to five whole lines, its newest
-// at the bottom, and nothing above it moves.
-test.skipIf(needs('chrome', findChrome))('in a real browser: what streams is five whole lines at most, its newest in, and nothing above it moves', async () => {
+// page"; 27 Oct 2026, "NOW EVERUTHING LOOKS CUT OFF"): what streams grows with its text up to ten whole lines (five until
+// the card of 4 Dec 2026), its newest at the bottom, and nothing above it moves.
+test.skipIf(needs('chrome', findChrome))('in a real browser: what streams is ten whole lines at most, its newest in, and nothing above it moves', async () => {
   const p = await openPage();
   try {
     const turnStart = Date.now();
     const at = async (thinking) => {
       await p.say({ ...base, live: { phase: 'working', turnStart, tokens: 50, thinking } });
-      return p.js(`(() => { const t = document.querySelector('.ch7.live .tail7'), inner = t.firstElementChild; const r = t.getBoundingClientRect(), last = inner.getBoundingClientRect(), lh = parseFloat(getComputedStyle(t).lineHeight); const you = document.querySelector('.you, .user, [data-key="u1"]'); return { h: Math.round(r.height), lines: r.height / lh, hidden: (last.height - r.height) / lh, lastIn: last.bottom <= r.bottom + 1, head: Math.round(document.querySelector('.ch7.live .l7.live').getBoundingClientRect().top), status: document.getElementById('status').hidden, you: you ? Math.round(you.getBoundingClientRect().top) : null }; })()`);
+      return p.js(`(() => { const t = document.querySelector('.ch7.live .tail7'), inner = t.firstElementChild; const r = t.getBoundingClientRect(), last = inner.getBoundingClientRect(), lh = parseFloat(getComputedStyle(t).lineHeight); const you = document.querySelector('.you, .user, [data-key="u1"]'); return { h: Math.round(r.height), lines: r.height / lh, hidden: (last.height - r.height) / lh, lastIn: last.bottom <= r.bottom + 1, head: Math.round(document.querySelector('.ch7.live .l7.live').getBoundingClientRect().top), status: !document.getElementById('status').hidden && Boolean(document.querySelector('#pframe.on > #status')), you: you ? Math.round(you.getBoundingClientRect().top) : null }; })()`);
     };
     const short = await at('The user wants the totals.');
-    const long = await at(Array.from({ length: 30 }, (_, i) => `Line ${i + 1} of the thinking, about the totals and the rounding in checkout.`).join('\n'));
-    const longer = await at(Array.from({ length: 60 }, (_, i) => `Step ${i + 1}: and more.`).join('\n'));
+    const long = await at(Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of the thinking, about the totals and the rounding in checkout.`).join('\n'));
+    const longer = await at(Array.from({ length: 220 }, (_, i) => `Step ${i + 1}: and more.`).join('\n'));
     expect(short.lines).toBeCloseTo(1, 1);
     for (const r of [long, longer]) {
-      expect(r.lines).toBeCloseTo(5, 1);
+      expect(r.lines).toBeCloseTo(10, 1);
       expect(Math.abs(r.hidden - Math.round(r.hidden))).toBeLessThan(0.05); // the lines cut off above are whole lines
       expect(r.h).toBe(long.h);
       expect(r.head).toBe(short.head);
       expect(r.you).toBe(short.you);
       expect(r.lastIn).toBe(true);
-      expect(r.status).toBe(true); // no status line under the conversation while it works with nothing waiting
+      expect(r.status).toBe(true); // the details at the chat box, in its frame, while it works
     }
-    expect(await p.js(`document.querySelector('.ch7.live .tail7').textContent.includes('Step 60: and more.')`)).toBe(true);
+    expect(await p.js(`document.querySelector('.ch7.live .tail7').textContent.includes('Step 220: and more.')`)).toBe(true);
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);
@@ -685,12 +697,12 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: what streams is fiv
 test.skipIf(needs('chrome', findChrome))('in a real browser: the thinking, then the answer as it comes, under the line under way, hidden by a press and kept so for the next reply', async () => {
   const p = await openPage();
   try {
-    const box = () => p.js(`(() => { const part = document.querySelector('.ch7.live'); if (!part) return null; const l = part.querySelector('[data-tail7]'), t = part.querySelector('.tail7'); return { tag: l.querySelector('.vb').textContent, said: l.querySelector('.mt').textContent.split(' · ').slice(1, 3).join(' · '), tail: t ? t.textContent : null, mono: Boolean(t?.classList.contains('w')), h: Math.round(part.getBoundingClientRect().height) }; })()`);
+    const box = () => p.js(`(() => { const part = document.querySelector('.ch7.live'); if (!part) return null; const l = part.querySelector('[data-tail7]'), t = part.querySelector('.tail7'); return { tag: l.querySelector('.vb').textContent, said: document.querySelector('#status .ln').textContent.split('│')[0].replace(/^.*?request \\d+:\\d\\d/, '').replace(/esc to interrupt$/, '').trim(), tail: t ? t.textContent : null, mono: Boolean(t?.classList.contains('w')), h: Math.round(part.getBoundingClientRect().height) }; })()`);
     const lines = (n) => Array.from({ length: n }, (_, i) => `Line ${i + 1} of the thinking.`).join('\n');
     let turnStart = Date.now();
-    await p.say({ ...base, live: { phase: 'working', turnStart, tokens: 50, thinking: lines(3), thinkTokens: 20, thinkStart: Date.now() - 4000 } });
+    await p.say({ ...base, live: { phase: 'working', turnStart, stepStart: Date.now() - 4000, firstTokenAt: Date.now() - 3200, tokens: 50, stepTokens: 20, tps: 5, thinking: lines(3), thinkTokens: 20, thinkStart: Date.now() - 4000 } });
     const open = await box();
-    expect(open).toMatchObject({ tag: 'Thinking…', said: expect.stringMatching(/^↓ 20 tokens · \d+\/s$/), mono: false });
+    expect(open).toMatchObject({ tag: 'Thinking…', said: '20 this step · 50 tokens5 tok/s first word 0.8 s', mono: false });
     expect(open.tail).toContain('Line 3 of the thinking.');
     await p.click('[data-tail7]');
     const shut = await box();
@@ -706,8 +718,8 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the thinking, then 
     await p.click('[data-tail7]');
     expect((await box()).tail).toContain('A new thought.');
     // The answer as it comes, the thought still there until the reply ends: Writing, its words counted, in the same place.
-    await p.say({ ...base, live: { phase: 'working', turnStart, tokens: 9, thinking: 'A new thought.', text: 'Here it is.', textStart: Date.now() } });
-    expect(await box()).toMatchObject({ tag: 'Writing…', said: expect.stringMatching(/^3 words · /), mono: true, tail: 'Here it is.' });
+    await p.say({ ...base, live: { phase: 'working', turnStart, tokens: 9, stepTokens: 4, thinking: 'A new thought.', text: 'Here it is.', textStart: Date.now() } });
+    expect(await box()).toMatchObject({ tag: 'Writing…', said: expect.stringMatching(/^4 this step · 9 tokens/), mono: true, tail: 'Here it is.' });
     const css = Array.from({ length: 60 }, (_, i) => `.part-${i + 1} { padding: ${i}px; }`).join('\n');
     await p.say({ ...base, live: { phase: 'working', turnStart, tokens: 900, text: css } });
     expect(await p.js(`(() => { const t = document.querySelector('.ch7.live .tail7'), last = t.firstElementChild.getBoundingClientRect(); return t.textContent.includes('.part-60 { padding: 59px; }') && last.bottom <= t.getBoundingClientRect().bottom + 1; })()`)).toBe(true);
@@ -728,19 +740,21 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a call hearth is st
     const said = { phase: 'working', turnStart, tokens: 30, text: 'Let me write the dashboard file.', textStart: Date.now() - 201_000 };
     // 200 s quiet at 18 tokens a second: about 3.6k written.
     await p.say({ ...base, live: { ...said, whole: true, lastTokenAt: Date.now() - 200_000, wholeTps: 18 } });
+    const EST = `document.querySelector('.ch7.live .est7')?.textContent ?? null`;
     const live = await p.js(LIVE);
-    expect(live.slice(0, 2)).toEqual(['Writing its next step…', 'sent in one piece when it is done']);
-    expect(live[2]).toMatch(/^\(3m 2\ds · about 3\.6k tokens so far · /);
+    expect(live).toEqual(['Writing its next step…', 'sent in one piece when it is done', expect.stringMatching(/^3m 2\ds$/)]);
+    expect(await p.js(EST)).toBe('hearth sends a call whole once it is written: about 3.6k tokens so far, at its last reply’s 18 a second');
     expect(await p.js(`document.querySelector('.ch7.live .tail7')?.textContent ?? null`)).toBe('Let me write the dashboard file.');
+    expect((await p.js(STRIP))[0]).toMatch(/~3\.6k this step · 30 tokens~18 tok\/s/);
     // Past the most this step may write (its room: 3k on hearth), the time is a slow or busy server's (25 Nov 2026, the
     // owner's screenshot: "6m 38s · about 12.4k tokens so far"); under it, the guess as before.
     await p.say({ ...base, live: { ...said, whole: true, lastTokenAt: Date.now() - 398_000, wholeTps: 31, room: 3000 } });
-    expect((await p.js(LIVE))[2]).toMatch(/^\(6m 3\ds · slower than its last reply: the server is slow or busy \(this step writes 3\.0k tokens at most\) · /);
+    expect([(await p.js(LIVE))[2], await p.js(EST)]).toEqual([expect.stringMatching(/^6m 3\ds$/), 'hearth sends a call whole once it is written: slower than its last reply: the server is slow or busy (this step writes 3.0k tokens at most)']);
     await p.say({ ...base, live: { ...said, whole: true, lastTokenAt: Date.now() - 200_000, wholeTps: 18, room: 6000 } });
-    expect((await p.js(LIVE))[2]).toMatch(/^\(3m 2\ds · about 3\.6k tokens so far · /);
-    // No speed known yet: the time alone.
+    expect(await p.js(EST)).toContain('about 3.6k tokens so far');
+    // No speed known yet: the time alone, and its size once it lands.
     await p.say({ ...base, live: { ...said, whole: true, lastTokenAt: Date.now() - 40_000, wholeTps: null } });
-    expect((await p.js(LIVE))[2]).toMatch(/^\(4\d s · \d+ calls? · /);
+    expect([(await p.js(LIVE))[2], await p.js(EST)]).toEqual([expect.stringMatching(/^4\d s$/), 'hearth sends a call whole once it is written: its size shows once it lands']);
     // Under 15 s of quiet, or a service that streams its calls: the answer's own line.
     await p.say({ ...base, live: { ...said, whole: true, lastTokenAt: Date.now() - 5_000, wholeTps: 18 } });
     expect((await p.js(LIVE))[0]).toBe('Writing…');
@@ -761,14 +775,20 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a step that has sen
     // Read for about 5 s, then 120 s of nothing: writing, about 1.1k tokens at 9 a second.
     await p.say(step({ stepStart: Date.now() - 125_000, readSecs: 5 }));
     const live = await p.js(LIVE);
-    expect(live.slice(0, 2)).toEqual(['Writing its next step…', 'sent in one piece when it is done']);
-    expect(live[2]).toMatch(/^\(2m 0\ds · about 1\.1k tokens so far · /);
-    // Still inside its reading time (and 15 s more): reading.
+    expect(live).toEqual(['Writing its next step…', 'sent in one piece when it is done', expect.stringMatching(/^2m 0\ds$/)]);
+    expect(await p.js(`document.querySelector('.ch7.live .est7').textContent`)).toContain('about 1.1k tokens so far');
+    // Inside its reading time: reading what is new, with how far and how long left at the chat box.
+    await p.say(step({ stepStart: Date.now() - 2_000, readSecs: 5, readTok: 5100 }));
+    expect((await p.js(LIVE))[0]).toBe('Reading what is new…');
+    expect((await p.js(STRIP))[0]).toMatch(/reading 2\.\dk of 5\.1k tokens\s+about [34] s left/);
+    // Past it (and 15 s more not yet): waiting for the model to read what is new.
     await p.say(step({ stepStart: Date.now() - 12_000, readSecs: 5 }));
     expect(await p.js(LIVE)).toEqual(['Waiting…', 'for the model to read what is new', expect.any(String)]);
-    // Waiting in hearth's line, no reading speed known, or a service that streams its calls: as before.
+    // Waiting in hearth's line: says so, and why at the chat box; no reading speed known, or a service that streams its
+    // calls: as before.
     await p.say(step({ stepStart: Date.now() - 125_000, readSecs: 5, queued: 'Poseidon is busy' }));
-    expect((await p.js(LIVE))[0]).toBe('Waiting…');
+    expect((await p.js(LIVE)).slice(0, 2)).toEqual(['Waiting in line…', 'Poseidon is busy']);
+    expect((await p.js(STRIP))[0]).toContain('in line · Poseidon is busy');
     await p.say(step({ stepStart: Date.now() - 125_000, readSecs: null }));
     expect((await p.js(LIVE))[0]).toBe('Waiting…');
     await p.say(step({ stepStart: Date.now() - 125_000, readSecs: 5, whole: false }));
@@ -823,6 +843,53 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: an attached picture
     expect(await p.js(`document.querySelectorAll('#tray').length`)).toBe(0);
     // nothing makes the window scroll sideways
     expect(await p.js(`document.documentElement.scrollWidth <= innerWidth`)).toBe(true);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
+// The step under way as a card and the details at the chat box (4 Dec 2026, the owner's picks: "Inline card (Claude
+// Code)", the words as the model writes them, every detail, "combine it at the chat box", times shown and every row opened
+// and closed, "ensure the model is always shown as what is connected"). The bridge's call words (call-words.mjs callWords).
+test.skipIf(needs('chrome', findChrome))('in a real browser: the card shows a call as it is written, the strip at the chat box says who answers with the context and the to-do, and Open all opens every line', async () => {
+  const p = await openPage();
+  try {
+    const t0 = Date.now() - 60_000, raw = turnRaw(t0);
+    const served = { model: 'bonsai-2.5:27b', door: 'poseidon', at: Date.now() };
+    const edit = { kind: 'edit', name: 'Edit', path: 'cart.mjs', old: { lines: 1, text: '  Math.floor(x * 100) / 100;' }, new: { lines: 2, text: '  // round, not floor\n  Math.round(x * 100' } };
+    const at = (writing, more = {}) => ({ ...base, ...turnState(raw.slice(0, 7), true), served, stats: { ctx: 131072, ctxUsed: 58982 }, todos: [{ text: 'Find the bug', status: 'done' }, { text: 'Fix and test it', status: 'in_progress' }], live: { phase: 'working', turnStart: t0, stepStart: Date.now() - 3000, firstTokenAt: Date.now() - 2300, tokens: 418, stepTokens: 30, tps: 41, writing }, ...more });
+    await p.say(at({ name: 'Edit', path: 'cart.mjs', tokens: 30, words: edit }));
+    // the card: what it does and on what, its time; the edit's old line, then its new ones as they come
+    expect(await p.js(LIVE)).toEqual(['Editing…', 'cart.mjs', expect.stringMatching(/^\d\.\d s$/)]);
+    const rows = () => p.js(`[...document.querySelectorAll('.ch7.live .code7.diff > div')].map((r) => [r.className, r.querySelector('.n').textContent, r.querySelector('.t').textContent])`);
+    expect(await rows()).toEqual([['del', '', '  Math.floor(x * 100) / 100;'], ['add', '', '  // round, not floor'], ['add', '', '  Math.round(x * 100']]);
+    // the strip in the chat box's frame: this step, the request, the speed and the first word; who answers on which
+    // server, how full the context is, the to-do under way
+    const strip = await p.js(STRIP);
+    expect(strip[0]).toMatch(/Editing…request 1:0\d30 this step · 418 tokens41 tok\/s first word 0\.7 sesc to interrupt$/);
+    expect(strip[1]).toBe('bonsai-2.5:27b on Poseidoncontext 45% of 128k ☒☐Fix and test it2 of 2');
+    expect(await p.js(`document.querySelector('#pframe.on > #bottom > #prompt') !== null`)).toBe(true);
+    // the model that is connected, where the window names it, and what was asked for in the pill's tip
+    expect(await p.js(`[document.getElementById('pillname').textContent, document.getElementById('pill').title, document.querySelector('.modes .mn').textContent]`)).toEqual(['bonsai-2.5:27b', 'Asked for Stand-in · answered by bonsai-2.5:27b on Poseidon', 'bonsai-2.5:27b']);
+    // a new file: its newest lines with their numbers
+    const file = Array.from({ length: 14 }, (_, i) => `line ${27 + i}`).join('\n');
+    await p.say(at({ name: 'Write', path: 'test/cart.test.mjs', tokens: 300, words: { kind: 'write', name: 'Write', path: 'test/cart.test.mjs', text: { lines: 40, text: file } } }));
+    expect((await p.js(LIVE)).slice(0, 2)).toEqual(['Writing…', 'cart.test.mjs']);
+    expect((await rows()).map((r) => r[1])).toEqual(['31', '32', '33', '34', '35', '36', '37', '38', '39', '40']);
+    // Open all opens every line of the reply's steps (the group's too); Close all closes them
+    await p.say(at(null, { live: { phase: 'idle' } }));
+    await p.say({ ...base, ...turnState(raw, false), served });
+    const open = () => p.js(`[document.querySelectorAll('#items .l7[data-r7]').length, document.querySelectorAll('#items .l7.op').length, document.querySelectorAll('#items .det7').length]`);
+    expect((await open()).slice(1)).toEqual([0, 0]);
+    await p.click('[data-all7="open"]');
+    const [lines, opened, details] = await open();
+    expect([opened, details]).toEqual([lines, lines]);
+    await p.click('[data-all7="close"]');
+    expect((await open()).slice(1)).toEqual([0, 0]);
+    // the reply over, the strip is the line it was, with who answered; another model picked: its own name again
+    expect((await p.js(STRIP))[0]).toContain('· bonsai-2.5:27b on Poseidon');
+    await p.say({ ...base, ...turnState(raw, false), served: null, modelName: 'claude-opus-5-5' });
+    expect(await p.js(`document.getElementById('pillname').textContent`)).toBe('claude-opus-5-5');
+    expect(p.got()).toEqual([]);
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);

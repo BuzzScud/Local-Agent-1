@@ -19,6 +19,7 @@ import { viewItem, heldView, ansiRows, stepView } from './view.mjs';
 import { askState } from '../app/app-ask.mjs';
 import { shortName, sizeLine } from '../app/attach.mjs';
 import { wbTurn, wbAct } from './bridge-wb.mjs';
+import { callWords } from './call-words.mjs';
 
 // The question box as it stands (app-ask.mjs): every tab, the row you are on, the ticks, what you typed and the answers
 // so far (19 Nov 2026, the owner: "i also cant select the answer correctly"). Before, the window drew the request's
@@ -54,6 +55,9 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
   // object, so it is not made into JSON again at every redraw.
   const sentSteps = new Map(), stepJson = new WeakMap();
   const ansiCache = new Map();
+  // The call being written, read once for each new piece of it (call-words.mjs), and who answered last: kept past the
+  // reply's end (the live state goes idle) until the model asked for changes (/model, /remote: then it is not said).
+  let wordsOf = { args: null, out: null }, servedLast = { s: null, name: null };
   // Each printed item's view and its JSON, kept by the item (the audit of 18 Nov 2026: every send, 30 a second while a
   // reply streams, made every item of the conversation into JSON again). A view that carries the plan along (a task row:
   // view.mjs partsOf) is kept with the plan it was made after, the plan it leaves, and the steps it met, so it is used
@@ -149,6 +153,10 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       lastPrinted = { printed, width, order, plan: pc.plan, raws: new Map(pc.raws) };
     }
     const live = app.live ?? {};
+    const w = live.writing;
+    if (w && w.args !== wordsOf.args) wordsOf = { args: w.args, out: callWords(w.name, w.args) };
+    if (live.served && live.served !== servedLast.s) servedLast = { s: live.served, name: app.modelName };
+    const served = servedLast.s && servedLast.name === app.modelName && !app.modelOff ? servedLast.s : null;
     const perm = app.perm ? {
       name: app.perm.req?.name, kind: app.perm.req?.kind, title: app.perm.req?.title, helper: app.perm.req?.helper ?? null,
       command: app.perm.req?.args?.command ?? null, path: app.perm.req?.prepared?.rel ?? null, created: Boolean(app.perm.req?.prepared?.created),
@@ -188,12 +196,16 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       order: order.join('\n') === sentOrder ? undefined : order, items: changed,
       held: working ? heldView(held, pc) : null,
       steps: stepsOf(pc.raws),
-      live: { phase: live.phase ?? 'idle', verb: live.verb ?? null, turnStart: live.turnStart ?? null, stepStart: live.stepStart ?? null, tokens: live.tokens ?? 0, tps: live.liveTps ?? null, thinking: live.thinking ? String(live.thinking.text ?? live.thinking).slice(-1200) : null, text: live.text ? String(live.text).slice(-6000) : null, writing: live.writing ? { path: live.writing.path ?? live.writing.rel ?? null, name: live.writing.name ?? null } : null, running: live.running ? { label: live.running.label ?? null, arg: String(live.running.arg ?? '').slice(0, 300) } : null, waiting: Boolean(live.waiting),
+      live: { phase: live.phase ?? 'idle', verb: live.verb ?? null, turnStart: live.turnStart ?? null, stepStart: live.stepStart ?? null, tokens: live.tokens ?? 0, tps: live.liveTps ?? null, thinking: live.thinking ? String(live.thinking.text ?? live.thinking).slice(-1200) : null, text: live.text ? String(live.text).slice(-6000) : null, writing: w ? { path: wordsOf.out?.path ?? w.path ?? w.rel ?? null, name: w.name ?? null, tokens: w.tokens ?? 0, words: wordsOf.out } : null, running: live.running ? { label: live.running.label ?? null, arg: String(live.running.arg ?? '').slice(0, 300) } : null, waiting: Boolean(live.waiting),
         // for the timeline's line under way (7 · Smooth): the thought's tokens (its pieces, or its length where it came in a
         // few, as the saved thought counts them) and start, the answer's start, what the app does between replies
         thinkTokens: live.thinking ? Math.max(live.thinking.tokens ?? 0, Math.ceil(String(live.thinking.text ?? '').length / 3.6)) : null, thinkStart: live.thinking?.startedAt ?? null, textStart: live.text ? live.textAt ?? null : null, task: live.task ? String(live.task).slice(0, 200) : null,
         // a service that sends a tool call in one piece (steps-page.js 'whole'): since when it has been quiet, and the last reply's speed
-        whole: Boolean(live.whole), lastTokenAt: live.lastTokenAt ?? null, wholeTps: live.wholeTps ?? null, readSecs: live.readSecs ?? null, queued: live.queued ?? null, room: live.room ?? null },
+        whole: Boolean(live.whole), lastTokenAt: live.lastTokenAt ?? null, wholeTps: live.wholeTps ?? null, readSecs: live.readSecs ?? null, queued: live.queued ?? null, room: live.room ?? null,
+        // for the strip at the chat box (4 Dec 2026, the owner's pick): this step's tokens, its first word, what it reads first
+        stepTokens: live.streamTokens ?? 0, firstTokenAt: live.firstTokenAt ?? null, readTok: live.readTok ?? null },
+      // the model that answered last and its server (hearth's door names both), while it is still the one in use
+      served,
       input: { value: app.input?.value ?? '', cursor: app.input?.cursor ?? 0 }, tray: trayOf(app.tray), placeholder: app.placeholder ?? '', inputMode: app.inputMode ?? 'prompt', argHint: app.argHint ?? null,
       menu: app.menu ? { kind: app.menu.kind, index: app.menu.index ?? 0, items: (app.menu.items ?? []).slice(0, 60).map((x) => ({ label: x.label, desc: x.desc ?? '' })) } : null,
       perm, panel, full,

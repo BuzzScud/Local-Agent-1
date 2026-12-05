@@ -214,7 +214,11 @@ export function runPart(self) {
       // A new reply: its step clock starts, and its room and thinking cap feed the meters.
       // wholeTps: the last reply's writing speed, for the size of a call an Ollama service is still writing (screen-live.jsx).
       // readSecs: about how long reading what is new takes; past it, a reply with nothing sent yet is writing a call (steps-page.js).
-      on('waiting', ({ room, thinkCap, whole, tps, readSecs } = {}) => { stepSave(); self.setLive((l) => ({ ...l, waiting: true, thinking: null, text: null, writing: null, firstTokenAt: null, streamTokens: 0, liveTps: null, stepStart: Date.now(), room, thinkCap, whole, wholeTps: tps ?? l.wholeTps ?? null, readSecs: readSecs ?? null, task: null, queued: null })); }),
+      // readTok: the tokens new since the last reply, which the service reads before its first word (the window's strip).
+      on('waiting', ({ room, thinkCap, whole, tps, readSecs, readTok } = {}) => { stepSave(); self.setLive((l) => ({ ...l, waiting: true, thinking: null, text: null, writing: null, firstTokenAt: null, streamTokens: 0, liveTps: null, stepStart: Date.now(), room, thinkCap, whole, wholeTps: tps ?? l.wholeTps ?? null, readSecs: readSecs ?? null, readTok: readTok ?? null, task: null, queued: null })); }),
+      // Who answers this step, once its reply has begun (client.mjs onServed): the model, and on hearth its server. The
+      // window names the model that is connected by it, not only the one asked for (4 Dec 2026, the owner).
+      on('served', ({ model, door } = {}) => self.setLive((l) => (l.phase ? { ...l, served: { model: model ?? null, door: door ?? null, at: Date.now() } } : l))),
       // A reply that will not run as it was (cut off, repeating itself): its live lines go.
       on('reply-dropped', () => self.setLive((l) => ({ ...l, thinking: null, text: null, writing: null }))),
       // The app working between replies (notes, a summary): the working line says so.

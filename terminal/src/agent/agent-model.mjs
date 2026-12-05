@@ -342,7 +342,7 @@ export class ModelPart {
     const serviceCap = thinking && endpointOf(this.url)?.ollama ? this.model?.thinkingBudget ?? 4096 : 0;
     // readSecs: about how long the service takes to read what is new, at its usual reading speed; past it, a reply that
     // has sent nothing on a service that sends a call whole is writing one (the window's "Writing its next step").
-    this.emit('waiting', { room: maxTokens, thinkCap: !thinking ? 0 : serviceCap ? serviceCap : !this.capsThinking() ? maxTokens : this.steppedDown() ? STEP_DOWN_CAP : thinkCap ?? this.model?.thinkingBudget ?? 2048, whole: Boolean(endpointOf(this.url)?.ollama), tps: usualSpeed(this.stats?.speeds), readSecs: this.stats?.pps > 0 ? fresh / this.stats.pps : null });
+    this.emit('waiting', { room: maxTokens, thinkCap: !thinking ? 0 : serviceCap ? serviceCap : !this.capsThinking() ? maxTokens : this.steppedDown() ? STEP_DOWN_CAP : thinkCap ?? this.model?.thinkingBudget ?? 2048, whole: Boolean(endpointOf(this.url)?.ollama), tps: usualSpeed(this.stats?.speeds), readSecs: this.stats?.pps > 0 ? fresh / this.stats.pps : null, readTok: fresh });
     // What this step was asked with, for a call of it asked for again (agent-step.mjs rereadCall).
     // On hearth the whole list stays (agent.mjs tools): a step with only the named tools changed the top of the prompt,
     // and hearth read the whole conversation again for it and once more for the step after (3 Dec 2026).
@@ -357,7 +357,7 @@ export class ModelPart {
       const sent = this.withTurnNotes(this.messages);
       change = this.sentChange(sent, sentTools, since);
       // The sub agents switch goes with each step of yours on hearth (X-Hearth-Subagents: on | off), a helper's steps without it.
-      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, subagents: this.isHelper ? undefined : this.subagents !== false ? 'on' : 'off', messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use });
+      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, subagents: this.isHelper ? undefined : this.subagents !== false ? 'on' : 'off', messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use, onServed: (served) => this.emit('served', served), onWriting: (c) => this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokensOf(c.args) }) });
       for await (const ev of stream) {
         if (ev.type !== 'done' && ev.type !== 'spill' && firstToken === null) firstToken = Date.now();
         if (ev.type === 'reasoning') {

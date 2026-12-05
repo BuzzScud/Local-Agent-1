@@ -207,6 +207,26 @@ button { font: inherit; color: inherit; }
 /* the status line */
 .status { display: flex; align-items: center; gap: 14px; padding: 9px 2px; color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; min-height: 38px; }
 .status .v { color: var(--text); } .status .ac { color: var(--accent); font-weight: 600; } .status .r { margin-left: auto; color: var(--faint); }
+.status[hidden] { display: none; }
+.status .ln { display: flex; align-items: center; gap: 4px 14px; white-space: nowrap; overflow: hidden; min-width: 0; }
+/* The chat box with the run's details on top, in one frame (4 Dec 2026, the owner, on the card's details row and the
+   status line: "can we combine it at the chat box instead?"): what it does, the request's time, this step's tokens and
+   speed, the first word, who answers and where, the context and the to-do; the line it had before, while it rests. */
+.pframe { margin-top: 4px; }
+.pframe.on { border: 1px solid var(--hair2); border-radius: 10px; overflow: hidden; }
+.pframe.on .prompt { border: 0; border-radius: 0; margin-top: 0; }
+.pframe.on .status { flex-direction: column; align-items: stretch; gap: 2px; padding: 7px 14px; min-height: 0; border-bottom: 1px solid var(--hair); background: #1b1b1e; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.pframe.on .status .ac { font-size: 12.5px; }
+.pframe.on .status .ln { flex-wrap: wrap; row-gap: 2px; } /* a narrow column (the editor open beside it): a part goes to the next row, never cut */
+.status .g { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.status .sepv { width: 1px; height: 12px; background: var(--hair2); flex-shrink: 0; }
+.status .est { color: var(--sand); }
+.status .todo { display: inline-flex; gap: 8px; align-items: baseline; min-width: 0; overflow: hidden; }
+.status .todo .now { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.status .bx { color: #5d5d64; letter-spacing: 1px; } .status .bx .d { color: var(--ok); }
+.status .mtr { width: 54px; height: 4px; border-radius: 2px; background: #2e2e33; overflow: hidden; display: inline-block; } .status .mtr i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.status .mtr.rd { width: 90px; }
+.status .spk { display: block; }
 .bar10 { display: inline-flex; gap: 2px; } .bar10 i { width: 9px; height: 5px; border-radius: 1px; background: #38383e; display: block; } .bar10 i.on { background: var(--accent); }
 /* the prompt in a box, as Claude Code draws it (19 Nov 2026, the owner's pick "A · Claude Code": the hint to paste and
    the word Send went; ⌘V still pastes and enter still sends) */
@@ -556,19 +576,81 @@ function modelNow(st) {
   if (m?.remote && m.state === 'down') return { dot: 'off', words: (m.where || 'The service') + ' is not answering · /remote' };
   return { dot: '', words: 'Ready' };
 }
+// The model that is connected (4 Dec 2026, the owner: "ensure the model is always shown as what is connected"): the one that
+// answered last (bridge.mjs served: hearth's door names it and its server; the Claude API and a service of models name it
+// too) while it is still the one in use, else the one asked for.
+function connectedName(st, none = 'Agentic Coder') { return st?.served?.model || st?.modelName || none; }
+const doorName = (d) => String(d ?? '').replace(/^./, (c) => c.toUpperCase());
+function whereHtml(st) {
+  const sv = st?.served;
+  return '<span class="g"><span class="v">' + esc(connectedName(st)) + '</span>' + (sv?.door ? ' on <span class="v">' + esc(doorName(sv.door)) + '</span>' : '') + '</span>';
+}
+const kTok = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n ?? 0)));
+const mmssOf = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const nowMs = () => Date.now() - (S.skew || 0);
+function ctxHtml(st) {
+  const ctx = st?.stats?.ctx, used = st?.stats?.ctxUsed;
+  if (!ctx || used == null) return '';
+  const pct = Math.max(0, Math.min(100, Math.round((used / ctx) * 100)));
+  return '<span class="sepv"></span><span class="g">context <span class="v">' + pct + '%</span> of ' + Math.round(ctx / 1024) + 'k <span class="mtr"><i style="width:' + pct + '%"></i></span></span>';
+}
+// the to-do under way: done ticked, its words, which of how many
+function todoHtml(st) {
+  const items = st?.todos ?? [];
+  if (!items.length) return '';
+  const done = (t) => t.status === 'done' || t.status === 'completed';
+  const i = items.findIndex((t) => !done(t));
+  return '<span class="sepv"></span><span class="todo"><span class="bx">' + items.slice(0, 12).map((t) => (done(t) ? '<span class="d">☒</span>' : '☐')).join('') + '</span>' + (i < 0 ? '<span class="now">All to-dos done</span>' : '<span class="now">' + esc(items[i].text) + '</span><span>' + (i + 1) + ' of ' + items.length + '</span>') + '</span>';
+}
+// the speed line: the step's speed a quarter second at a time while words stream, a gap while none do
+const speeds = { turn: null, vals: [] };
+function noteSpeed(L, streaming) {
+  if (speeds.turn !== L.turnStart) { speeds.turn = L.turnStart; speeds.vals = []; }
+  speeds.vals.push(streaming && L.tps > 0 ? L.tps : null);
+  if (speeds.vals.length > 40) speeds.vals.shift();
+}
+function speedLine() {
+  const v = speeds.vals, w = 64, h = 14, top = Math.max(1, ...v.filter((x) => x != null)) * 1.15;
+  let d = '', pen = false;
+  v.forEach((x, i) => { if (x == null) { pen = false; return; } d += (pen ? 'L' : 'M') + ((i / 39) * w).toFixed(1) + ' ' + (h - 1 - (x / top) * (h - 2)).toFixed(1); pen = true; });
+  return d ? '<svg class="spk" width="' + w + '" height="' + h + '"><path d="' + d + '" fill="none" stroke="#5fafff" stroke-width="1.4" stroke-linejoin="round"/></svg>' : '';
+}
+const STRIP_GLYPHS = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
 function statusHtml(L) {
   // A question open below: the reply waits for you, so no timer runs over "↓ 0 tokens" as if it were stuck.
-  if (L.phase === 'working' && S.last?.perm) return '<span class="ac">Waiting for your answer below</span>';
-  // While it works the part under way says what it does, for how long and how much (steps-page.js): under the
-  // conversation only what waits for you, a message sent meanwhile (27 Oct 2026, the owner: "keep everything here, not
-  // in the bottom chat box"); with nothing waiting the line is not there at all.
-  if (L.phase === 'working') return S.last?.queued ? '<span style="color:var(--sand)">⏵ Queued: ' + esc(S.last.queued.slice(0, 60)) + '</span><span class="r">esc to interrupt</span>' : '';
+  if (L.phase === 'working' && S.last?.perm) return '<div class="ln"><span class="ac">Waiting for your answer below</span></div>';
+  const st = S.last;
+  if (L.phase === 'working') {
+    // the strip at the chat box: what it does now and how it goes, then who answers, the context and the to-do
+    const ls = typeof tlLive === 'function' ? tlLive(L) : { k: 'wait', verb: ['Working', ''], since: L.stepStart };
+    const t = nowMs(), stream = ls.k === 'think' || ls.k === 'said' || ls.k === 'writing';
+    const glyph = STILL.matches ? '✻' : STRIP_GLYPHS[Math.floor(t / 120) % STRIP_GLYPHS.length];
+    let a = '<span class="g ac">' + glyph + ' ' + esc(ls.verb[0]) + '…</span>' + (L.turnStart ? '<span class="g">request <span class="v">' + mmssOf(t - L.turnStart) + '</span></span>' : '') + '<span class="sepv"></span>';
+    if (ls.k === 'wait' && L.queued) a += '<span class="g">in line · ' + esc(L.queued) + '</span>';
+    else if (ls.k === 'read') {
+      const p = Math.max(0, Math.min(0.99, (t - (L.stepStart ?? t)) / Math.max(1, L.readSecs * 1000))), left = Math.max(0, Math.ceil(L.readSecs - (t - (L.stepStart ?? t)) / 1000));
+      a += '<span class="g">reading ' + (L.readTok ? '<span class="v">' + kTok(L.readTok * p) + '</span> of ' + kTok(L.readTok) + ' tokens ' : 'what is new ') + '<span class="mtr rd"><i style="width:' + Math.round(p * 100) + '%"></i></span> about <span class="v">' + left + ' s</span> left</span>';
+    } else if (ls.k === 'whole') {
+      const { est, slow } = typeof tlEst === 'function' ? tlEst(ls) : { est: null, slow: false };
+      a += '<span class="g">' + (est != null ? '<span class="est">~' + kTok(est) + '</span> this step · ' : '') + '<span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>'
+        + (ls.tps > 0 ? '<span class="g">' + (slow ? 'slower than its last reply' : '<span class="est">~' + Math.round(ls.tps) + '</span> tok/s') + '</span>' : '');
+    } else if (ls.k === 'tool') a += '<span class="g">running <span class="v">' + mmssOf(t - (L.stepStart ?? t)) + '</span></span><span class="g"><span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>';
+    else if (stream || L.firstTokenAt) {
+      a += '<span class="g"><span class="v">' + kTok(L.stepTokens ?? 0) + '</span> this step · <span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>'
+        + '<span class="g"><span class="v">' + (L.tps > 0 ? Math.round(L.tps) : '–') + '</span> tok/s ' + speedLine() + '</span>'
+        + (L.firstTokenAt && L.stepStart ? '<span class="g">first word <span class="v">' + Math.max(0, (L.firstTokenAt - L.stepStart) / 1000).toFixed(1) + ' s</span></span>' : '');
+    } else a += '<span class="g">waiting for the first word</span>';
+    a += '<span class="g r">esc to interrupt</span>';
+    const queued = st?.queued ? '<div class="ln"><span style="color:var(--sand)">⏵ Queued: ' + esc(st.queued.slice(0, 60)) + '</span></div>' : '';
+    return '<div class="ln">' + a + '</div><div class="ln">' + whereHtml(st) + ctxHtml(st) + todoHtml(st) + '</div>' + queued;
+  }
   const lastDone = [...S.order].reverse().map((k) => S.items[k]).find((v) => v?.t === 'done');
-  const st = S.last, now = modelNow(st);
-  return '<span class="dot' + (now.dot ? ' ' + now.dot : '') + '"></span><span>' + esc(now.words) + '</span>'
+  const now = modelNow(st);
+  return '<div class="ln"><span class="dot' + (now.dot ? ' ' + now.dot : '') + '"></span><span>' + esc(now.words) + '</span>'
+    + (st.served ? '<span>· ' + whereHtml(st) + '</span>' : '')
     + (lastDone ? '<span>· last answer ⏱ <span class="v">' + fmtSecs(lastDone.secs) + '</span>' + (lastDone.calls != null ? ' · ' + plural(lastDone.calls, 'tool call') : lastDone.steps ? ' · ' + plural(lastDone.steps, 'step') : '') + (lastDone.usd > 0 ? ' · ' + money(lastDone.usd) : '') + '</span>' : '')
     + (st.queued ? '<span style="color:var(--sand)">⏵ Queued: ' + esc(st.queued.slice(0, 60)) + (now.wait ? ' · ' + now.wait : '') + '</span>' : '')
-    + '<span class="r">' + esc(st.notice || (!st.queued && now.hint) || st.tip || (st.usage ? '' : st.usageText || st.spend) || '') + '</span>';
+    + '<span class="r">' + esc(st.notice || (!st.queued && now.hint) || st.tip || (st.usage ? '' : st.usageText || st.spend) || '') + '</span></div>';
 }
 // A picture you attached, drawn as itself from the window server (server.mjs /pic serves only the files the app named);
 // a click shows it full size (data-pic). One the browser cannot draw keeps its name.
@@ -638,7 +720,7 @@ const SEND_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" s
 // and the folder on the right.
 function modesHtml(st) {
   const m = st.mode || 'ask';
-  return '<div class="modes"><button class="modeb ' + esc(m) + (S.modeMenu ? ' open' : '') + '" data-act="modes" aria-haspopup="menu" aria-expanded="' + (S.modeMenu ? 'true' : 'false') + '">' + esc(MODE_LINE[m] || m) + ' <span class="car">▾</span></button>' + subagentsHtml(st) + '<span class="hk2">(shift+tab to cycle)</span>' + (st.loopsBadge ? '<span class="lb" style="color:var(--accent)">' + esc(st.loopsBadge) + '</span>' : '') + '<span class="sp"></span><span class="mn" title="' + esc(st.modelName || '') + '">' + esc(st.modelName || '') + '</span><span class="sep">·</span><span class="mf">' + esc(String(st.cwdShort || S.folder).split('/').pop() || '~') + '</span></div>';
+  return '<div class="modes"><button class="modeb ' + esc(m) + (S.modeMenu ? ' open' : '') + '" data-act="modes" aria-haspopup="menu" aria-expanded="' + (S.modeMenu ? 'true' : 'false') + '">' + esc(MODE_LINE[m] || m) + ' <span class="car">▾</span></button>' + subagentsHtml(st) + '<span class="hk2">(shift+tab to cycle)</span>' + (st.loopsBadge ? '<span class="lb" style="color:var(--accent)">' + esc(st.loopsBadge) + '</span>' : '') + '<span class="sp"></span><span class="mn" title="' + esc(connectedName(st, '')) + '">' + esc(connectedName(st, '')) + '</span><span class="sep">·</span><span class="mf">' + esc(String(st.cwdShort || S.folder).split('/').pop() || '~') + '</span></div>';
 }
 // The sub agents switch (bridge.mjs: the app's agent reads it at its next step; panels-settings.mjs says what it does).
 function subagentsHtml(st) {
@@ -926,7 +1008,7 @@ function frameOf(kind, html) {
   if (kind !== 'main') { parts.frame = html; body.innerHTML = html; return; }
   body.innerHTML = '<div class="convo-wrap"><div class="convo" id="convo"><div id="top"></div><div id="items"></div><div id="live"></div></div>'
     + '<button class="back" id="back" data-act="latest" hidden>Jump to the latest</button></div>'
-    + '<div class="status" id="status"></div><div id="trayat"></div><div id="bottom"></div><div id="modes"></div><div id="full"></div>';
+    + '<div id="trayat"></div><div id="menuat"></div><div class="pframe" id="pframe"><div class="status" id="status"></div><div id="bottom"></div></div><div id="modes"></div><div id="full"></div>';
   document.getElementById('convo').addEventListener('scroll', backButton, { passive: true });
 }
 // The items in order, each element made again only when its item (or what sits beside it, which decides a task row's
@@ -963,8 +1045,8 @@ function backButton() { const b = document.getElementById('back'); if (b) b.hidd
 function render() {
   if (S.gone) return frameOf('gone', '<div class="gone">Agentic Coder has quit. Close this window, or run coding again.</div>');
   const st = S.last;
-  const pn = document.getElementById('pillname'), name = st?.modelName || 'Agentic Coder';
-  if (pn.textContent !== name) { pn.textContent = name; pn.parentElement.title = name; fitBar(); }
+  const pn = document.getElementById('pillname'), name = connectedName(st);
+  if (pn.textContent !== name) { pn.textContent = name; pn.parentElement.title = st?.served && st.served.model !== st.modelName ? 'Asked for ' + st.modelName + ' · answered by ' + st.served.model + (st.served.door ? ' on ' + doorName(st.served.door) : '') : name; fitBar(); }
   const dot = modelNow(st).dot;
   document.getElementById('pilldot').className = 'dot' + (dot ? ' ' + dot : '');
   document.getElementById('folderbtn').title = S.folder;
@@ -980,14 +1062,18 @@ function render() {
   const home = st.hold && !all.some((v) => v.t === 'user');
   const top = document.getElementById('top');
   top.className = home ? 'fill' : '';
-  put('top', home ? homeHtml(st) : '<div class="hero">' + bot(st.live?.phase === 'working' ? 'work' : 'ready', 56) + '<div><div class="name">Agentic Coder<small>v0.1</small></div><div class="sub">' + esc(st.modelName) + ' · ' + esc(st.mode === 'bypass' ? 'bypass permissions' : MODES.find(([k]) => k === st.mode)?.[1] ?? st.mode) + '</div><div class="sub">' + esc(st.cwdShort) + '</div></div></div>');
+  put('top', home ? homeHtml(st) : '<div class="hero">' + bot(st.live?.phase === 'working' ? 'work' : 'ready', 56) + '<div><div class="name">Agentic Coder<small>v0.1</small></div><div class="sub">' + esc(connectedName(st)) + ' · ' + esc(st.mode === 'bypass' ? 'bypass permissions' : MODES.find(([k]) => k === st.mode)?.[1] ?? st.mode) + '</div><div class="sub">' + esc(st.cwdShort) + '</div></div></div>');
   // the conversation with its timeline (steps-page.js, 27 Oct 2026): the parts of each reply, the one under way among them
   tlDraw(home ? [] : all, home ? null : st, document.getElementById('items'));
   put('live', '');
   putStatus(statusHtml(st.live || {}));
   // the tray in a place of its own: a key typed draws the box again, never its pictures
   put('trayat', st.perm || st.panel ? '' : trayHtml(st.tray));
-  const bottomChanged = put('bottom', st.perm ? permHtml(st.perm) : st.panel ? panelHtml(st.panel.rows) : menuHtml(st.menu) + promptHtml(st));
+  // the / menu over the frame; in the frame the strip and the prompt (a question or a panel in the prompt's place: no frame)
+  const boxed = !st.perm && !st.panel;
+  const bottomChanged = put('menuat', boxed ? menuHtml(st.menu) : '');
+  put('bottom', st.perm ? permHtml(st.perm) : st.panel ? panelHtml(st.panel.rows) : promptHtml(st));
+  document.getElementById('pframe').classList.toggle('on', boxed);
   if (put('modes', modesHtml(st))) fitModes();
   put('full', st.full ? '<div class="full ansi">' + runsHtml(st.full.rows) + '</div>' : '');
   if (follow) c.scrollTop = c.scrollHeight;
@@ -996,7 +1082,13 @@ function render() {
 }
 // the status line, not there at all while it is empty (the part under way says the rest)
 function putStatus(html) { put('status', html); const el = document.getElementById('status'); if (el) el.hidden = !html; }
-setInterval(() => { if (S.last?.live?.phase === 'working' && frame === 'main') putStatus(statusHtml(S.last.live)); }, 250);
+setInterval(() => {
+  const L = S.last?.live;
+  if (L?.phase !== 'working' || frame !== 'main') return;
+  const k = typeof tlLive === 'function' ? tlLive(L).k : '';
+  noteSpeed(L, k === 'think' || k === 'said' || k === 'writing');
+  putStatus(statusHtml(L));
+}, 250);
 // The usage card open while nothing else redraws: its ages ("read 6 s ago") and the limits refilling ("full in
 // 12s") go on each second (19 Nov 2026, the owner: "ensure that everything stays up to date"); only a change is drawn.
 setInterval(() => { if (S.usageCard && S.last?.usage) renderDrops(); }, 1000);

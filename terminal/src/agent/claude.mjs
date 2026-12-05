@@ -227,7 +227,7 @@ const PAUSES = 5;
 const FINISH = { end_turn: 'stop', stop_sequence: 'stop', tool_use: 'tool_calls', max_tokens: 'length', pause_turn: 'stop', refusal: 'stop' };
 
 // One reply, streamed as the events client.mjs yields for every kind.
-export async function* streamClaude({ url, ep, messages, tools, toolChoice, thinking, effort, maxTokens, signal, extra, parallel = false }) {
+export async function* streamClaude({ url, ep, messages, tools, toolChoice, thinking, effort, maxTokens, signal, extra, parallel = false, onServed }) {
   const Anthropic = await claudeSdk();
   const client = await claudeClient(url, ep.key);
   const refused = REFUSED.get(ep.model) ?? new Set();
@@ -247,7 +247,7 @@ export async function* streamClaude({ url, ep, messages, tools, toolChoice, thin
       let usageIn = null, usageOut = 0, finish = null;
       for await (const ev of stream) {
         started = true;
-        if (ev.type === 'message_start') usageIn = ev.message?.usage ?? null;
+        if (ev.type === 'message_start') { usageIn = ev.message?.usage ?? null; if (!tries && ev.message?.model) onServed?.({ model: ev.message.model }); }
         else if (ev.type === 'content_block_start' && ev.content_block?.type === 'tool_use') {
           tool.set(ev.index, tool.size + parts.flat().filter((b) => b.type === 'tool_use').length);
           yield { type: 'tool', index: tool.get(ev.index), id: ev.content_block.id, name: ev.content_block.name, args: '' };

@@ -63,9 +63,18 @@
     // the answer once it comes (the thought before it is still in the live state until the reply ends)
     if (L.text) return { key: 'live', k: 'said', text: L.text, since: L.textStart ?? since, verb: ['Writing', ''] };
     if (L.thinking) return { key: 'live', k: 'think', text: L.thinking, tokens: L.thinkTokens ?? 0, since: L.thinkStart ?? since, verb: ['Thinking', ''] };
-    if (L.writing) return { key: 'live', k: 'writing', since, verb: ['Writing', L.writing.path ? base(L.writing.path) : L.writing.name === 'Edit' ? 'an edit' : L.writing.name ? 'a ' + L.writing.name + ' call' : ''] };
-    if (L.running) { const lb = L.running.label ?? ''; return { key: 'live', k: 'tool', since, verb: [lb === 'Bash' ? (TESTY.test(L.running.arg) ? 'Testing' : 'Running') : LABEL_VERB[lb] ?? lb, L.running.arg ?? ''] }; }
+    // the call being written, by its words (bridge.mjs callWords): an edit, a file, a command
+    if (L.writing) {
+      const w = L.writing, words = w.words ?? null, cmd = words?.kind === 'command' ? words.text?.text ?? '' : '';
+      const vb = words?.kind === 'edit' || w.name === 'Edit' ? 'Editing' : words?.kind === 'command' || w.name === 'Bash' ? (TESTY.test(cmd) ? 'Testing' : 'Running') : 'Writing';
+      const path = words?.path ?? w.path;
+      return { key: 'live', k: 'writing', words, since, verb: [vb, path ? base(path) : cmd ? cmd.split('\n')[0] : w.name === 'Edit' ? 'an edit' : w.name ? 'a ' + w.name + ' call' : ''] };
+    }
+    if (L.running) { const lb = L.running.label ?? ''; return { key: 'live', k: 'tool', since, cmd: lb === 'Bash' ? L.running.arg ?? '' : null, verb: [lb === 'Bash' ? (TESTY.test(L.running.arg) ? 'Testing' : 'Running') : LABEL_VERB[lb] ?? lb, L.running.arg ?? ''] }; }
     if (L.task) return { key: 'live', k: 'tool', since, verb: ['Working', L.task] };
+    // waiting in hearth's line, the service reading what is new (its time known), or only waiting
+    if (L.waiting && L.queued) return { key: 'live', k: 'wait', since, verb: ['Waiting in line', L.queued] };
+    if (L.waiting && L.readSecs != null && L.stepStart && now() - L.stepStart < L.readSecs * 1000) return { key: 'live', k: 'read', since, verb: ['Reading what is new', ''] };
     return { key: 'live', k: 'wait', since, verb: ['Waiting', L.waiting ? 'for the model to read what is new' : ''] };
   }
 
@@ -119,7 +128,7 @@
   function subOf(d, n) {
     if (failed(d)) return '<span class="bad">' + esc(cut(d.message || d.arg || 'failed', 260)) + (n > 1 ? ' (×' + n + ')' : '') + '</span>';
     if (d.k === 'diff') return '<span class="add">+' + d.add + '</span> <span class="del">−' + d.del + '</span>' + (n > 1 ? ' <span class="dim">· ' + n + ' edits</span>' : '');
-    if (d.tests) return (d.tests.failed ? '<span class="bad">✗ ' + d.tests.failed + ' failed</span>' : '<span class="ok">✓ ' + d.tests.passed + ' passed</span>') + (d.ms != null ? ' <span class="dim">· ' + dur(d.ms) + '</span>' : '');
+    if (d.tests) return d.tests.failed ? '<span class="bad">✗ ' + d.tests.failed + ' failed</span>' : '<span class="ok">✓ ' + d.tests.passed + ' passed</span>';
     if ((d.k === 'bash' || d.k === 'job') && d.code) return '<span class="bad">exit ' + d.code + '</span>';
     if (d.k === 'job') return '<span class="dim">in the background</span>';
     if (d.k === 'todos') return '<span class="dim">' + plural((d.items ?? []).length, 'to-do') + ' · ' + (d.items ?? []).filter((t) => t.done).length + ' done</span>';
@@ -128,11 +137,25 @@
     return '';
   }
   const bulletOf = (d) => (failed(d) ? 'bad' : d.k === 'note' || d.k === 'machine' ? 'app' : '');
-  // a line: its bullet, name and (what it was on); when it started and how long it took in its tip and on hover
+  // What a step came to, on the right of its line (4 Dec 2026, the owner's picks "times shown, not on hover" and the card):
+  // a failure and your answer to a question keep their line under it (⎿), being words; the rest is short and goes right.
+  const below = (d) => failed(d) || d.k === 'answer';
+  const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+  function rightOf(d, sub) {
+    if (sub) return sub;
+    if (d.k === 'read' || d.k === 'same') return d.lines ? '<span class="dim">' + plural(d.lines, 'line') + '</span>' : '';
+    if (d.k === 'search') return '<span class="dim">' + (d.count ? many(d.count, 'match', 'matches') : 'none found') + '</span>';
+    if (d.k === 'list') return d.count ? '<span class="dim">' + many(d.count, 'entry', 'entries') + '</span>' : '';
+    return '';
+  }
+  // a line: a mark that opens it, its bullet, name and (what it was on), what it came to and how long it took, both always
+  // in sight; when it started, in its tip
+  const CHEV = '<span class="cv7">▸</span>';
   function ccHtml(key, d, t0, name, arg, sub, cls) {
     const tip = [d.at && t0 ? mmss(d.at - t0) : '', d.ms != null ? dur(d.ms) : ''].filter(Boolean).join(' · ');
-    return '<div class="l7' + (cls ? ' ' + cls : '') + '" data-r7="' + esc(key) + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="b7">' + (cls === 'app' ? '·' : '⏺') + '</span><span class="nm">' + esc(name) + '</span>' + (arg ? '<span class="ar">(' + esc(cut(arg, 220)) + ')</span>' : '') + '<span class="du">' + (d.ms != null ? dur(d.ms) : '') + '</span></div>'
-      + (sub ? '<div class="sub7"><span class="k">⎿</span><span class="v">' + sub + '</span></div>' : '')
+    const under = sub && below(d);
+    return '<div class="l7' + (cls ? ' ' + cls : '') + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + CHEV + '<span class="b7">' + (cls === 'app' ? '·' : '⏺') + '</span><span class="nm">' + esc(name) + '</span>' + (arg ? '<span class="ar">(' + esc(cut(arg, 220)) + ')</span>' : '') + '<span class="rs7">' + (under ? '' : rightOf(d, sub)) + '</span><span class="du">' + (d.ms != null ? dur(d.ms) : '') + '</span></div>'
+      + (under ? '<div class="sub7"><span class="k">⎿</span><span class="v">' + sub + '</span></div>' : '')
       + (opened.has(key) ? '<div class="det7">' + detailHtml(d) + '</div>' : '');
   }
   // what the model said: its words in full, white, as Claude Code's ⏺ text (a long one to its first lines, opened by a click)
@@ -143,34 +166,71 @@
   // reads, searches and lists in a row: "Read 2 files, searched 1 pattern"; one alone names what it read
   function lookHtml(group, t0) {
     const [k0, d0] = group[0];
-    if (group.length === 1) { const [nm, ar] = ccOf(d0); return [k0, ccHtml(k0, d0, t0, nm, ar, d0.k === 'search' && !d0.count ? '<span class="dim">none found</span>' : '')]; }
+    if (group.length === 1) { const [nm, ar] = ccOf(d0); return [k0, ccHtml(k0, d0, t0, nm, ar, '')]; }
     const n = (ks) => group.filter(([, d]) => ks.includes(d.k)).length, r = n(['read', 'same']), s = n(['search']), l = n(['list']);
     const words = [r ? 'read ' + plural(r, 'file') : '', s ? 'searched ' + plural(s, 'pattern') : '', l ? 'listed ' + plural(l, 'folder') : ''].filter(Boolean).join(', ');
     const key = 'g:' + k0, ms = group.reduce((x, [, d]) => x + (d.ms ?? 0), 0);
     const inner = opened.has(key) ? '<div class="grp7">' + group.map(([k, d]) => { const [nm, ar] = ccOf(d); return '<div class="gl7" data-r7="' + esc(k) + '"><span class="nm">' + esc(nm) + '</span> <span class="ar">' + esc(cut(ar, 200)) + '</span></div>' + (opened.has(k) ? '<div class="det7">' + detailHtml(d) + '</div>' : ''); }).join('') + '</div>' : '';
-    return [key, '<div class="l7 grp" data-r7="' + esc(key) + '"><span class="b7">⏺</span><span class="nm">' + words[0].toUpperCase() + words.slice(1) + '</span><span class="du">' + (ms ? dur(ms) : '') + '</span></div>' + inner];
+    const hits = group.reduce((x, [, d]) => x + (d.k === 'search' ? d.count ?? 0 : 0), 0), read = group.reduce((x, [, d]) => x + (d.k === 'read' || d.k === 'same' ? d.lines ?? 0 : 0), 0);
+    const came = [s ? many(hits, 'match', 'matches') : '', read ? plural(read, 'line') + ' read' : ''].filter(Boolean).join(' · ');
+    return [key, '<div class="l7 grp' + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '">' + CHEV + '<span class="b7">⏺</span><span class="nm">' + words[0].toUpperCase() + words.slice(1) + '</span><span class="rs7"><span class="dim">' + came + '</span></span><span class="du">' + (ms ? dur(ms) : '') + '</span></div>' + inner];
   }
-  // the step under way, as Claude Code's spinner line: what it does now, then (for how long · the turn's counts · its time)
+  // The step under way as a card (4 Dec 2026, the owner's pick "Inline card (Claude Code)", then "combine it at the chat
+  // box"): its line says what it does and on what, and how long this step has taken; under it the words as the model
+  // writes them: the thought, the answer, the change or file of a call (its old lines, then its new ones), a command. The
+  // rest (tokens, speed, the first word, who answers, the context, the to-do) is the strip at the chat box (ui.html).
+  // What streams grows with its text to TAIL_LINES whole lines, its newest at the bottom; a press on the line hides it.
   const GLYPHS = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
-  function liveLine(ls, turn) {
-    const [vb, tg] = ls.verb, fails = turn.steps.filter(failed).length, secs = (now() - ls.since) / 1000;
-    const so = ls.k === 'think' ? ls.tokens ?? 0 : ls.k === 'said' ? String(ls.text ?? '').split(/\s+/).filter(Boolean).length : null;
-    const rate = ls.k === 'think' && secs > 0.5 && so ? Math.round(so / secs) : null;
-    const think = turn.think + (ls.k === 'think' ? ls.tokens ?? 0 : 0);
-    // About how much is written, at the last reply's speed; never past the most this reply may write (its room: 25 Nov 2026,
-    // "about 12.4k tokens so far" on hearth, whose steps write 3k at most): then the time is a slow or busy server's.
-    const est = ls.k === 'whole' && ls.tps > 0 ? Math.round(secs * ls.tps) : null;
-    const slow = est != null && ls.room > 0 && est > ls.room;
-    const meta = [dur(now() - ls.since), slow ? 'slower than its last reply: the server is slow or busy (this step writes ' + ktok(ls.room) + ' tokens at most)' : est ? 'about ' + ktok(est) + ' tokens so far' : so != null ? (ls.k === 'think' ? '↓ ' + ktok(so) + ' tokens' + (rate ? ' · ' + rate + '/s' : '') : plural(so, 'word')) : '', plural(turn.steps.filter(isCall).length, 'call'), think ? ktok(think) + ' thinking' : '', fails ? '<span class="bad">' + fails + ' failed</span>' : '', dur(now() - (turn.start ?? now())) + ' in all', 'esc to interrupt'].filter(Boolean).join(' · ');
-    return '<div class="l7 live" data-tail7="1" style="--c:' + fam(ls) + '"><span class="b7 ac">' + (STILL.matches ? '✻' : GLYPHS[Math.floor(now() / 120) % GLYPHS.length]) + '</span><span class="nm vb">' + esc(vb) + '…</span>' + (tg ? '<span class="ar">' + esc(cut(tg, 160)) + '</span>' : '') + '<span class="mt">(' + meta + ')</span></div>';
+  const TAIL_LINES = 10;
+  // About how much a call that comes whole has written, at the last reply's speed; past the most this reply may write
+  // (its room: 25 Nov 2026, "about 12.4k tokens so far" on hearth, whose steps write 3k at most) the time is the server's.
+  function estOf(ls) {
+    const secs = (now() - ls.since) / 1000, est = ls.k === 'whole' && ls.tps > 0 ? Math.round(secs * ls.tps) : null;
+    return { est, slow: est != null && ls.room > 0 && est > ls.room };
   }
-  // what streams: its newest words, at most five whole lines, starting at a whole word
+  function cardHtml(ls) {
+    const [vb, tg] = ls.verb;
+    const line = '<div class="l7 live" data-tail7="1" style="--c:' + fam(ls) + '"><span class="b7 ac">' + (STILL.matches ? '✻' : GLYPHS[Math.floor(now() / 120) % GLYPHS.length]) + '</span><span class="nm vb">' + esc(vb) + '…</span>' + (tg ? '<span class="ar">' + esc(cut(tg, 160)) + '</span>' : '') + '<span class="mt">' + dur(now() - ls.since) + '</span></div>';
+    const body = tailOpen ? bodyHtml(ls) : '';
+    return '<div class="cd7">' + line + (body ? '<div class="bd7">' + body + '</div>' : '') + '</div>';
+  }
+  // what streams: its newest words, TAIL_LINES whole lines at most, starting at a whole word
   function tailHtml(d) {
     let t = d.k === 'said' || d.k === 'whole' ? String(d.text ?? '') : plain(d.text);
-    // 1,600 characters: five whole lines across a wide window, now that the lines start at the left (19 Nov 2026)
-    if (t.length > 1600) { t = t.slice(-1600); t = '… ' + t.slice(t.search(/\s/) + 1); }
+    if (t.length > 3200) { t = t.slice(-3200); t = '… ' + t.slice(t.search(/\s/) + 1); }
     return '<div class="tail7' + (d.k === 'said' || d.k === 'whole' ? ' w' : '') + '"><div>' + esc(t) + '<span class="caret7"></span></div></div>';
   }
+  const codeRow = (mark, n, text, last) => '<div class="' + (mark === '+' ? 'add' : mark === '-' ? 'del' : '') + '"><span class="n">' + (n ?? '') + '</span><span class="t">' + esc(text) + (last ? '<span class="caret7"></span>' : '') + '</span></div>';
+  // a call as it is written: an edit's old lines then its new ones, a file with its line numbers, a command
+  function wordsHtml(w) {
+    if (!w) return '';
+    const rows = [];
+    if (w.kind === 'edit') {
+      for (const x of (w.old?.text ?? '').split('\n')) if (w.old) rows.push(['-', null, x]);
+      for (const x of (w.new?.text ?? '').split('\n')) if (w.new) rows.push(['+', null, x]);
+    } else if (w.kind === 'write' && w.text) {
+      const ls = w.text.text.split('\n'), first = w.text.lines - ls.length + 1;
+      ls.forEach((x, i) => rows.push(['+', first + i, x]));
+    } else if (w.kind === 'command' && w.text) {
+      return '<div class="code7"><div class="cmd7">' + esc(w.text.text.split('\n').slice(-TAIL_LINES).join('\n')) + '<span class="caret7"></span></div></div>';
+    }
+    if (!rows.length) return '';
+    const shown = rows.slice(-TAIL_LINES);
+    return '<div class="code7 diff' + (w.kind === 'edit' ? ' nonum' : '') + '">' + shown.map(([m, n, x], i) => codeRow(m, n, x, i === shown.length - 1)).join('') + '</div>';
+  }
+  function bodyHtml(ls) {
+    if (ls.k === 'think' || ls.k === 'said') return tailHtml(ls);
+    if (ls.k === 'whole') {
+      const { est, slow } = estOf(ls);
+      const said = est != null ? (slow ? 'slower than its last reply: the server is slow or busy (this step writes ' + ktok(ls.room) + ' tokens at most)' : 'about ' + ktok(est) + ' tokens so far, at its last reply’s ' + Math.round(ls.tps) + ' a second') : 'its size shows once it lands';
+      return (ls.text ? tailHtml(ls) : '') + '<div class="est7">hearth sends a call <b>whole</b> once it is written: ' + esc(said) + '</div>';
+    }
+    if (ls.k === 'writing') return wordsHtml(ls.words);
+    if (ls.k === 'tool' && ls.cmd) return '<div class="code7"><div class="cmd7">' + esc(ls.cmd) + '</div></div>';
+    return '';
+  }
+  window.tlLive = (L) => liveStepOf(L);
+  window.tlEst = estOf;
   // the lines of a part: the model's line, each step (opened, its result under it), a web search's sources, the hidden
   // thoughts, the step under way
   function linesOf(p, t0, ls, turn) {
@@ -182,7 +242,7 @@
       const [k, d] = ds[i];
       if (d.k === 'think' && !failed(d)) {
         thoughts++;
-        if (thinkShown) out.push([k, '<div class="l7 think" data-r7="' + esc(k) + '"><span class="b7">∴</span><span class="nm">Thought' + (d.ms ? ' for ' + dur(d.ms) : '') + '</span><span class="ar">' + esc(cut(firstSentence(d.text), 160)) + '</span></div>' + (opened.has(k) ? '<div class="det7">' + detailHtml(d) + '</div>' : '')]);
+        if (thinkShown) out.push([k, '<div class="l7 think' + (opened.has(k) ? ' op' : '') + '" data-r7="' + esc(k) + '">' + CHEV + '<span class="b7">∴</span><span class="nm">Thought' + (d.ms ? ' for ' + dur(d.ms) : '') + '</span><span class="ar">' + esc(cut(firstSentence(d.text), 160)) + '</span><span class="rs7"></span><span class="du">' + (d.ms ? dur(d.ms) : '') + '</span></div>' + (opened.has(k) ? '<div class="det7">' + detailHtml(d) + '</div>' : '')]);
         i++; continue;
       }
       if (d.k === 'said') { out.push([k, sayHtml(k, d.text)]); i++; continue; }
@@ -202,7 +262,7 @@
       i = j;
     }
     if (thoughts) out.push([p.key + '#thinks', '<div class="th7" data-thinks7="1">∴ ' + plural(thoughts, 'thought') + (thinkShown ? ' · hide thinking' : ' hidden · show thinking') + '</div>']);
-    if (ls) out.push(['live', liveLine(ls, turn) + (tailOpen && (ls.k === 'think' || ls.k === 'said' || (ls.k === 'whole' && ls.text)) ? tailHtml(ls) : '')]);
+    if (ls) out.push(['live', cardHtml(ls)]);
     return out;
   }
 
@@ -254,7 +314,7 @@
     el.classList.toggle('live', Boolean(live));
     el.classList.toggle('shut', !live && shut.has(p.key));
     write(el.querySelector('.hd7w'), partHead(p, n, live, turn));
-    if (live) write(el.querySelector('.li7'), planOf(turn)); // when the part ends its plan stays while it folds away
+    if (live) write(el.querySelector('.li7'), ''); // the to-do under way is the strip's, at the chat box (ui.html)
     const tl = el.querySelector('.tl7'), have = new Map([...tl.children].map((x) => [x.dataset.k, x]));
     let prev = null;
     for (const [k, html] of linesOf(p, t0, live, turn)) {
@@ -306,9 +366,14 @@
         for (const k of b.part.keys) { const d = S.steps[k]; if (!d) continue; turn.steps.push(d); if (d.k === 'think') turn.think += d.tokens ?? 0; turn.start ??= d.at ?? null; }
       }
       // a turn that ended started where its end line says (so its times read as they did while it worked)
-      if (b.item?.t === 'done' && b.item.at > 0 && b.item.secs != null) turn.start = b.item.at - b.item.secs * 1000;
+      if (b.item?.t === 'done' && b.item.at > 0 && b.item.secs != null) { turn.start = b.item.at - b.item.secs * 1000; turn.secs = b.item.secs; }
       if (working && i > lastUser) turn.start = st.live.turnStart ?? turn.start;
     });
+    // each reply's steps under one bar: how many and for how long, and Open all · Close all (4 Dec 2026, the owner)
+    const withBars = [];
+    turns.forEach((t, i) => { t.i = i; });
+    for (const b of blocks) { if (b.part && !b.turn.bar) { b.turn.bar = true; withBars.push({ bar: b.turn }); } withBars.push(b); }
+    blocks.length = 0; blocks.push(...withBars);
     const have = new Map([...box.children].map((el) => [el.dataset.k, el]));
     const fresh = !drawnOnce || blocks.filter((b) => !have.has(b.part ? b.part.key : b.item ? 'i:' + b.item.key : 'old')).length > 6;
     drawnOnce = true;
@@ -324,6 +389,12 @@
         have.delete(el.dataset.k);
         el.dataset.k = key;
         partInto(el, b.part, b.n, b.turn.start, b.live ? ls : null, b.turn, fresh);
+      } else if (b.bar) {
+        const key = 'th:' + b.bar.i, t = b.bar, calls = t.steps.filter(isCall).length;
+        const ms = t.secs != null ? t.secs * 1000 : t.start ? now() - t.start : null;
+        el = have.get(key) ?? made('th8w', key, fresh);
+        have.delete(key);
+        write(el, '<div class="th8"><span>' + plural(calls, 'step') + '</span>' + (ms != null ? '<span>·</span><span class="v">' + mmss(ms) + '</span>' : '') + '<span class="sp"></span><button class="lk8" data-all7="open">Open all</button><span>·</span><button class="lk8" data-all7="close">Close all</button></div>');
       } else if (b.item) {
         const key = 'i:' + b.item.key;
         el = have.get(key) ?? made('it7', key, fresh);
@@ -352,8 +423,9 @@
   // way is drawn again five times a second); a click copies.
   document.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    const el = e.target.closest('[data-r7],[data-o7],[data-fold7],[data-tail7],[data-thinks7]');
+    const el = e.target.closest('[data-r7],[data-o7],[data-fold7],[data-tail7],[data-thinks7],[data-all7]');
     if (!el) return;
+    if (el.dataset.all7) { allRows(el, el.dataset.all7 === 'open'); return; }
     if (el.dataset.r7) { const k = el.dataset.r7; opened.has(k) ? opened.delete(k) : opened.add(k); }
     else if (el.dataset.o7) { const k = el.dataset.o7; shut.has(k) ? shut.delete(k) : shut.add(k); }
     else if (el.dataset.fold7) { const k = el.dataset.fold7; unfolded.has(k) ? unfolded.delete(k) : unfolded.add(k); }
@@ -361,6 +433,20 @@
     else if (el.dataset.tail7) { tailOpen = !tailOpen; try { localStorage.setItem('think-open', tailOpen ? '1' : '0'); } catch {} }
     render();
   });
+  // Open all or Close all: every line of that reply's steps (its parts, up to the next reply), groups and their lines too:
+  // a group opened shows lines of its own, so it is gone over again until nothing new opens.
+  function allRows(btn, open) {
+    const bar = btn.closest('[data-k]');
+    const keysUnder = () => { const ks = [], parts = []; for (let el = bar?.nextElementSibling; el && !el.dataset.k?.startsWith('th:') && !el.querySelector('.you'); el = el.nextElementSibling) { for (const r of el.querySelectorAll('[data-r7]')) if (!r.dataset.r7.endsWith('#src')) ks.push(r.dataset.r7); for (const h of el.querySelectorAll('[data-o7]')) parts.push(h.dataset.o7); } return { ks, parts }; };
+    for (let round = 0; round < 3; round++) {
+      const { ks, parts } = keysUnder();
+      const before = opened.size;
+      for (const k of ks) open ? opened.add(k) : opened.delete(k);
+      if (open) for (const k of parts) shut.delete(k);
+      render();
+      if (!open || opened.size === before) break;
+    }
+  }
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-copy7]');
     if (!b) return;

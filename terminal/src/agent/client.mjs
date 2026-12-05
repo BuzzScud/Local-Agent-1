@@ -259,10 +259,13 @@ export async function* withTurn(key, limit, signal, make) {
   }
 }
 
-async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking, effort, model, sampling, maxTokens, thinkCap, slot, signal, extra, parallel = false, use, conversation, what, subagents }) {
+// onServed: called once a reply has begun, with the model that answers and, on hearth, the server it runs on (4 Dec 2026,
+// the owner: "ensure the model is always shown as what is connected"; the window's strip and title bar say it). A call,
+// not an event, so nothing that counts the stream's events (the first word, a spill, a stall) sees it.
+async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking, effort, model, sampling, maxTokens, thinkCap, slot, signal, extra, parallel = false, use, conversation, what, subagents, onServed, onWriting }) {
   const ep = endpointFor(url, use);
   // The Claude API speaks its own Messages API (claude.mjs).
-  if (ep?.kind === 'claude') { yield* streamClaude({ url, ep, messages, tools, toolChoice, thinking, effort, maxTokens, signal, extra, parallel }); return; }
+  if (ep?.kind === 'claude') { yield* streamClaude({ url, ep, messages, tools, toolChoice, thinking, effort, maxTokens, signal, extra, parallel, onServed }); return; }
   // On an Ollama service each request is recorded as it goes, for the hub's Bonsai tab (agent/activity.mjs):
   // your conversation's steps carry it (`conversation`), a side job its name (`what`, flows/llm.mjs).
   if (ep?.ollama) {
@@ -272,7 +275,7 @@ async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking,
     // use.side: a helper's step on the conversation's own model (a run held on one server, agent.mjs hearthUse) is one too.
     const side = Boolean(ep.hearth) && (!conversation || Boolean(use?.side) || Boolean(use?.model && use.model !== endpointOf(url)?.model));
     const sent = ownStartOn(ep) ? ownStart(messages, conversation) : messages;
-    const make = () => streamOllama({ url, ep, side, subagents: ep.hearth && conversation ? subagents : undefined, messages: sent, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra });
+    const make = () => streamOllama({ url, ep, side, subagents: ep.hearth && conversation ? subagents : undefined, messages: sent, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra, onServed, onWriting });
     const stream = !ep.hearth ? make() : ep.hearthSizes?.length ? (side ? withTurn(`${url} side`, HEARTH_SIDE_JOBS, signal, make) : make()) : withTurn(url, 1, signal, make);
     yield* recorded(stream, { model: ep.model, url, who: conversation ? 'conversation' : what, messages, tools: tools?.length ?? 0, think: Boolean(thinking), top: topOf(tools, sent) });
     return;
@@ -323,6 +326,9 @@ async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking,
   let finish = null;
   let usage = null;
   let timings = null;
+  // A service of models (OpenRouter and the like) names in each piece the model that answers, which may not be the one asked
+  // for; this Mac's llama.cpp server names its own stand-in, so only an OpenAI-style service is believed.
+  let named = ep?.kind !== 'openai' || !onServed;
   for await (const chunk of res.body) {
     buf += decoder.decode(chunk, { stream: true });
     let nl;
@@ -335,6 +341,7 @@ async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking,
       let j;
       try { j = JSON.parse(data); } catch { continue; }
       if (j.error) throw serverError(`model server: ${j.error.message ?? JSON.stringify(j.error)}`, res.status);
+      if (!named && typeof j.model === 'string' && j.model) { named = true; onServed({ model: j.model }); }
       if (j.usage) usage = j.usage;
       if (j.timings) timings = j.timings;
       const ch = j.choices?.[0];
@@ -386,7 +393,10 @@ export function ownStart(messages, conversation) {
 // and so was the next one with them (27 Oct 2026, Bonsai 2 9B: 5,016 tokens, 24 s, after a "hello"). A call made
 // anyway is the caller's to catch (chat() keeps a plain greeting, the notes ask once more with none).
 const SAMPLING = ['temperature', 'top_p', 'top_k', 'min_p', 'repeat_penalty', 'presence_penalty', 'frequency_penalty', 'seed'];
-async function* streamOllama({ url, ep, side = false, subagents, messages, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra }) {
+// onWriting: a tool call while hearth writes it (4 Dec 2026, the owner's pick "Two stages", the second): a door whose server
+// sends a call's arguments so far as `hearth_call` { index, name, args } on its lines (Ollama itself sends a call only whole).
+// A preview for the window's card, never a call: the call still comes whole in tool_calls, and is run from there.
+async function* streamOllama({ url, ep, side = false, subagents, messages, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra, onServed, onWriting }) {
   const lv = thinkingLevel(model ?? {}, Boolean(thinking), effort);
   const gptoss = /gpt-?oss/i.test(`${ep.family ?? ''} ${ep.model}`);
   // A helper may say for itself whether it thinks (use.think: the second opinion does).
@@ -426,6 +436,8 @@ async function* streamOllama({ url, ep, side = false, subagents, messages, tools
   // hearth's door says which model answered and on which server (a size goes as a list, and the door takes the first
   // free): kept with the reply's end, so the window can say which model did each job (activity.mjs modelsWords).
   const served = ep.hearth && res.headers?.get?.('x-hearth-model') ? { model: res.headers.get('x-hearth-model'), ...(res.headers.get('x-hearth-door') ? { door: res.headers.get('x-hearth-door') } : {}) } : null;
+  // said at once, not only at the reply's end: the window names who answers while it works (onServed, streamRaw)
+  if (served) onServed?.(served);
   const decoder = new TextDecoder();
   let buf = '';
   let finish = null, usage = null, timings = null, calls = 0;
@@ -440,6 +452,7 @@ async function* streamOllama({ url, ep, side = false, subagents, messages, tools
     const evs = [];
     // hearth's door, while the request waits in its line: why (the API page's own words).
     if (ep.hearth && typeof j.hearth?.waiting === 'string') evs.push({ type: 'queued', why: j.hearth.waiting.slice(0, 300), ahead: Number(j.hearth.ahead) || 0 });
+    if (ep.hearth && typeof j.hearth_call?.args === 'string') onWriting?.({ name: String(j.hearth_call.name ?? ''), args: j.hearth_call.args });
     const m = j.message ?? {};
     if (m.thinking) evs.push({ type: 'reasoning', text: m.thinking });
     if (m.content) evs.push({ type: 'text', text: m.content });

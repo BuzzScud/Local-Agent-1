@@ -28,8 +28,13 @@
 .l7 .nm { color: var(--text); font-weight: 600; flex-shrink: 0; white-space: nowrap; }
 .l7 .ar { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .l7.think .ar { color: #6d6d74; font-style: italic; }
-.l7 .du { margin-left: auto; padding-left: 10px; color: #5d5d64; font-size: 11px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; opacity: 0; }
-.l7:hover .du { opacity: 1; }
+/* what a step came to and how long it took, on the right and always in sight (4 Dec 2026, the owner's pick "times shown,
+   not on hover"); a mark at the left of each line that opens, turned while it is open */
+.l7 .rs7 { margin-left: auto; padding-left: 12px; color: var(--faint); font-size: 12px; white-space: nowrap; flex-shrink: 0; }
+.l7 .rs7:empty { padding-left: 0; }
+.l7 .du { width: 54px; padding-left: 8px; text-align: right; color: #6d6d74; font-size: 11px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.l7 .cv7 { width: 10px; flex-shrink: 0; margin-left: -4px; text-align: center; color: #5d5d64; font-size: 9px; transition: transform .15s ease; }
+.l7.op .cv7 { transform: rotate(90deg); color: var(--dim); }
 .l7.say { cursor: default; padding-top: 4px; } .l7.say[data-r7] { cursor: pointer; } .l7.say .b7 { color: var(--text); }
 .l7.say .sy { color: var(--text); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 .sub7 { display: flex; gap: 8px; padding: 0 6px 0 26px; color: var(--faint); min-width: 0; }
@@ -38,15 +43,32 @@
 .gl7:hover { background: rgba(255, 255, 255, .035); } .gl7 .nm { color: #cfcfd4; }
 .th7 { padding: 0 6px 0 26px; color: #6d6d74; font-size: 12px; cursor: pointer; } .th7:hover { color: var(--text); }
 /* the step under way: the spinner line */
-.l7.live { cursor: pointer; padding-top: 4px; } .l7.live:hover { background: transparent; }
+.l7.live { cursor: pointer; } .l7.live:hover { background: transparent; }
 .l7.live .b7 { color: var(--accent); } .l7.live .vb { color: var(--accent); font-weight: 600; }
-.l7.live .ar { flex: 0 1 auto; } .l7.live .mt { color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 0; }
+.l7.live .ar { flex: 0 1 auto; } .l7.live .mt { margin-left: auto; padding-left: 12px; color: var(--text); white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+/* the step under way as a card (4 Dec 2026, the owner's pick "Inline card (Claude Code)"): its line, then the words as the
+   model writes them, newest at the bottom; the details are the strip at the chat box (ui.html) */
+.cd7 { margin: 6px 0 4px; border: 1px solid var(--hair2); border-radius: 10px; background: #1b1b1e; overflow: hidden; }
+.cd7 > .l7.live { padding: 7px 12px 6px 10px; border-radius: 0; }
+.cd7 .bd7 { border-top: 1px solid var(--hair); background: #131315; padding: 6px 0 7px; }
+.cd7 .bd7 .tail7 { margin: 0 14px; }
+.code7 { max-height: 15.5em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font: 12px/1.55 var(--mono); color: #cfcfd4; }
+.code7 > div { flex-shrink: 0; }
+.code7.diff > div { display: flex; white-space: pre; padding-right: 12px; } .code7 .n { color: #5d5d64; width: 46px; flex-shrink: 0; text-align: right; padding-right: 10px; user-select: none; }
+.code7 .add { background: rgba(0, 135, 95, .2); } .code7 .add .t::before { content: '+'; color: #6fd3a8; } .code7 .del { background: rgba(175, 0, 0, .22); } .code7 .del .t::before { content: '−'; color: #ff8f8f; } .code7 .t::before { content: ' '; display: inline-block; width: 14px; }
+.code7.nonum .n { display: none; } .code7.nonum > div { padding-left: 10px; }
+.code7 .cmd7 { padding: 0 14px; white-space: pre-wrap; word-break: break-word; color: var(--text); } .code7 .cmd7::before { content: '$ '; color: var(--faint); }
+.est7 { margin: 4px 14px 0; font: 12.5px/1.55 var(--sans); color: var(--dim); } .est7 b { color: var(--text); font-weight: 600; }
+/* a reply's steps under one bar: how many, for how long, Open all · Close all */
+.th8 { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 0 4px; padding: 0 6px; max-width: 1060px; font: 11.5px var(--sans); color: var(--faint); font-variant-numeric: tabular-nums; }
+.th8 .v { color: var(--dim); } .th8 .sp { flex: 1; }
+.lk8 { background: none; border: 0; padding: 0 2px; color: var(--faint); font: 11.5px var(--sans); cursor: pointer; } .lk8:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 /* the to-dos under it: two rows at most */
 .plan7 { padding: 0 6px 4px 26px; font-size: 12px; color: var(--faint); }
 .plan7 > div { display: flex; gap: 8px; white-space: nowrap; overflow: hidden; } .plan7 span { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
 .plan7 .k { color: #5d5d64; width: 12px; flex-shrink: 0; } .plan7 .done, .plan7 .sep { color: #5d5d64; flex-shrink: 0; } .plan7 .now { color: var(--text); font-weight: 600; flex-shrink: 0; max-width: 60%; }
-/* what streams: five whole lines at most (5 × its line height), its newest at the bottom; it grows with its text */
-.tail7 { margin: 0 6px 4px 26px; max-height: 7.75em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font: 12.5px/1.55 var(--sans); color: #c8c8ce; overflow-wrap: break-word; }
+/* what streams: ten whole lines at most (10 × its line height), its newest at the bottom; it grows with its text */
+.tail7 { margin: 0 6px 4px 26px; max-height: 15.5em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font: 12.5px/1.55 var(--sans); color: #c8c8ce; overflow-wrap: break-word; }
 .tail7 > div { flex-shrink: 0; } .tail7.w { font: 11.5px/1.55 var(--mono); color: #b8b8be; }
 .caret7 { display: inline-block; width: 6px; height: 12px; margin-left: 2px; vertical-align: -1px; background: var(--accent); animation: blink 1.1s steps(1) infinite; }
 /* what opens under a step */
