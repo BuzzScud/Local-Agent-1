@@ -139,7 +139,7 @@ button { font: inherit; color: inherit; }
 .bot { image-rendering: pixelated; flex-shrink: 0; }
 /* The side bar of the app's places (5 Dec 2026, the owner's pick "the new home"): on a window 1000 px wide or more it
    takes the title bar's Chats · New · Remote · Loops · Help, with their names always shown, and Memory and Settings. */
-.rail { display: none; position: fixed; left: 0; top: 90px; bottom: 0; width: 150px; z-index: 5; flex-direction: column; gap: 2px; padding: 12px 8px; background: #1b1b1e; border-right: 1px solid var(--hair); }
+.rail { display: none; position: fixed; left: 0; top: 90px; bottom: 0; width: 160px; z-index: 5; flex-direction: column; gap: 2px; padding: 12px 8px; background: #1b1b1e; border-right: 1px solid var(--hair); }
 .rail .brand { display: flex; align-items: center; gap: 8px; padding: 2px 8px 12px; font: 650 12.5px var(--sans); color: var(--text); white-space: nowrap; }
 .rail .brand .dot { width: 8px; height: 8px; }
 .rail button { height: 32px; border: 0; background: none; border-radius: 8px; display: flex; align-items: center; gap: 10px; padding: 0 8px; font: 13px var(--sans); color: var(--dim); cursor: pointer; text-align: left; white-space: nowrap; width: 100%; }
@@ -156,10 +156,13 @@ button { font: inherit; color: inherit; }
 .rail > .wbx-act button { width: 100%; height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 8px; color: var(--dim); font: 13px var(--sans); }
 .rail > .wbx-act button:hover { background: var(--raise2); color: var(--text); }
 .rail > .wbx-act button.on { color: var(--accent); }
-.rail > .wbx-act button::after { content: attr(data-name); position: static; transform: none; opacity: 1; visibility: visible; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; }
-.rail > .wbx-act .wbx-badge { position: static; margin-left: auto; }
+/* the name after the icon (160 px holds the longest, "Run and debug"), cut short with … rather than pass the bar's edge; a
+   count (Source control's changes) on the icon's corner, as beside an open file, so it never takes the name's room */
+.rail > .wbx-act button::after { content: attr(data-name); position: static; transform: none; opacity: 1; visibility: visible; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; order: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail > .wbx-act button { overflow: hidden; position: relative; }
+.rail > .wbx-act .wbx-badge { position: absolute; left: 17px; bottom: 3px; right: auto; }
 @media (min-width: 1000px) {
-  .rail { display: flex; } .wbrow { margin-left: 150px; } .tb .l > .bb, .tb .l > .seg { display: none; }
+  .rail { display: flex; } .wbrow { margin-left: 160px; } .tb .l > .bb, .tb .l > .seg { display: none; }
   body:has(.wbrow.ed) .rail { width: 52px; padding: 12px 6px; }
   body:has(.wbrow.ed) .wbrow { margin-left: 52px; }
   body:has(.wbrow.ed) .rail .brand { font-size: 0; gap: 0; justify-content: center; padding: 2px 0 12px; }

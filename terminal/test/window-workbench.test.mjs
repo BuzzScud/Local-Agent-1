@@ -90,6 +90,10 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the window opens as
     // the workbench's tools sit in the side bar, under its places, each with its name (6 Dec 2026, "1 · Tidy")
     expect(await p.js(`document.getElementById('body').getBoundingClientRect().width > 1300 && document.querySelector('.wbx-act').parentElement.id === 'rail'`)).toBe(true);
     expect(await p.js(`[...document.querySelectorAll('.wbx-act button')].slice(0, 3).map((b) => [b.dataset.name, getComputedStyle(b, '::after').content])`)).toEqual([['Files', '"Files"'], ['Search', '"Search"'], ['Source control', '"Source control"']]);
+    // every name whole in its room (in the page's own font), and Source control's count on its icon's corner, not taking the
+    // name's room (6 Dec 2026, the real app: "Source c… 1" and "Run and deb…" at 150 px)
+    expect(await p.until(`Boolean(document.querySelector('#rail .wbx-badge'))`)).toBe(true);
+    expect(await p.js(`(() => { const c = document.createElement('canvas').getContext('2d'); const cut = [...document.querySelectorAll('#rail > .wbx-act button')].filter((b) => { const st = getComputedStyle(b); c.font = st.fontSize + ' ' + st.fontFamily; const room = b.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - b.querySelector('span').getBoundingClientRect().width - parseFloat(st.columnGap); return c.measureText(b.dataset.name).width > room; }).map((b) => b.dataset.name); const i = document.querySelector('#rail .wbx-badge').closest('button').querySelector('span').getBoundingClientRect(), r = document.querySelector('#rail .wbx-badge').getBoundingClientRect(); return { cut, onIcon: r.left < i.right + 4 && r.right > i.left }; })()`)).toEqual({ cut: [], onIcon: true });
     expect(await p.js(`document.getElementById('convo').textContent.includes('never a negative price')`)).toBe(true);
     // Files: the folder's own entries, folders first; a file opens in the editor part, coloured, as a tab
     await p.click('.wbx-act button');
