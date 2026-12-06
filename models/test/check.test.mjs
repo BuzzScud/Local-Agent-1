@@ -200,7 +200,7 @@ test('an email address is one someone reads mail at: not a package at a version,
   for (const a of [at('ink', '7.1.1.patch'), at('react', '19.3.0'), at('n', 'AGENTS-DETAILS.md'), at('logo', '2x.png'), at('ann', 'x.io'), at('u1', 'x.com'), at('a', 'b.co'),
     at('someone', 'example.com'), at('git', 'github.com'), at('1234+name', 'users.noreply.github.com'), at('noreply', 'anthropic.com')])
     expect([a, realMail(a)]).toEqual([a, false]);
-  for (const a of [at('jane.doe', 'gmail.com'), at('dev', 'company.io'), at('first.last', 'university.edu')])
+  for (const a of [at('jane.doe', 'gmail.com'), at('dev', 'company.io'), at('first.last', 'university.edu'), at('info', 'shop.md')])
     expect([a, realMail(a)]).toEqual([a, true]);
 });
 

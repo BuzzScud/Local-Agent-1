@@ -276,9 +276,10 @@ const madeUpMail = (a) => /@(?:[a-z0-9-]+\.)*example\.(?:com|net|org)$|\.(?:test
 // What only has an address's shape (6 Dec 2026: every check said "email addresses" for a package at its version and a
 // file named after an @): ink@7.1.1.patch, react@19.3.0, @AGENTS-DETAILS.md after a letter, a picture or a script by name.
 // And the addresses someone really reads mail at that are public on purpose, with the stand-ins x.com and x.io of the tests.
-const NOT_MAIL = /@\d+(?:\.\d+)+(?:[.-][\w.-]*)?$|\.(?:png|jpg|svg|mjs|js|md|html|json|patch)$/i;
+// (.md is also a country's domain, so a name ending in it is a file only when it has capitals: n@AGENTS-DETAILS.md.)
+const NOT_MAIL = /@\d+(?:\.\d+)+(?:[.-][\w.-]*)?$|\.(?:png|jpg|svg|mjs|js|html|json|patch)$/i, FILE_MD = /@[^@]*[A-Z][^@]*\.md$/;
 const KNOWN_MAIL = /@(?:example\.com|x\.com|x\.io|users\.noreply\.github\.com|anthropic\.com)$|^git@github\.com$/;
-export const realMail = (a) => !KNOWN_MAIL.test(a) && !madeUpMail(a) && !NOT_MAIL.test(a);
+export const realMail = (a) => !KNOWN_MAIL.test(a) && !madeUpMail(a) && !NOT_MAIL.test(a) && !FILE_MD.test(a);
 
 function secretsInFiles({ files }) {
   const hits = [], paths = [], mail = new Set();
