@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { findSecrets, looksMadeUp, riskyName, hostsIn, newHosts, listensWide, buildsCode, unusedFiles, isShipped, publicAddresses, KNOWN_ADDRESSES, visibility, localCopyDiff, suiteEnv, namedModelFiles, bigFiles, unusedCode, READ_LINES, READ_TOKENS, HAND_RUN, flakyTests, FLAKY_DAYS } from '../evals/tools/check.mjs';
+import { findSecrets, looksMadeUp, realMail, riskyName, hostsIn, newHosts, listensWide, buildsCode, unusedFiles, isShipped, publicAddresses, KNOWN_ADDRESSES, visibility, localCopyDiff, suiteEnv, namedModelFiles, bigFiles, unusedCode, READ_LINES, READ_TOKENS, HAND_RUN, flakyTests, FLAKY_DAYS } from '../evals/tools/check.mjs';
 
 const real = 'Zk3vQ9xT7mB2nL5cR8wY1dF6hJ4s';
 const what = (text) => findSecrets(text).map((s) => s.what);
@@ -189,6 +189,19 @@ test('code nothing uses, by whole words: an export only its file uses, a name us
   expect(unusedCode(dir, files).exports).toEqual(['terminal/src/a.mjs: mine']);
   // A script run by hand is left alone on purpose.
   expect(HAND_RUN).toContain('models/evals/tools/long-task-page.mjs');
+  expect(HAND_RUN).toContain('models/evals/tools/maps-leftovers.mjs');
+});
+
+// 6 Dec 2026: "email addresses: ink@7.1.1.patch in AGENTS-DETAILS.md, …" stood in every check. A package at its version
+// and a file named after an @ have an address's shape and are none. The real ones here are put together from two halves,
+// so this file holds no address for the check to find.
+test('an email address is one someone reads mail at: not a package at a version, a file name or a stand-in of the tests', () => {
+  const at = (name, where) => [name, where].join('@');
+  for (const a of [at('ink', '7.1.1.patch'), at('react', '19.3.0'), at('n', 'AGENTS-DETAILS.md'), at('logo', '2x.png'), at('ann', 'x.io'), at('u1', 'x.com'), at('a', 'b.co'),
+    at('someone', 'example.com'), at('git', 'github.com'), at('1234+name', 'users.noreply.github.com'), at('noreply', 'anthropic.com')])
+    expect([a, realMail(a)]).toEqual([a, false]);
+  for (const a of [at('jane.doe', 'gmail.com'), at('dev', 'company.io'), at('first.last', 'university.edu')])
+    expect([a, realMail(a)]).toEqual([a, true]);
 });
 
 test('the tests that were flaky in the last days are a look line, most often first; none, or only older ones, is fine', () => {

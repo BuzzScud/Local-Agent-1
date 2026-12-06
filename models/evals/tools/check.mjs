@@ -167,7 +167,8 @@ export function bigFiles(dir, files) {
 }
 
 // Scripts run by hand that nothing names on purpose (a measurement, a results page).
-export const HAND_RUN = ['models/evals/tools/long-task-page.mjs', 'models/evals/bench/memory/second-time.mjs'];
+// maps-leftovers.mjs: counts (and with --delete removes) the old maps in the app's home, by hand, since 18 Oct 2026.
+export const HAND_RUN = ['models/evals/tools/long-task-page.mjs', 'models/evals/bench/memory/second-time.mjs', 'models/evals/tools/maps-leftovers.mjs'];
 // Frozen copies (practice projects, their answers) are not the app's code.
 const FROZEN = /\/(tasks|project|solution|fixtures|new28|work28)\/|^terminal\/demo-project\//;
 const DECLARED = /^(export\s+)?(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -272,6 +273,12 @@ async function whoCanRead({ offline }) {
 // Addresses no one can own: the example domains kept for docs and tests (with their
 // subdomains), and one-letter stand-ins such as a@b.co in a test's cases.
 const madeUpMail = (a) => /@(?:[a-z0-9-]+\.)*example\.(?:com|net|org)$|\.(?:test|example|invalid|localhost)$/i.test(a) || /^[a-z]@(?:[a-z]\.)+[a-z]{2,3}$/i.test(a);
+// What only has an address's shape (6 Dec 2026: every check said "email addresses" for a package at its version and a
+// file named after an @): ink@7.1.1.patch, react@19.3.0, @AGENTS-DETAILS.md after a letter, a picture or a script by name.
+// And the addresses someone really reads mail at that are public on purpose, with the stand-ins x.com and x.io of the tests.
+const NOT_MAIL = /@\d+(?:\.\d+)+(?:[.-][\w.-]*)?$|\.(?:png|jpg|svg|mjs|js|md|html|json|patch)$/i;
+const KNOWN_MAIL = /@(?:example\.com|x\.com|x\.io|users\.noreply\.github\.com|anthropic\.com)$|^git@github\.com$/;
+export const realMail = (a) => !KNOWN_MAIL.test(a) && !madeUpMail(a) && !NOT_MAIL.test(a);
 
 function secretsInFiles({ files }) {
   const hits = [], paths = [], mail = new Set();
@@ -284,7 +291,7 @@ function secretsInFiles({ files }) {
     const text = buf.toString('utf8');
     for (const s of findSecrets(text)) hits.push(`${f}:${s.line}  ${s.what} (${s.show})`);
     if (text.includes(`${me}/`)) paths.push(f);
-    for (const m of text.matchAll(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}\b/g)) if (!/@(example\.com|x\.com|users\.noreply\.github\.com|anthropic\.com)$|^git@github\.com$/.test(m[0]) && !madeUpMail(m[0]) && !/\.(png|jpg|svg|mjs|js)$/.test(m[0])) mail.add(`${m[0]} in ${f}`);
+    for (const m of text.matchAll(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}\b/g)) if (realMail(m[0])) mail.add(`${m[0]} in ${f}`);
   }
   if (hits.length) return wrong(`${hits.length} secret-looking value${hits.length > 1 ? 's' : ''} in the files`, few(hits, 8));
   const notes = [paths.length ? `your home folder's path is written in ${paths.length} file${paths.length > 1 ? 's' : ''} (fine while the repo is private): ${few(paths, 3).join(', ')}` : '',
