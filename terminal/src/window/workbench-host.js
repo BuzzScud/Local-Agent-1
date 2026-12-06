@@ -190,5 +190,6 @@
     saved = r?.state && typeof r.state === 'object' ? r.state : {};
     chatW = Number(saved.chatW) || null;
     window.WB = window.Workbench.mount(el, host, { onLayout: place });
+    window.placeAct?.(); // its tools into the side bar while that shows (ui.html)
   });
 })();

@@ -111,7 +111,7 @@
     function renderAct() {
       const changes = S.git?.files?.length ?? 0, vs = partViews();
       // v.run: a part's button that acts instead of opening a pane; its name and keys show on hover (the CSS's label)
-      const b = (id, name, title, badge, cls, v) => { const on = v?.on ? v.on() : S.view === id; return h('button', { type: 'button', class: on ? 'on' : '', 'aria-label': title, 'aria-pressed': String(Boolean(on)), onclick: () => (v?.run ? v.run() : setView(S.view === id ? null : id)) }, h('span', { html: I[name] }), badge ? h('span', { class: `wbx-badge ${cls ?? ''}` }, badge > 99 ? '99+' : badge) : null); };
+      const b = (id, name, title, badge, cls, v) => { const on = v?.on ? v.on() : S.view === id; return h('button', { type: 'button', class: on ? 'on' : '', 'aria-label': title, 'data-name': title.replace(/\s+(?:[⌘⇧⌃⌥]|Ctrl\+|Shift\+|Alt\+).*$/, ''), 'aria-pressed': String(Boolean(on)), onclick: () => (v?.run ? v.run() : setView(S.view === id ? null : id)) }, h('span', { html: I[name] }), badge ? h('span', { class: `wbx-badge ${cls ?? ''}` }, badge > 99 ? '99+' : badge) : null); };
       const pv = (v) => b(v.id, v.icon, v.title, v.badge?.(), v.badgeCls, v);
       put(act,
         b('files', 'files', `Files ${key('⇧', '⌘', 'E')}`), b('search', 'search', `Search ${key('⇧', '⌘', 'F')}`),

@@ -185,7 +185,8 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a stopped reply say
     expect(ends[1]).toContain('■Interrupted · What should Agentic Coder do instead?');
     expect(ends[1]).not.toContain(' for ');
     expect(ends[2]).toContain('Stopped at the step limit · 30s');
-    expect(await p.js(`document.querySelector('.hero .sub').textContent`)).toBe('Stand-in · manual');
+    // no header over a conversation (6 Dec 2026, "1 · Tidy"): the footer's button names the mode
+    expect(await p.js(`[document.getElementById('top').textContent, document.querySelector('.modes .modeb').textContent]`)).toEqual(['', 'manual: asks before each change ▾']);
     // While it works, a message sent waits for the next step, and the status line says so.
     await p.say({ ...base, live: { phase: 'working', turnStart: Date.now(), tokens: 3 }, queued: 'also check the README' });
     expect(await p.js(`document.getElementById('status').textContent`)).toContain('⏵ Queued: also check the README');
@@ -493,11 +494,12 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a model still loadi
     // A message typed meanwhile: queued, and says what it waits for
     await p.say({ ...at('loading'), queued: 'fix the tax rounding' });
     expect((await seen()).status).toContain('⏵ Queued: fix the tax rounding · sends once the model has loaded on the service');
-    // Loaded: Ready, and the size the service runs it at with its GPU
+    // Loaded: the size the service runs it at with its GPU, the pill's dot plain; home has no "Ready" row over the box
+    // (6 Dec 2026, "1 · Tidy": the greeting names the model), so nothing says it is still loading
     await p.say(at('on', { server: { loaded: true, size: 26.1e9, vram: 26.1e9, gpuPct: 100, until: null, ms: 40 } }));
     s = await seen();
-    expect(s).toMatchObject({ dot: 'dot', pill: 'ctx 2% of 256kGPU 26.1 GB', sub: `in ~/project · ${name} · ${where} · thinking on` });
-    expect(s.status.startsWith('Ready')).toBe(true);
+    expect(s).toMatchObject({ dot: 'dot', pill: 'ctx 2% of 256kGPU 26.1 GB', sub: `in ~/project · ${name} · ${where} · thinking on`, status: '' });
+    expect(await p.js(`document.getElementById('status').hidden`)).toBe(true);
     // A service that says neither the size nor the GPU's share (hearth's door, 25 Nov 2026: "GPU null%"): nothing for it
     await p.say(at('on', { server: { loaded: true, size: null, vram: null, gpuPct: null, until: null, ms: 40 } }));
     expect((await seen()).pill).toBe('ctx 2% of 256k');

@@ -87,7 +87,9 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the window opens as
   try {
     // as before: the conversation has the window, and the workbench is only its bar at the left edge
     expect(await p.state()).toMatchObject({ view: null, panel: null, main: false });
-    expect(await p.js(`document.getElementById('body').getBoundingClientRect().width > 1300 && document.querySelector('.wbx-act').getBoundingClientRect().width < 60`)).toBe(true);
+    // the workbench's tools sit in the side bar, under its places, each with its name (6 Dec 2026, "1 · Tidy")
+    expect(await p.js(`document.getElementById('body').getBoundingClientRect().width > 1300 && document.querySelector('.wbx-act').parentElement.id === 'rail'`)).toBe(true);
+    expect(await p.js(`[...document.querySelectorAll('.wbx-act button')].slice(0, 3).map((b) => [b.dataset.name, getComputedStyle(b, '::after').content])`)).toEqual([['Files', '"Files"'], ['Search', '"Search"'], ['Source control', '"Source control"']]);
     expect(await p.js(`document.getElementById('convo').textContent.includes('never a negative price')`)).toBe(true);
     // Files: the folder's own entries, folders first; a file opens in the editor part, coloured, as a tab
     await p.click('.wbx-act button');
@@ -106,6 +108,10 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the window opens as
     expect(await p.js(`document.querySelector('.wbx-side-b .wbx-row .tag.changed')?.textContent`)).toBe('•'); // src holds a change
     await p.click('.wbx-side-b .wbx-row', 'price.mjs');
     expect(await p.until(`window.WB.state().editor && Boolean(document.querySelector('.wbx-ed .monaco-editor'))`, 20_000)).toBe(true);
+    // beside an open file the side bar keeps only its icons (52 px), the tools still in it, and the footer of the narrower
+    // chat is fitted again: nothing in it runs past its right edge (6 Dec 2026, "1 · Tidy": it was cut, "claud… · Deskt")
+    expect(await p.until(`document.getElementById('rail').getBoundingClientRect().width === 52`)).toBe(true);
+    expect(await p.js(`(() => { const row = document.querySelector('.modes'); return { tools: document.querySelector('.wbx-act').parentElement.id, fits: row.scrollWidth <= row.clientWidth + 1, top: document.getElementById('top').textContent }; })()`)).toEqual({ tools: 'rail', fits: true, top: '' });
     expect(await p.until(`document.querySelectorAll('.wbx-ed .view-line span[class*="mtk"]').length > 4`)).toBe(true);
     // with a file open the editor has the room and the conversation a column on the right
     expect(await p.js(`(() => { const b = document.getElementById('body').getBoundingClientRect(), m = document.querySelector('.wbx-main').getBoundingClientRect(); return b.width < 720 && m.width > 400 && b.left >= m.right - 2; })()`)).toBe(true);
@@ -310,9 +316,10 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a chat width saved 
   try {
     await p.js(`window.WB.openFile('src/price.mjs')`);
     expect(await p.until(`document.getElementById('wbrow').classList.contains('ed')`)).toBe(true);
-    // a width from a wider window (the window here is 1500 px): the chat stops where the editor's 420 px begin
+    // a width from a wider window (the window here is 1500 px): the chat stops where the editor's 420 px begin, beside the
+    // side bar's 52 px of icons (6 Dec 2026, "1 · Tidy")
     await p.js(`document.getElementById('wbrow').style.setProperty('--chatw', '1400px')`);
-    expect(await p.js(`(() => { const b = document.getElementById('body').getBoundingClientRect(), w = document.getElementById('wb').getBoundingClientRect(); return { chat: Math.round(b.width), editor: Math.round(w.width), cut: getComputedStyle(document.getElementById('wb')).overflow }; })()`)).toEqual({ chat: 1080, editor: 420, cut: 'hidden' });
+    expect(await p.js(`(() => { const b = document.getElementById('body').getBoundingClientRect(), w = document.getElementById('wb').getBoundingClientRect(); return { chat: Math.round(b.width), editor: Math.round(w.width), cut: getComputedStyle(document.getElementById('wb')).overflow }; })()`)).toEqual({ chat: 1028, editor: 420, cut: 'hidden' });
     // a width that fits is kept as dragged
     await p.js(`document.getElementById('wbrow').style.setProperty('--chatw', '600px')`);
     expect(await p.js(`Math.round(document.getElementById('body').getBoundingClientRect().width)`)).toBe(600);

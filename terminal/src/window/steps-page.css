@@ -30,7 +30,7 @@
 .l7.think .ar { color: #6d6d74; font-style: italic; }
 /* what a step came to and how long it took, on the right and always in sight (4 Dec 2026, the owner's pick "times shown,
    not on hover"); a mark at the left of each line that opens, turned while it is open */
-.l7 .rs7 { margin-left: auto; padding-left: 12px; color: var(--faint); font-size: 12px; white-space: nowrap; flex-shrink: 0; }
+.l7 .rs7 { margin-left: auto; padding-left: 12px; color: var(--faint); font-size: 12px; white-space: nowrap; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* shrinks before the time is cut (6 Dec 2026) */
 .l7 .rs7:empty { padding-left: 0; }
 .l7 .du { width: 54px; padding-left: 8px; text-align: right; color: #6d6d74; font-size: 11px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .l7 .cv7 { width: 10px; flex-shrink: 0; margin-left: -4px; text-align: center; color: #5d5d64; font-size: 9px; transition: transform .15s ease; }
