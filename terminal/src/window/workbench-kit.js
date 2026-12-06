@@ -1,6 +1,7 @@
 // The workbench's small tools (27 Nov 2026), loaded before workbench.js and its parts, which take them from
-// window.WorkbenchKit: an element made in one call, a box's children set anew, how well typed letters fit a name, and
-// a colour of the page as numbers. Moved out of workbench.js so that file stays one a model can read whole.
+// window.WorkbenchKit: an element made in one call, a box's children set anew, how well typed letters fit a name, a
+// colour of the page as numbers, the small words, a pressed row and a dragged edge. Moved out of workbench.js so that
+// file stays one a model can read whole.
 (() => {
   const h = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
@@ -70,7 +71,30 @@
   }
   // VS Code's editor part's options in the page's type: the mono face the page sets, the minimap and wrap you chose.
   const edOpts = (root, S, opts) => ({ theme: 'wb', automaticLayout: true, fontSize: 13, lineHeight: 20, fontFamily: getComputedStyle(root).getPropertyValue('--wbx-mono').trim() || 'ui-monospace, Menlo, monospace', minimap: { enabled: S.minimap && !opts.narrow }, wordWrap: S.wrap ? 'on' : 'off', scrollBeyondLastLine: false, smoothScrolling: true, padding: { top: 8 }, fixedOverflowWidgets: true, tabSize: 2, renderWhitespace: 'selection', bracketPairColorization: { enabled: true }, stickyScroll: { enabled: true }, scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 } });
-  window.WorkbenchKit = { h, put, fuzzy, marked, colourOf, over, hex, theme, edOpts };
+  // The small words and two pieces every pane uses (6 Dec 2026, moved here as workbench.js had grown past what a model
+  // reads whole): this Mac or not, a file's name and folder, a count in words, a key as this computer shows it, a size.
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const base = (p) => p.slice(p.lastIndexOf('/') + 1);
+  const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const key = (...k) => (MAC ? k.join('') : k.map((x) => ({ '⌘': 'Ctrl+', '⇧': 'Shift+', '⌃': 'Ctrl+', '⌥': 'Alt+' })[x] ?? x).join(''));
+  const size = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n > 1e3 ? `${Math.round(n / 1e3)} KB` : `${n} bytes`);
+  // A row or a tab that is pressed like a button and holds small buttons of its own (a button may not hold buttons).
+  const press = (attrs, ...kids) => h('div', { role: 'button', tabindex: '0', ...attrs, onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); e.currentTarget.click(); } } }, ...kids);
+  // Dragging an edge: a pane's width or the panel's height. move(null) → where it is now; move(from, dx, dy) while it
+  // is dragged; done() when it is let go.
+  function grip(el, cls, move, done) {
+    const g = h('div', { class: `wbx-grip ${cls}` });
+    g.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('drag');
+      const x0 = e.clientX, y0 = e.clientY, from = move(null);
+      const on = (ev) => move(from, ev.clientX - x0, ev.clientY - y0);
+      const off = () => { g.classList.remove('drag'); g.removeEventListener('pointermove', on); g.removeEventListener('pointerup', off); done?.(); };
+      g.addEventListener('pointermove', on); g.addEventListener('pointerup', off);
+    });
+    el.append(g);
+  }
+  window.WorkbenchKit = { h, put, fuzzy, marked, colourOf, over, hex, theme, edOpts, MAC, press, base, dirOf, plural, key, size, grip };
 
   // The panel's buttons at the activity bar's foot (30 Nov 2026, the owner: "there are also 2 terminal buttons"): the bar
   // had a Terminal button (27 Nov: "can you add the terminal here?") and at its foot a panel button that opened the

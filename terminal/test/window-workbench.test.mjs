@@ -93,6 +93,14 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the window opens as
     await p.click('.wbx-act button');
     expect(await p.until(`document.querySelectorAll('.wbx-side-b .wbx-row').length === 2`)).toBe(true);
     expect(await p.js(`[...document.querySelectorAll('.wbx-side-b .wbx-row .nm')].map((e) => e.textContent)`)).toEqual(['src', 'README.md']);
+    // the pane's edge drags (the kit's grip, 6 Dec 2026): 60 px to the right is 60 px wider, it stays when let go, and it is kept
+    const edge = await p.js(`(() => { const g = document.querySelector('.wbx-side > .wbx-grip').getBoundingClientRect(); return { x: g.x + g.width / 2, y: g.y + 200, w: document.querySelector('.wbx-side').getBoundingClientRect().width }; })()`);
+    await p.on('Input.dispatchMouseEvent', { type: 'mouseMoved', x: edge.x, y: edge.y });
+    await p.on('Input.dispatchMouseEvent', { type: 'mousePressed', x: edge.x, y: edge.y, button: 'left', clickCount: 1 });
+    await p.on('Input.dispatchMouseEvent', { type: 'mouseMoved', x: edge.x + 60, y: edge.y, button: 'left', buttons: 1 });
+    await p.on('Input.dispatchMouseEvent', { type: 'mouseReleased', x: edge.x + 60, y: edge.y, button: 'left', clickCount: 1 });
+    expect(await p.js(`Math.round(document.querySelector('.wbx-side').getBoundingClientRect().width)`)).toBe(Math.round(edge.w) + 60);
+    expect(await p.js(`document.querySelector('.wbx-side > .wbx-grip').classList.contains('drag')`)).toBe(false);
     await p.click('.wbx-side-b .wbx-row', 'src');
     expect(await p.until(`document.querySelectorAll('.wbx-side-b .wbx-row').length === 4`)).toBe(true);
     expect(await p.js(`document.querySelector('.wbx-side-b .wbx-row .tag.changed')?.textContent`)).toBe('•'); // src holds a change

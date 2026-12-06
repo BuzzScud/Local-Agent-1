@@ -7,20 +7,13 @@
 // palette. With no editor part to load (host.monaco gives null) a file opens in a plain text box and everything else
 // works the same. No confirm() or alert(): a question is a bar over the editor or a line in the pane.
 (() => {
-  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  // the small tools every part uses (workbench-kit.js, loaded first): elements, a fuzzy match, the page's colours
-  const { h, put, fuzzy, marked, colourOf, over, hex } = window.WorkbenchKit;
+  // the small tools every part uses (workbench-kit.js, loaded first): elements, a fuzzy match, the page's colours, the
+  // small words (a file's name, its folder, a count, a key, a size), a row pressed like a button and a dragged edge
+  const { h, put, fuzzy, marked, colourOf, over, hex, MAC, press, base, dirOf, plural, key, size } = window.WorkbenchKit;
   // The icons are the page's own (window.WorkbenchIcons, or host.icons): a name → its drawing as HTML. The window brings
   // its set (workbench-icons.js); hearth brings the ones every hearth screen uses.
   let I = {};
   const icon = (name, cls) => h('span', { class: cls ?? 'ic', html: I[name] });
-  // A row or a tab that is pressed like a button and holds small buttons of its own (a button may not hold buttons).
-  const press = (attrs, ...kids) => h('div', { role: 'button', tabindex: '0', ...attrs, onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); e.currentTarget.click(); } } }, ...kids);
-  const base = (p) => p.slice(p.lastIndexOf('/') + 1);
-  const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
-  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-  const key = (...k) => (MAC ? k.join('') : k.map((x) => ({ '⌘': 'Ctrl+', '⇧': 'Shift+', '⌃': 'Ctrl+', '⌥': 'Alt+' })[x] ?? x).join(''));
-  const size = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n > 1e3 ? `${Math.round(n / 1e3)} KB` : `${n} bytes`);
 
 
   function mount(root, host, opts = {}) {
@@ -109,18 +102,8 @@
       if (S.view === 'files') renderSide();
     }
     function settle() { if (!touched.size) return; touched.clear(); if (S.view === 'files') renderSide(); }
-    // Dragging an edge: a pane's width or the panel's height.
-    function grip(el, cls, move, done) {
-      const g = h('div', { class: `wbx-grip ${cls}` });
-      g.addEventListener('pointerdown', (e) => {
-        e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('drag');
-        const x0 = e.clientX, y0 = e.clientY, from = move(null);
-        const on = (ev) => move(from, ev.clientX - x0, ev.clientY - y0);
-        const off = () => { g.classList.remove('drag'); g.removeEventListener('pointermove', on); g.removeEventListener('pointerup', off); done?.(); keep(); };
-        g.addEventListener('pointermove', on); g.addEventListener('pointerup', off);
-      });
-      el.append(g);
-    }
+    // Dragging an edge: a pane's width or the panel's height (the kit's grip), kept when it is let go.
+    const grip = (el, cls, move, done) => window.WorkbenchKit.grip(el, cls, move, () => { done?.(); keep(); });
     grip(side, '', (from, dx) => { if (from == null) return S.sideW; S.sideW = Math.max(180, Math.min(520, from + dx)); side.style.width = `${S.sideW}px`; }, () => opts.onLayout?.({ side: true, main: mainOpen() }));
     grip(panel, 'row', (from, _dx, dy) => { if (from == null) return S.panelH; S.panelH = Math.max(110, Math.min(Math.max(140, main.clientHeight - 120), from - dy)); panel.style.height = `${S.panelH}px`; }, () => S.term?.h?.fit?.());
 
