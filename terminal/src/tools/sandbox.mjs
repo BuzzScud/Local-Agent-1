@@ -21,7 +21,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { sshHint } from './ssh.mjs';
+import { sshHint, signHint } from './ssh.mjs';
 
 export const SANDBOX_EXEC = '/usr/bin/sandbox-exec';
 
@@ -128,6 +128,9 @@ export function sandboxProfile(root, { home = homedir(), readOnly = [], net = fa
       '(deny file-read-data (subpath "/Volumes"))',
       tools.length ? `(allow file-read-data ${paths(tools)})` : '',
       `(allow file-read-data file-write* ${paths([...writable, ...caches])})`,
+      // The public halves of ~/.ssh's keys, and nothing else there: a commit signed with an ssh key reads its own to ask
+      // the agent for it (ssh.mjs signingReady, 6 Dec 2026: every signed commit ended here at "Couldn't load public key").
+      `(allow file-read-data (regex #"^${reText(inHome('.ssh'))}/[^/]+\\.pub$"))`,
       // After the tools' allow, which takes in ~/.npmrc (an npm login token) and a door.key under an AGENTIC_HOME outside home: the
       // secrets Bypass keeps shut stay shut here too. Until 28 Nov 2026 (the tools audit) the stricter mode let a command cat
       // ~/.npmrc while Bypass refused it. npm still runs without reading it (tried).
@@ -191,6 +194,9 @@ export function fenceHint(output, { open = false, self = false, own = false, com
   // ssh says why it failed in its own words; the files hint below sent the model after the wrong cause.
   const ssh = sshHint(output, { open, command });
   if (ssh) return ssh;
+  // a commit that could not be signed: the agent lacks the key, which no command opens (ssh.mjs signingReady)
+  const sign = signHint(output);
+  if (sign) return sign;
   if (new RegExp(`operation not permitted: (?:${LAUNCHERS})\\b`, 'i').test(output)) {
     // In Bypass the app opens a page itself (outside.mjs, 5 Dec 2026): only open with one page, PDF, picture or address
     if (open) return '\n(Apps and scripts cannot be started from here. A page, a PDF, a picture or a web address opens with open and that one path or address alone, as its own command: open ~/Desktop/page.html, or open and a web address. No flags, no && before or after.)';

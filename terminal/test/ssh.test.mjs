@@ -4,12 +4,13 @@
 // login check that says how to go on, each way ssh fails says what to do or ask, and an agent with no key is
 // given the Keychain's. The addresses are the documentation range's; the ssh here is a stand-in on PATH.
 import { test, expect } from 'bun:test';
-import { mkdtempSync, writeFileSync, readFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, chmodSync, existsSync, mkdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 process.env.AGENTIC_HOME ??= mkdtempSync(join(tmpdir(), 'agentic-ssh-home-'));
 process.env.AGENTIC_MEMORY_SAVE = 'off';
-const { usesSsh, destOf, sshLogin, loginAnswer, sshHint, sshNamed, sshNote, keysReady, forgetKeys, LOGIN_CHECK } = await import('../src/tools/ssh.mjs');
+const { usesSsh, destOf, sshLogin, loginAnswer, sshHint, sshNamed, sshNote, keysReady, forgetKeys, signsWithGit, signingKey, signingReady, forgetSigning, signHint, LOGIN_CHECK } = await import('../src/tools/ssh.mjs');
 const { execute } = await import('../src/agent/tools.mjs');
 const { Agent } = await import('../src/agent/agent.mjs');
 const { systemPrompt } = await import('../src/agent/prompt.mjs');
@@ -97,6 +98,98 @@ test('an agent with no key is given the Keychain\'s, once; one that holds a key 
   expect(calls(0)).toEqual(['-l']);
   forgetKeys();
   expect(await keysReady({ sshAdd: stand(2) })).toBe(false); // off in the tests (test-env.mjs)
+});
+
+// A commit signed with an ssh key (6 Dec 2026, the owner: "fix the errors"): after a restart the agent had lost the
+// signing key, no command may open a key file, and the app's own commit ended at 'No private key found'. The app gives
+// the agent the key git's settings name before such a command runs. The ssh-add here is a stand-in; the key files are made up.
+test('which commands sign: a commit and the others that write one, not a look at the log', () => {
+  for (const c of ['git commit -m x', 'git -C ../other commit -F msg.txt -- a.mjs', 'npm test && git commit -am done', "sh -c 'git commit -m x'", 'git merge --no-ff topic', 'git pull', 'git rebase main', 'git cherry-pick abc1234', 'git revert HEAD', 'git am 0001.patch', 'git tag -s v1 -m v1'])
+    expect([c, signsWithGit(c)]).toEqual([c, true]);
+  for (const c of ['git log --grep commit', 'git status', 'git push origin main', 'git commit-graph verify', 'git diff', 'echo git committed', 'git taglist', 'cat commit.txt'])
+    expect([c, signsWithGit(c)]).toEqual([c, false]);
+});
+
+test('before a signed commit the agent is given the key git names: once when it lacks it, never when it holds it or commits are not signed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-sign-'));
+  const home = join(dir, 'home'), repo = join(dir, 'repo');
+  mkdirSync(join(home, '.ssh'), { recursive: true });
+  mkdirSync(repo);
+  writeFileSync(join(home, '.ssh', 'sign-key'), 'PRIVATE\n');
+  writeFileSync(join(home, '.ssh', 'sign-key.pub'), 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMadeUpKeyBody0123456789 me\n');
+  const git = (...a) => spawnSync('git', ['-C', repo, ...a], { encoding: 'utf8' });
+  git('init', '-q');
+  const set = (k, v) => git('config', k, v);
+  set('gpg.format', 'ssh'); set('user.signingkey', '~/.ssh/sign-key.pub'); set('commit.gpgsign', 'true'); set('tag.gpgsign', 'false');
+  // a stand-in ssh-add: -L lists what the "agent" holds (a file) and ends as told; anything else ends as told
+  const stand = (name, { held = '', list = held ? 0 : 1, add = 0 } = {}) => {
+    const file = join(dir, `ssh-add-${name}`);
+    writeFileSync(join(dir, `held-${name}`), held);
+    writeFileSync(file, `#!/bin/sh\necho "$@" >> ${JSON.stringify(join(dir, `calls-${name}`))}\nif [ "$1" = "-L" ]; then cat ${JSON.stringify(join(dir, `held-${name}`))}; exit ${list}; fi\nexit ${add}\n`);
+    chmodSync(file, 0o755);
+    return file;
+  };
+  const calls = (name) => (existsSync(join(dir, `calls-${name}`)) ? readFileSync(join(dir, `calls-${name}`), 'utf8').trim().split('\n') : []);
+  const key = join(home, '.ssh', 'sign-key');
+  expect(await signingKey(repo, { home })).toEqual({ key, pub: `${key}.pub` });
+  if (process.platform !== 'darwin') return;
+  const ready = (name, command = 'git commit -m x', more = {}) => signingReady(command, repo, { sshAdd: join(dir, `ssh-add-${name}`), on: true, home, ...more });
+  // the agent holds other keys, not this one: it is added, with the Keychain's passphrase when it has one
+  forgetSigning();
+  stand('lacks', { held: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAnotherKeyBody other\n' });
+  expect(await ready('lacks')).toBe(true);
+  expect(calls('lacks')).toEqual(['-L', `--apple-use-keychain ${key}`]);
+  // an agent with no key at all (the Mac restarted): the same
+  stand('empty');
+  expect(await ready('empty')).toBe(true);
+  expect(calls('empty')).toEqual(['-L', `--apple-use-keychain ${key}`]);
+  // it holds the key already, whatever comment it has there: nothing is added
+  stand('holds', { held: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAnotherKeyBody other\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMadeUpKeyBody0123456789 another comment\n' });
+  expect(await ready('holds')).toBe(false);
+  expect(calls('holds')).toEqual(['-L']);
+  // no agent to give it to, a command that signs nothing, and the tests' own switch (test-env.mjs): nothing is run
+  stand('none', { list: 2 });
+  expect(await ready('none')).toBe(false);
+  expect(calls('none')).toEqual(['-L']);
+  stand('other');
+  expect(await ready('other', 'git status')).toBe(false);
+  expect(await signingReady('git commit -m x', repo, { sshAdd: join(dir, 'ssh-add-other'), home })).toBe(false);
+  expect(calls('other')).toEqual([]);
+  // a key the agent would not take (its passphrase is not in the Keychain) is asked for once per app, not at every commit
+  stand('locked', { add: 1 });
+  expect(await ready('locked')).toBe(false);
+  expect(await ready('locked')).toBe(false);
+  expect(calls('locked')).toEqual(['-L', `--apple-use-keychain ${key}`]);
+  forgetSigning();
+  // commits not signed, a key written out in the settings, or a key file that is not there: git's own business
+  set('commit.gpgsign', 'false');
+  expect(await signingKey(repo, { home })).toBe(null);
+  expect(await signingKey(repo, { home, tag: true })).toBe(null);
+  set('tag.gpgsign', 'true');
+  expect(await signingKey(repo, { home, tag: true })).toEqual({ key, pub: `${key}.pub` });
+  stand('tag');
+  expect(await ready('tag', 'git commit -m x')).toBe(false);
+  expect(await ready('tag', 'git tag -s v1 -m v1')).toBe(true);
+  set('commit.gpgsign', 'true');
+  set('user.signingkey', 'key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMadeUpKeyBody0123456789');
+  expect(await signingKey(repo, { home })).toBe(null);
+  set('user.signingkey', '~/.ssh/gone.pub');
+  expect(await signingKey(repo, { home })).toBe(null);
+  set('user.signingkey', '~/.ssh/sign-key'); set('gpg.format', 'openpgp');
+  expect(await signingKey(repo, { home })).toBe(null);
+});
+
+test('a commit that still could not be signed says why and what to ask, and never to turn signing off', () => {
+  const home = '/Users/someone';
+  const lacks = signHint('error: No private key found for "/Users/someone/.ssh/git-signing-ed25519"?\n\nfatal: failed to write commit object\n', { home });
+  expect(lacks).toContain('ssh-add --apple-use-keychain ~/.ssh/git-signing-ed25519)');
+  expect(lacks).toContain('do not turn signing off');
+  expect(lacks).toContain('Never ask for the passphrase');
+  const pub = signHint("error: Couldn't load public key /Users/someone/keys/sign.pub: No such file or directory?\n\nfatal: failed to write commit object\n", { home });
+  expect(pub).toContain("could not read that key's public half, ~/keys/sign.pub.");
+  expect(pub).not.toContain('ssh-add');
+  expect(signHint('On branch main\nnothing to commit, working tree clean\n', { home })).toBe('');
+  expect(signHint("error: Couldn't load public key /x/y.pub: No such file or directory\n", { home })).toBe(''); // not a commit's failure
 });
 
 // The Bash tool with a stand-in ssh on PATH: what it was given, and what the model is told.

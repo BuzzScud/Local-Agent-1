@@ -1611,6 +1611,19 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   server); `loginAnswer` (who and where, and that every command goes through `ssh <server> '<command>'`); `sshHint`
   (fenceHint asks it first: closed outside Bypass, a changed server key, a server never seen, a locked key, a
   password, a refused key, an unknown name, no answer, each with what to do or what to Ask, never a password).
+- **A signed commit** (`tools/ssh.mjs` `signingReady`, 6 Dec 2026, the owner: "fix the errors"): git signs a commit
+  through ssh-keygen (gpg.format ssh, commit.gpgsign), which asks the ssh agent for the key and opens the key's file only
+  when the agent lacks it. After a restart the agent had lost the key (one with no passphrase is not in the Keychain, so
+  `--apple-load-keychain` never brings it back), no command opens a key file, and the app's own commit ended at
+  'No private key found for "…"' and "failed to write commit object": it handed the owner five commands to paste.
+  Before a command that writes a commit or a tag (`signsWithGit`: commit, merge, pull, rebase, cherry-pick, revert,
+  am, tag) the app gives the agent the one key git's settings name (`signingKey`: a file in user.signingkey, not a key
+  written out there), with `ssh-add --apple-use-keychain`, never asking for anything; an agent that holds it already is
+  left alone, and a key it would not take is tried once per app. `signHint` (fenceHint asks it first) tells the two
+  failures apart: the agent lacks the key (what the user types once), or git could not read the public half. The
+  normal fence reads `~/.ssh/*.pub` too, and nothing else there: every signed commit outside Bypass had ended at
+  "Couldn't load public key". Tried for real through `runCommand` in a scratch repo, both fences: refused before, a
+  good signature after. `AGENTIC_SSH_KEYS=off` in the tests, as for `keysReady`.
 - **The note** (`agent-said.mjs` `SSH_OPEN` in BYPASS_OPEN and SELF_OPEN): ssh, scp and rsync log in with this Mac's
   saved keys; what stays refused is opening secret files yourself; a git push asks first (the note had said refused).
 - **A request that names a server** (`sshNamed`: `ssh user@host` or an address, not "ssh into it") carries a line

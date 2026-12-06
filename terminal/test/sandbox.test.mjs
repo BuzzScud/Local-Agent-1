@@ -87,6 +87,10 @@ test.if(process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec'))('t
   expect(run(`echo x >> ${JSON.stringify(join(ssh, 'known_hosts'))}`).status).not.toBe(0);
   expect(readFileSync(join(ssh, 'known_hosts'), 'utf8')).toBe('known_hosts\n');
   expect(run(`cat ${JSON.stringify(join(ssh, 'config'))}`, false).stdout).toBe(''); // outside Bypass the home is closed
+  // but for a key's public half, which a signed commit reads to ask the agent for its key (6 Dec 2026): never the key
+  expect(run(`cat ${JSON.stringify(join(ssh, 'id_ed25519.pub'))}`, false).stdout).toBe('id_ed25519.pub\n');
+  for (const f of ['id_ed25519', 'deploy_key', 'known_hosts', 'config.d/work']) expect([f, run(`cat ${JSON.stringify(join(ssh, f))}`, false).stdout]).toEqual([f, '']);
+  expect(run(`echo x >> ${JSON.stringify(join(ssh, 'id_ed25519.pub'))}`, false).status).not.toBe(0);
 });
 
 // The audit of 18 Nov 2026: the normal fence let a command write to system folders, and Bypass kept the door's key

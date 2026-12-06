@@ -11,9 +11,12 @@
 // - a bare `ssh <server>` is a login check: commands get no keyboard here, so it would log in and out
 //   again at once, printing the welcome text, and the model took its next command for one on the server
 //   (sshLogin, loginAnswer);
-// - each way ssh fails says what to do, or what to ask the user (sshHint).
+// - each way ssh fails says what to do, or what to ask the user (sshHint);
+// - a commit that signs with an ssh key finds that key in the agent too (signingReady, signHint, 6 Dec 2026).
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
 import { splitCommand } from '../agent/command-words.mjs';
 
 // The word anywhere, so `timeout 20 ssh …` and `sh -c 'ssh …'` count too; a grep for the word costs one
@@ -176,8 +179,8 @@ export function sshHint(output, { open = false, command = '' } = {}) {
 const SSH_ADD = '/usr/bin/ssh-add';
 let tried = false;
 export const forgetKeys = () => { tried = false; };
-const exitOf = (file, args) => new Promise((done) => {
-  const child = spawn(file, args, { stdio: 'ignore' });
+const exitOf = (file, args, env = process.env) => new Promise((done) => {
+  const child = spawn(file, args, { stdio: 'ignore', env });
   const timer = setTimeout(() => { child.kill('SIGKILL'); done(null); }, 5000);
   child.on('error', () => { clearTimeout(timer); done(null); });
   child.on('exit', (code) => { clearTimeout(timer); done(code); });
@@ -187,4 +190,73 @@ export async function keysReady({ sshAdd = SSH_ADD, on = process.env.AGENTIC_SSH
   if ((await exitOf(sshAdd, ['-l'])) !== 1) return false; // 0: it holds a key; 2: no agent to give one to
   tried = true;
   return (await exitOf(sshAdd, ['--apple-load-keychain'])) === 0;
+}
+
+// ---- a commit signed with an ssh key ---------------------------------------------------------------------------------
+// git signs a commit through ssh-keygen (gpg.format ssh, commit.gpgsign), which asks this Mac's ssh agent for the key
+// and opens the key file only when the agent does not hold it. No command here opens a key file, so once the agent had
+// lost the key (the Mac restarted; a key with no passphrase is not one --apple-load-keychain brings back) every commit
+// ended at 'No private key found for "…/.ssh/<key>"' and "failed to write commit object" (6 Dec 2026, the owner: "fix
+// the errors": the app had built a change, could not commit it, and handed them five commands to paste instead).
+// Before such a command runs, the app gives the agent that one key itself: the file git's own settings name, added
+// with ssh-add as the user's Terminal would, never asking for anything. It runs nothing of the model's, and the key's
+// file stays closed to every command. A key whose passphrase is not in the Keychain stays out; signHint says what to do.
+const GIT_SIGNS = /(?:^|[\s;&|(`'"])git(?:\s+(?:-[cC]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+(?:commit|merge|pull|rebase|cherry-pick|revert|am|tag)(?=[\s;&|)`'"]|$)/;
+export const signsWithGit = (command) => GIT_SIGNS.test(String(command ?? ''));
+
+const outOf = (file, args, { cwd } = {}) => new Promise((done) => {
+  let out = '';
+  let child;
+  try { child = spawn(file, args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { done({ code: null, out }); return; }
+  const timer = setTimeout(() => { child.kill('SIGKILL'); done({ code: null, out }); }, 5000);
+  child.stdout.on('data', (d) => { if (out.length < 1e6) out += d; });
+  child.on('error', () => { clearTimeout(timer); done({ code: null, out }); });
+  child.on('close', (code) => { clearTimeout(timer); done({ code, out }); });
+});
+const YES = /^(?:true|yes|on|1)$/i;
+// The key a commit in this folder signs with, from git's own settings: { key, pub } (the key's file and its public
+// half), or null when commits are not signed with an ssh key kept in a file. tag: a tag's switch (tag.gpgsign) counts too.
+export async function signingKey(cwd, { home = homedir(), git = 'git', tag = false } = {}) {
+  const r = await outOf(git, ['config', '--get-regexp', '^(gpg\\.format|user\\.signingkey|commit\\.gpgsign|tag\\.gpgsign)$'], { cwd });
+  if (r.code !== 0) return null;
+  const set = {};
+  for (const l of r.out.split('\n')) { const at = l.indexOf(' '); if (at > 0) set[l.slice(0, at).toLowerCase()] = l.slice(at + 1).trim(); } // the last one wins, as in git
+  if (set['gpg.format'] !== 'ssh' || !(YES.test(set['commit.gpgsign'] ?? '') || (tag && YES.test(set['tag.gpgsign'] ?? '')))) return null;
+  const named = set['user.signingkey'] ?? '';
+  if (!named || /^(?:key::|ssh-|ecdsa-|sk-)/.test(named) || /^~[^/]/.test(named)) return null; // a key written out in the settings has no file to add
+  const file = named === '~' ? home : named.startsWith('~/') ? join(home, named.slice(2)) : isAbsolute(named) ? named : resolve(cwd ?? '.', named);
+  const key = file.replace(/\.pub$/, '');
+  try { if (!statSync(key).isFile()) return null; } catch { return null; }
+  return { key, pub: `${key}.pub` };
+}
+// The key itself (the second word of a public key's line), to tell one key from another whatever their comments say.
+const keyBody = (line) => /^\s*(?:ssh-|ecdsa-|sk-)\S+\s+(\S+)/.exec(String(line ?? ''))?.[1] ?? null;
+const notAdded = new Set(); // keys the agent would not take (a passphrase that is not in the Keychain): asked once per app
+export const forgetSigning = () => notAdded.clear();
+// → true when the agent was given the key just now; false when it holds it already, needs none, or could not be given it.
+export async function signingReady(command, cwd, { sshAdd = SSH_ADD, on = process.env.AGENTIC_SSH_KEYS !== 'off', home = homedir(), git = 'git' } = {}) {
+  if (!on || process.platform !== 'darwin' || !signsWithGit(command) || !existsSync(sshAdd)) return false;
+  const k = await signingKey(cwd, { home, git, tag: /\btag\b/.test(String(command)) });
+  if (!k || notAdded.has(k.key)) return false;
+  const held = await outOf(sshAdd, ['-L']);
+  if (held.code !== 0 && held.code !== 1) return false; // 2: no agent to give it to
+  let mine = null;
+  try { mine = keyBody(readFileSync(k.pub, 'utf8')); } catch {}
+  if (mine && held.code === 0 && held.out.split('\n').some((l) => keyBody(l) === mine)) return false;
+  // the Keychain's passphrase when the key has one saved there; with none saved it fails at once (no keyboard, no prompt)
+  if ((await exitOf(sshAdd, ['--apple-use-keychain', k.key], { ...process.env, SSH_ASKPASS_REQUIRE: 'never' })) === 0) return true;
+  notAdded.add(k.key);
+  return false;
+}
+// What the model is told when a commit still could not be signed (sandbox.mjs fenceHint asks it first): the agent
+// does not hold the key, or git could not read the key's public half.
+export function signHint(output, { home = homedir() } = {}) {
+  const out = String(output ?? '');
+  const short = (p) => (p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p);
+  const off = 'do not turn signing off (no --no-gpg-sign, no -c commit.gpgsign=false)';
+  const key = /No private key found for (?:public key )?"([^"\n]+)"/.exec(out);
+  if (key) return `\n(The commit was not made: it is signed with an ssh key, this Mac's ssh agent does not hold that key, and commands here may not open key files. Agentic Coder gives the agent the key itself when it can; this one it could not, so it likely needs its passphrase. Never ask for the passphrase or the key, and ${off}. Ask the user to run this once in their own Terminal, then run the commit again: ssh-add --apple-use-keychain ${short(key[1].replace(/\.pub$/, ''))})`;
+  const pub = /Couldn't load public key ([^\n]+?)(?:: [^\n:]*)?\??\s*$/m.exec(out);
+  if (pub && /failed to write (?:commit|tag) object/.test(out)) return `\n(The commit was not made: it is signed with an ssh key, and git could not read that key's public half, ${short(pub[1].trim())}. Commands here read only the public halves kept in ~/.ssh (a name ending in .pub). Tell the user exactly this, and ${off}: the file git's user.signingkey names is missing or kept somewhere else.)`;
+  return '';
 }

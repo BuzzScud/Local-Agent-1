@@ -13,7 +13,7 @@ import { outlineText } from '../tools/outline.mjs';
 import { diffLines } from '../tools/edit.mjs';
 import { runCommand } from '../tools/run.mjs';
 import { took } from '../tools/jobs.mjs';
-import { keysReady, loginAnswer, sshLogin, usesSsh } from '../tools/ssh.mjs';
+import { keysReady, loginAnswer, signingReady, sshLogin, usesSsh } from '../tools/ssh.mjs';
 import { listFiles, searchFiles } from '../tools/fs.mjs';
 import { hideBuilt, realBuilt } from './studio.mjs';
 import { readSkillPath, readSkills, readNearPath, readGuidePath, readGuides } from './prompt-files.mjs';
@@ -448,6 +448,8 @@ export async function execute(name, args, prepared, env) {
       // ssh logs in through this Mac's ssh agent (tools/ssh.mjs): one with no key yet gets the Keychain's
       // first, as the user's own first ssh would. A bare `ssh <server>` runs as a login check instead.
       if (open && usesSsh(args.command)) await keysReady();
+      // A commit signed with an ssh key signs through the agent too: one that lost the key (a restart) is given it first.
+      await signingReady(args.command, env.cwd);
       const login = sshLogin(args.command);
       // A long script typed in as a heredoc is saved as SCRIPTS/… too; SCRIPTS/… in a command is the
       // real folder, which the sandbox may read (scripts.mjs). The command itself runs as typed.
@@ -586,6 +588,7 @@ async function startJob(args, env, max) {
   const now = env.permissionsNow?.() ?? {};
   const open = now.mode === 'bypass' || runsGitPush(args.command);
   if (open && usesSsh(args.command)) await keysReady(); // a tunnel needs the key too (tools/ssh.mjs)
+  await signingReady(args.command, env.cwd); // and a commit its signing key
   // SCRIPTS/… is the real folder of saved scripts, which the sandbox may read (scripts.mjs).
   const scripts = usesScripts(args.command, env.cwd);
   const sandbox = open ? { open: true, self: Boolean(now.self), own: Boolean(now.own), tests: now.mode === 'bypass' && Boolean(now.rules?.testsOutside) } : scripts ? { readOnly: [scriptsDir()] } : null;
