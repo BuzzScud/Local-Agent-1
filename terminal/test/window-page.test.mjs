@@ -193,6 +193,26 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a stopped reply say
   } finally { await p.close(); }
 }, 60_000);
 
+// The new home and the conversation in boxes (5 Dec 2026, the owner's picks): the chat box between the greeting and the
+// quick starts, a quick start typing its words into it, the chats to pick up and this folder's facts; then your message
+// in a box, the model's answer in another, and a reply's steps in one box with a ✓ a row.
+test.skipIf(needs('chrome', findChrome))('in a real browser: the new home puts the chat box in the middle, a quick start types into it, and a reply\'s steps share one box', async () => {
+  const p = await openPage();
+  try {
+    const recent = [{ id: 'conv-tax', title: 'Fix the tax rounding in checkout', updated: new Date(Date.now() - 3 * 3600e3).toISOString(), turns: 4 }];
+    await p.say({ ...base, order: [], items: {}, hold: true, start: { model: 'Stand-in', cwd: '~/project', git: 'branch main, 2 changed files', recent, convs: 1, memory: { you: 5, project: 12 } } });
+    const home = await p.js(`(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { order: r('.home').bottom <= r('#pframe').top && r('#pframe').bottom <= r('.hstarts').top, starts: [...document.querySelectorAll('.hstart')].map((b) => b.textContent), chats: [...document.querySelectorAll('.hses .t')].map((e) => e.textContent), facts: [...document.querySelectorAll('.hfact')].map((e) => e.textContent), sideways: document.documentElement.scrollWidth > innerWidth }; })()`);
+    expect(home).toEqual({ order: true, starts: ['Fix a bug', 'Write tests', 'Refactor a file', 'Explain this project', 'Review my changes', 'Make a page'], chats: ['Fix the tax rounding in checkout'], facts: ['Gitmain2 changed files', 'Memory12 facts about this folder5 facts about you', 'Chats1 chat here⌘B lists them all'], sideways: false });
+    await p.click('.hstart', 1);
+    expect(p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('')).toBe('Write tests for ');
+    // the conversation: your message right, the answer left, each a box; the steps in one box, a ✓ a row
+    await p.say({ ...base, ...turnState(turnRaw(Date.now() - 60_000), false) });
+    const convo = await p.js(`(() => { const you = document.querySelector('.you').getBoundingClientRect(), c = document.getElementById('convo').getBoundingClientRect(); const boxes = [...document.querySelectorAll('#items > .ch7')].map((e) => getComputedStyle(e).backgroundColor); return { right: c.right - you.right < 30, home: document.getElementById('body').classList.contains('homepage'), oneBox: new Set(boxes).size === 1 && boxes.length > 0, marks: [...new Set([...document.querySelectorAll('#items .l7[data-r7] .b7')].map((b) => b.textContent))] }; })()`);
+    expect(convo).toEqual({ right: true, home: false, oneBox: true, marks: ['✓'] });
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
 // The bottom of the window (19 Nov 2026, the owner: "clean up the bottom area … hide all of the buttons in the bypass button
 // and if we want to change the mode, its a pop up menu"; their pick "A · Claude Code"): the prompt in a box with no paste
 // hint and an arrow for Send, one row under it with the mode as its only button, and a pop-up that picks a mode by a

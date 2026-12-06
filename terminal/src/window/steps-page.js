@@ -154,7 +154,7 @@
   function ccHtml(key, d, t0, name, arg, sub, cls) {
     const tip = [d.at && t0 ? mmss(d.at - t0) : '', d.ms != null ? dur(d.ms) : ''].filter(Boolean).join(' · ');
     const under = sub && below(d);
-    return '<div class="l7' + (cls ? ' ' + cls : '') + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + CHEV + '<span class="b7">' + (cls === 'app' ? '·' : '⏺') + '</span><span class="nm">' + esc(name) + '</span>' + (arg ? '<span class="ar">(' + esc(cut(arg, 220)) + ')</span>' : '') + '<span class="rs7">' + (under ? '' : rightOf(d, sub)) + '</span><span class="du">' + (d.ms != null ? dur(d.ms) : '') + '</span></div>'
+    return '<div class="l7' + (cls ? ' ' + cls : '') + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + CHEV + '<span class="b7">' + (cls === 'app' ? '·' : /\bbad\b/.test(cls ?? '') ? '✕' : '✓') + '</span><span class="nm">' + esc(name) + '</span>' + (arg ? '<span class="ar">(' + esc(cut(arg, 220)) + ')</span>' : '') + '<span class="rs7">' + (under ? '' : rightOf(d, sub)) + '</span><span class="du">' + (d.ms != null ? dur(d.ms) : '') + '</span></div>'
       + (under ? '<div class="sub7"><span class="k">⎿</span><span class="v">' + sub + '</span></div>' : '')
       + (opened.has(key) ? '<div class="det7">' + detailHtml(d) + '</div>' : '');
   }
@@ -173,7 +173,7 @@
     const inner = opened.has(key) ? '<div class="grp7">' + group.map(([k, d]) => { const [nm, ar] = ccOf(d); return '<div class="gl7" data-r7="' + esc(k) + '"><span class="nm">' + esc(nm) + '</span> <span class="ar">' + esc(cut(ar, 200)) + '</span></div>' + (opened.has(k) ? '<div class="det7">' + detailHtml(d) + '</div>' : ''); }).join('') + '</div>' : '';
     const hits = group.reduce((x, [, d]) => x + (d.k === 'search' ? d.count ?? 0 : 0), 0), read = group.reduce((x, [, d]) => x + (d.k === 'read' || d.k === 'same' ? d.lines ?? 0 : 0), 0);
     const came = [s ? many(hits, 'match', 'matches') : '', read ? plural(read, 'line') + ' read' : ''].filter(Boolean).join(' · ');
-    return [key, '<div class="l7 grp' + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '">' + CHEV + '<span class="b7">⏺</span><span class="nm">' + words[0].toUpperCase() + words.slice(1) + '</span><span class="rs7"><span class="dim">' + came + '</span></span><span class="du">' + (ms ? dur(ms) : '') + '</span></div>' + inner];
+    return [key, '<div class="l7 grp' + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '">' + CHEV + '<span class="b7">✓</span><span class="nm">' + words[0].toUpperCase() + words.slice(1) + '</span><span class="rs7"><span class="dim">' + came + '</span></span><span class="du">' + (ms ? dur(ms) : '') + '</span></div>' + inner];
   }
   // The step under way as a card (4 Dec 2026, the owner's pick "Inline card (Claude Code)", then "combine it at the chat
   // box"): its line says what it does and on what, and how long this step has taken; under it the words as the model

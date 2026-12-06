@@ -103,3 +103,24 @@
 @keyframes slide7 { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .enter7 { animation: slide7 .32s cubic-bezier(.2, .8, .25, 1) both; }
 .s7.enter7 { animation-duration: .26s; }
+/* A reply's steps in ONE box with clean rows (5 Dec 2026, the owner's pick: "combine it into 1 box but make the rows
+   cleaner"). Its bar is the box's top, each part a stretch inside it with a line between, the last part closes it; a
+   row is a check, the tool's name, what it was on and what it came to, all on one line of the same height. */
+#items > .th8w { max-width: 1060px; margin-top: 10px; padding: 8px 8px 4px; background: var(--raise); border: 1px solid var(--hair); border-bottom: 0; border-radius: 12px 12px 0 0; }
+#items > .th8w .th8 { margin: 0; font-size: 12px; }
+#items > .ch7 { max-width: 1060px; margin: 0; padding: 4px 8px; background: var(--raise); border: 1px solid var(--hair); border-top: 0; border-bottom: 0; padding-top: 2px; padding-bottom: 2px; font: 13px/1.6 var(--sans); }
+#items > .ch7 + .ch7 { border-top: 1px solid var(--hair); }
+#items > .ch7:last-child, #items > .ch7:has(+ :not(.ch7)) { border-bottom: 1px solid var(--hair); border-radius: 0 0 12px 12px; margin-bottom: 8px; padding-bottom: 6px; }
+#items > .ch7 .hd7 { padding: 6px 8px; }
+#items > .ch7 .hd7 .ti { font-size: 13.5px; font-weight: 600; }
+#items > .ch7 .l7 { min-height: 26px; align-items: center; padding: 0 8px; border-radius: 7px; }
+#items > .ch7 .l7:hover { background: var(--raise2); }
+#items > .ch7 .l7.live:hover { background: transparent; }
+#items > .ch7 .l7 .b7 { color: var(--ok); font-size: 12px; }
+#items > .ch7 .l7.bad .b7 { color: var(--bad); }
+#items > .ch7 .l7.say .b7 { color: var(--text); }
+#items > .ch7 .l7 .nm { font-weight: 500; }
+#items > .ch7 .l7 .ar { font: 12px var(--mono); }
+#items > .ch7 .l7 .rs7 { color: var(--dim); font-size: 12.5px; }
+#items > .ch7 .sub7 { padding-left: 34px; font-size: 12.5px; }
+#items > .ch7 .det7 { margin-left: 34px; }

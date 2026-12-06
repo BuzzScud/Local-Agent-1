@@ -141,8 +141,22 @@ button { font: inherit; color: inherit; }
 .hero .name small { font: 400 13px var(--mono); color: var(--faint); margin-left: 6px; }
 .hero .sub { color: var(--dim); }
 .bot { image-rendering: pixelated; flex-shrink: 0; }
-.you { margin: 16px -22px 10px; padding: 7px 22px; background: #2a2a2e; font: 14px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; display: flex; gap: 10px; }
-.you .m { color: var(--dim); }
+/* The side bar of the app's places (5 Dec 2026, the owner's pick "the new home"): on a window 1000 px wide or more it
+   takes the title bar's Chats · New · Remote · Loops · Help, with their names always shown, and Memory and Settings. */
+.rail { display: none; position: fixed; left: 0; top: 90px; bottom: 0; width: 150px; z-index: 5; flex-direction: column; gap: 2px; padding: 12px 8px; background: #1b1b1e; border-right: 1px solid var(--hair); }
+.rail .brand { display: flex; align-items: center; gap: 8px; padding: 2px 8px 12px; font: 650 12.5px var(--sans); color: var(--text); white-space: nowrap; }
+.rail .brand .dot { width: 8px; height: 8px; }
+.rail button { height: 32px; border: 0; background: none; border-radius: 8px; display: flex; align-items: center; gap: 10px; padding: 0 8px; font: 13px var(--sans); color: var(--dim); cursor: pointer; text-align: left; white-space: nowrap; width: 100%; }
+.rail button:hover { background: var(--raise2); color: var(--text); }
+.rail button svg { flex-shrink: 0; }
+.rail button .k { margin-left: auto; font: 11px var(--mono); color: var(--label); }
+.rail .grow { flex: 1; }
+/* with a file open in the editor the room is the editor's: the side bar steps aside and the title bar's buttons come back */
+@media (min-width: 1000px) { body:not(:has(.wbrow.ed)) .rail { display: flex; } body:not(:has(.wbrow.ed)) .wbrow { margin-left: 150px; } body:not(:has(.wbrow.ed)) .tb .l > .bb, body:not(:has(.wbrow.ed)) .tb .l > .seg { display: none; } }
+/* Your message in a box of its own on the right, the model's answer in one on the left (5 Dec 2026, the owner's pick) */
+.you { margin: 16px 0 10px auto; width: fit-content; max-width: min(760px, 88%); padding: 8px 14px; background: var(--raise2); border-radius: 14px 14px 4px 14px; font: 14.5px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; display: flex; gap: 10px; }
+.you .m { display: none; }
+.you > div { min-width: 0; }
 .you .cards { color: var(--faint); font-size: 12px; margin-top: 3px; }
 /* pictures you attached: in a sent message, in the tray over the box, and full size on a click */
 .pic { display: inline-block; padding: 0; border: 1px solid var(--hair2); border-radius: 8px; background: #111113; overflow: hidden; cursor: zoom-in; line-height: 0; }
@@ -163,7 +177,9 @@ button { font: inherit; color: inherit; }
 .picfull { position: fixed; inset: 0; z-index: 20; background: rgba(8,8,10,.88); display: grid; place-items: center; padding: 32px; cursor: zoom-out; }
 .picfull img { max-width: 100%; max-height: calc(100vh - 80px); border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 .picfull .hint { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: var(--faint); font: 12px var(--mono); }
-.reply { font: 13px/1.6 var(--mono); color: #dcdce0; margin: 10px 0 8px 4px; max-width: 1060px; overflow-wrap: anywhere; }
+.reply { font: 14px/1.6 var(--sans); color: #dcdce0; margin: 10px 0 8px; width: fit-content; max-width: min(1060px, 100%); min-width: 0; padding: 9px 14px; background: var(--raise); border: 1px solid var(--hair); border-radius: 14px 14px 14px 4px; overflow-wrap: anywhere; }
+.reply > :last-child, .reply .rb > :last-child { margin-bottom: 0; }
+.reply pre, .reply code { font-family: var(--mono); font-size: 12.5px; }
 .reply p { margin: 0 0 9px; } .reply ul, .reply ol { margin: 0 0 9px; padding-left: 22px; } .reply li { margin: 2px 0; }
 .reply code { background: var(--raise2); border-radius: 4px; padding: 1px 5px; color: #e6e6ea; }
 .reply pre { background: var(--raise); border: 1px solid var(--hair); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 0 0 9px; }
@@ -331,9 +347,40 @@ button { font: inherit; color: inherit; }
 .panel .pi { cursor: pointer; border-radius: 4px; }
 .panel .pi:hover { background: rgba(255,255,255,.06); }
 .full { position: absolute; inset: 0; background: var(--win); overflow: auto; padding: 12px 22px; z-index: 3; }
-/* home: a new conversation */
-.home { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 100%; text-align: center; padding: 20px 0; }
-.home .ttl { font: 600 20px var(--sans); } .home .sub { color: var(--dim); }
+/* home: a new conversation (5 Dec 2026, the owner's pick "the new home"): the greeting, then the chat box in the middle
+   of the window, then quick starts, the chats to pick up and this folder (#homeafter); nothing scrolls on a big window */
+.home { display: flex; align-items: center; gap: 16px; text-align: left; padding: 0 2px 18px; }
+.home .ttl { font: 650 26px/1.2 var(--sans); letter-spacing: -.015em; color: var(--text); }
+.home .sub { color: var(--dim); font: 13px/1.5 var(--sans); margin-top: 4px; }
+.body.homepage { overflow-y: auto; padding-top: 24px; padding-bottom: 24px; row-gap: 0; }
+.body.homepage #modes { margin-top: 4px; }
+/* centred while it fits, from the top once it does not (never cut off above) */
+.body.homepage > .convo-wrap { margin-top: auto; } .body.homepage > #full { margin-bottom: auto; }
+.body.homepage #top.fill { min-height: 0; }
+.body.homepage > .convo-wrap { flex: none; }
+.body.homepage .convo { position: static; overflow: visible; padding: 0; -webkit-mask-image: none; mask-image: none; }
+.body.homepage > * { width: 100%; max-width: 860px; margin-left: auto; margin-right: auto; flex-shrink: 0; }
+.body.homepage .pframe.on { border-radius: 14px; background: var(--raise); box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+.body.homepage .pframe.on:focus-within { border-color: var(--accent-line); }
+.body.homepage .prompt { padding: 14px 14px 12px 18px; }
+.body.homepage .prompt .t { font: 17px/1.5 var(--sans); min-height: 78px; }
+.body.homepage #back { display: none; }
+#homeafter:empty { display: none; }
+.hstarts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.hstart { height: 32px; border: 1px solid var(--hair2); background: transparent; border-radius: 16px; padding: 0 14px; font: 13px var(--sans); color: var(--dim); cursor: pointer; white-space: nowrap; }
+.hstart:hover { background: var(--raise2); color: var(--text); }
+.hgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-top: 28px; align-items: start; }
+.hcard { background: var(--raise); border: 1px solid var(--hair); border-radius: 12px; padding: 12px 14px 6px; min-width: 0; font-family: var(--sans); }
+.hcard .hl { display: block; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--label); padding: 2px 4px 10px; }
+.hses { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; align-content: center; height: 54px; padding: 0 8px; border-top: 1px solid var(--hair); border-radius: 8px; cursor: pointer; }
+.hses:hover { background: var(--raise2); border-top-color: transparent; } .hses:hover + .hses { border-top-color: transparent; }
+.hses .t { font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hses .m { grid-column: 1; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hses .a { grid-column: 2; grid-row: 1 / span 2; font-size: 12px; color: var(--dim); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hfact { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 10px 4px; min-height: 54px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--text); }
+.hfact .k { color: var(--dim); font-size: 12px; } .hfact .v { min-width: 0; overflow-wrap: anywhere; } .hfact .v small { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }
+.hempty { padding: 14px 8px; border-top: 1px solid var(--hair); color: var(--dim); font-size: 13px; }
+@media (max-width: 760px) { .hgrid { grid-template-columns: minmax(0, 1fr); } }
 .lbl { font: 600 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--label); }
 .pick { display: grid; grid-template-columns: repeat(3, minmax(0, 250px)); gap: 10px; margin-top: 10px; }
 .card { background: var(--raise); border: 1px solid var(--hair); border-radius: 10px; padding: 11px 14px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
@@ -384,6 +431,7 @@ button:focus-visible, .row:focus-visible, .card:focus-visible { outline: 2px sol
 </style>
 </head>
 <body>
+<nav class="rail" id="rail" aria-label="Agentic Coder"></nav>
 <div class="tb" id="tb" data-tauri-drag-region>
   <div class="l" data-tauri-drag-region>
     <button class="bb" data-act="side" title="Chats ⌘B">ICON_SIDE<span class="tx">Chats</span><span class="k">⌘B</span></button>
@@ -415,6 +463,19 @@ const I = {
 const tb = document.getElementById('tb');
 tb.innerHTML = tb.innerHTML.replace('ICON_SIDE', I.side).replace('ICON_PLUS', I.plus).replace('ICON_REMOTE', I.remote).replace('ICON_LOOP', I.loop).replace('ICON_HELP', I.help).replace('ICON_GEAR', I.gear).replace('ICON_FOLDER', I.folder).replace('ICON_SEARCH', I.search);
 const body = document.getElementById('body'), side = document.getElementById('side'), drops = document.getElementById('drops');
+// The side bar (.rail): the same actions as the title bar's buttons it stands in for, and where the app's other places are.
+const rail = document.getElementById('rail');
+rail.innerHTML = '<div class="brand"><span class="dot" id="raildot"></span>Agentic Coder</div>'
+  + '<button data-act="newwin" title="New chat in a new window, this one keeps going ⌘N">' + I.plus + 'New chat<span class="k">⌘N</span></button>'
+  + '<button data-act="side" title="Chats ⌘B">' + I.side + 'Chats<span class="k">⌘B</span></button>'
+  + '<button data-run="/loop" title="Loops">' + I.loop + 'Loops</button>'
+  + '<button data-run="/remote" title="Remote">' + I.remote + 'Remote</button>'
+  + '<button data-run="/memory" title="Memory">' + svg('<path d="M4.5 2.5h7v11L8 11l-3.5 2.5z"/>') + 'Memory</button>'
+  + '<div class="grow"></div>'
+  + '<button data-run="/settings" title="Settings">' + I.gear + 'Settings</button>'
+  + '<button data-run="/help" title="Help">' + I.help + 'Help</button>';
+// it starts where the conversation does, under the title bar and the tabs
+function placeRail() { const r = document.getElementById('wbrow')?.getBoundingClientRect(); if (r) rail.style.top = Math.round(r.top) + 'px'; }
 
 // ---- the line to the app -----------------------------------------------------------------------------
 let ws = null;
@@ -791,11 +852,31 @@ function openModeMenu(on) {
   if (S.last && put('modes', modesHtml(S.last))) fitModes();
 }
 function pickMode(k) { openModeMenu(false); if (k && k !== S.last?.mode) send({ t: 'act', do: 'mode', mode: k }); }
+// The home page (5 Dec 2026, the owner's pick "the new home"): the greeting over the chat box, which sits in the middle;
+// under the box (homeAfterHtml) quick starts that type their words into it, the chats to pick up, and this folder.
 function homeHtml(st) {
-  const recent = (st.start?.recent ?? []).slice(0, 3);
-  return '<div class="home">' + bot('happy', 64) + '<div class="ttl">New conversation</div><div class="sub">in ' + esc(st.start?.cwd || st.cwdShort) + ' · ' + esc(st.start?.model || st.modelName) + (st.start?.effort ? ' · ' + esc(st.start.effort) : '') + '</div>'
-    + (recent.length ? '<div class="lbl" style="margin-top:18px">Pick up where you left off</div><div class="pick">' + recent.map((r) => '<div class="card" data-resume="' + esc(r.id) + '"><span class="lbl">' + esc(ago(r.updated)) + ' ago · ' + plural(r.turns || 0, 'message') + '</span><span class="val">' + esc(r.title) + '</span></div>').join('') + '</div>' : '')
-    + '<div class="sub" style="margin-top:14px;font-size:12px;color:var(--faint)">Type below to start · / for commands · @ for files</div></div>';
+  const h = new Date().getHours();
+  return '<div class="home">' + bot('happy', 56) + '<div><div class="ttl">' + (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + '</div><div class="sub">in ' + esc(st.start?.cwd || st.cwdShort) + ' · ' + esc(st.start?.model || st.modelName) + (st.start?.effort ? ' · ' + esc(st.start.effort) : '') + '</div></div></div>';
+}
+const HOME_STARTS = [['Fix a bug', 'Find and fix the bug where '], ['Write tests', 'Write tests for '], ['Refactor a file', 'Tidy up '], ['Explain this project', 'Give me a short tour of this project: what it does, how it runs, where things are.'], ['Review my changes', 'Review my uncommitted changes and list real problems, most serious first.'], ['Make a page', 'Make one page that shows ']];
+// gitSummary (prompt.mjs): "branch main, no uncommitted changes" or "branch main, 3 changed files"
+function gitFact(git) {
+  const m = /^branch (\S+), (.*)$/.exec(String(git ?? ''));
+  if (!m) return ['Not a git folder', 'Nothing to show'];
+  return [m[1], m[2] === 'no uncommitted changes' ? 'Nothing to commit' : m[2].replace(/^./, (c) => c.toUpperCase())];
+}
+function homeAfterHtml(st) {
+  const s = st.start ?? {}, recent = (s.recent ?? []).slice(0, 5), [branch, changes] = gitFact(s.git);
+  const rows = recent.length ? recent.map((r) => '<div class="hses" tabindex="0" role="button" data-resume="' + esc(r.id) + '"><span class="t">' + esc(r.title || 'Untitled chat') + '</span><span class="m">' + plural(r.turns || 0, 'message') + '</span><span class="a">' + (r.updated ? esc(ago(r.updated)) + ' ago' : '—') + '</span></div>').join('')
+    : '<div class="hempty">No chats in this folder yet: type in the box above to start one.</div>';
+  const mem = s.memory ? plural(s.memory.project ?? 0, 'fact') + ' about this folder' : 'Off';
+  const convs = s.convs ?? (s.recent ?? []).length;
+  return '<div class="hstarts">' + HOME_STARTS.map(([l], i) => '<button class="hstart" data-start="' + i + '">' + esc(l) + '</button>').join('') + '</div>'
+    + '<div class="hgrid"><div class="hcard"><span class="hl">Pick up where you left off</span>' + rows + '</div>'
+    + '<div class="hcard"><span class="hl">This folder</span>'
+    + '<div class="hfact"><span class="k">Git</span><span class="v">' + esc(branch) + '<small>' + esc(changes) + '</small></span></div>'
+    + '<div class="hfact"><span class="k">Memory</span><span class="v">' + esc(mem) + '<small>' + (s.memory ? plural(s.memory.you ?? 0, 'fact') + ' about you' : 'Nothing is remembered') + '</small></span></div>'
+    + '<div class="hfact"><span class="k">Chats</span><span class="v">' + plural(convs, 'chat') + ' here<small>⌘B lists them all</small></span></div></div></div>';
 }
 // ---- the pill beside the model (12 Oct 2026, the owner's pick "2 · Gauge + card") --------------------------------
 // On the Claude API, "paused" at the cap and nothing else (no "$ left" since 19 Nov 2026, usagePill), the numbers
@@ -1049,7 +1130,7 @@ function frameOf(kind, html) {
   if (kind !== 'main') { parts.frame = html; body.innerHTML = html; return; }
   body.innerHTML = '<div class="convo-wrap"><div class="convo" id="convo"><div id="top"></div><div id="items"></div><div id="live"></div></div>'
     + '<button class="back" id="back" data-act="latest" hidden>Jump to the latest</button></div>'
-    + '<div id="trayat"></div><div id="menuat"></div><div class="pframe" id="pframe"><div class="status" id="status"></div><div id="bottom"></div></div><div id="modes"></div><div id="full"></div>';
+    + '<div id="trayat"></div><div id="menuat"></div><div class="pframe" id="pframe"><div class="status" id="status"></div><div id="bottom"></div></div><div id="modes"></div><div id="homeafter"></div><div id="full"></div>';
   document.getElementById('convo').addEventListener('scroll', backButton, { passive: true });
 }
 // The items in order, each element made again only when its item (or what sits beside it, which decides a task row's
@@ -1104,6 +1185,9 @@ function render() {
   const home = st.hold && !all.some((v) => v.t === 'user');
   const top = document.getElementById('top');
   top.className = home ? 'fill' : '';
+  body.classList.toggle('homepage', Boolean(home));
+  put('homeafter', home ? homeAfterHtml(st) : '');
+  document.getElementById('raildot').className = 'dot' + (dot ? ' ' + dot : '');
   put('top', home ? homeHtml(st) : '<div class="hero">' + bot(st.live?.phase === 'working' ? 'work' : 'ready', 56) + '<div><div class="name">Agentic Coder<small>v0.1</small></div><div class="sub">' + esc(connectedName(st)) + ' · ' + esc(st.mode === 'bypass' ? 'bypass permissions' : MODES.find(([k]) => k === st.mode)?.[1] ?? st.mode) + '</div><div class="sub">' + esc(st.cwdShort) + '</div></div></div>');
   // the conversation with its timeline (steps-page.js, 27 Oct 2026): the parts of each reply, the one under way among them
   tlDraw(home ? [] : all, home ? null : st, document.getElementById('items'));
@@ -1387,6 +1471,8 @@ document.addEventListener('click', (e) => {
   const tc = t.closest('[data-tabclose]'); if (tc) { closeTab(Number(tc.dataset.tabclose)); return; }
   const tg = t.closest('[data-tab]'); if (tg) { goTab(Number(tg.dataset.tab)); return; }
   const nw = t.closest('[data-newwin]'); if (nw) { newWindow(nw.dataset.newwin); return; }
+  // a quick start on the home page: its words typed into the empty chat box, to finish and send
+  const qs = t.closest('[data-start]'); if (qs) { const w = HOME_STARTS[Number(qs.dataset.start)]?.[1]; if (!w) return; if (S.last?.input?.value) { toast('Your prompt has text: send it or clear it first'); return; } keys(w); return; }
   const res = t.closest('[data-resume]'); if (res) { send({ t: 'act', do: 'resume', id: res.dataset.resume }); S.find = false; S.side = false; S.q = ''; renderDrops(); renderSide(); return; }
   const md_ = t.closest('[data-mode]'); if (md_) { pickMode(md_.dataset.mode); return; }
   if (t.closest(LIVE_TOGGLES)) return; // done on the press (liveToggle)
@@ -1410,7 +1496,8 @@ document.addEventListener('scroll', (e) => { const c = e.target; if (c?.id !== '
 // The pretend terminal is as wide as the conversation, so what the app draws itself fits the window.
 let fitTimer = null;
 function fit() { clearTimeout(fitTimer); fitTimer = setTimeout(() => { const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;font:13px var(--mono)'; probe.textContent = 'M'.repeat(100); document.body.append(probe); const cw = probe.getBoundingClientRect().width / 100; probe.remove(); send({ t: 'resize', cols: Math.floor(((document.getElementById('body')?.clientWidth || innerWidth) - 60) / cw), rows: Math.floor((innerHeight - 52) / 18) }); }, 150); }
-addEventListener('resize', () => { fit(); fitBar(); fitModes(); placeCard(); placeModeMenu(); });
+addEventListener('resize', () => { fit(); fitBar(); fitModes(); placeCard(); placeModeMenu(); placeRail(); });
+placeRail();
 connect();
 </script>
 <!--steps-page-->
