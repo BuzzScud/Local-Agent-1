@@ -30,4 +30,9 @@ jobs:
           git config --global user.email "ci@example.invalid"
           git config --global init.defaultBranch main
       - run: bun install --frozen-lockfile
-      - run: bun test --timeout 30000 ./terminal/test ./models/test
+      # The repo's own runner (6 Dec 2026): each test file in a bun test of its own, as `bun run test` does on a Mac.
+      # One bun test over both folders let the files share one process's settings and failed 38 tests, so no run here had
+      # been green since this file was added.
+      - run: bun run test
+        env:
+          AGENTIC_TEST_JOBS: '3'

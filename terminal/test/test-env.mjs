@@ -31,6 +31,11 @@ process.env.AGENTIC_HOME = process.env.AGENTIC_TEST_USE_HOME || process.env.AGEN
 // A FORCE_COLOR that asked for no colour (0, false) stays that wish, as NO_COLOR.
 if (/^(0|false)$/i.test(process.env.FORCE_COLOR ?? '')) process.env.NO_COLOR ??= '1';
 delete process.env.FORCE_COLOR;
+// No CI from the machine that runs the tests (6 Dec 2026): GitHub sets CI=true for every step, and an app a test starts
+// through the door or in the background inherits it, so Ink drew only its last frame and four door tests waited 30 s for
+// "? for shortcuts". The apps a test drives itself already run without it (pty.mjs withoutCi); now every one does, as
+// on a Mac. The runner (run-suite.mjs) still sees CI and records nothing there.
+for (const k of Object.keys(process.env)) if (k === 'CI' || k === 'CONTINUOUS_INTEGRATION' || k.startsWith('CI_')) delete process.env[k];
 // This process's run folder, its home inside it, goes when its tests are over, with every program still
 // running from it. A preload's afterAll runs once, after the last file's tests; under bun test the
 // process's 'exit' never fires. (A process that ends without it is cleaned by `bun run test`'s sweep.)
