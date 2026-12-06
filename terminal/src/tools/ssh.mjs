@@ -179,8 +179,10 @@ export function sshHint(output, { open = false, command = '' } = {}) {
 const SSH_ADD = '/usr/bin/ssh-add';
 let tried = false;
 export const forgetKeys = () => { tried = false; };
-const exitOf = (file, args, env = process.env) => new Promise((done) => {
-  const child = spawn(file, args, { stdio: 'ignore', env });
+// alone: in a session of its own, with no terminal it could ask on (a key with a passphrase not in the Keychain printed
+// "Enter passphrase for …" over the app's screen and waited 5 s for keys, 6 Dec 2026); it fails at once instead.
+const exitOf = (file, args, env = process.env, { alone = false } = {}) => new Promise((done) => {
+  const child = spawn(file, args, { stdio: 'ignore', env, detached: alone });
   const timer = setTimeout(() => { child.kill('SIGKILL'); done(null); }, 5000);
   child.on('error', () => { clearTimeout(timer); done(null); });
   child.on('exit', (code) => { clearTimeout(timer); done(code); });
@@ -236,7 +238,10 @@ export const forgetSigning = () => notAdded.clear();
 // → true when the agent was given the key just now; false when it holds it already, needs none, or could not be given it.
 export async function signingReady(command, cwd, { sshAdd = SSH_ADD, on = process.env.AGENTIC_SSH_KEYS !== 'off', home = homedir(), git = 'git' } = {}) {
   if (!on || process.platform !== 'darwin' || !signsWithGit(command) || !existsSync(sshAdd)) return false;
-  const k = await signingKey(cwd, { home, git, tag: /\btag\b/.test(String(command)) });
+  // git -C <folder> commit signs with that folder's settings
+  const c = /(?:^|[\s;&|(`'"])git\s+-C\s+("[^"]+"|'[^']+'|[^\s;&|]+)/.exec(String(command))?.[1]?.replace(/^["']|["']$/g, '');
+  const dir = !c ? cwd : c === '~' ? home : c.startsWith('~/') ? join(home, c.slice(2)) : resolve(cwd ?? '.', c);
+  const k = await signingKey(dir, { home, git, tag: /\btag\b/.test(String(command)) });
   if (!k || notAdded.has(k.key)) return false;
   const held = await outOf(sshAdd, ['-L']);
   if (held.code !== 0 && held.code !== 1) return false; // 2: no agent to give it to
@@ -244,7 +249,7 @@ export async function signingReady(command, cwd, { sshAdd = SSH_ADD, on = proces
   try { mine = keyBody(readFileSync(k.pub, 'utf8')); } catch {}
   if (mine && held.code === 0 && held.out.split('\n').some((l) => keyBody(l) === mine)) return false;
   // the Keychain's passphrase when the key has one saved there; with none saved it fails at once (no keyboard, no prompt)
-  if ((await exitOf(sshAdd, ['--apple-use-keychain', k.key], { ...process.env, SSH_ASKPASS_REQUIRE: 'never' })) === 0) return true;
+  if ((await exitOf(sshAdd, ['--apple-use-keychain', k.key], { ...process.env, SSH_ASKPASS_REQUIRE: 'never' }, { alone: true })) === 0) return true;
   notAdded.add(k.key);
   return false;
 }

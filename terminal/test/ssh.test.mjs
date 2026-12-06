@@ -151,6 +151,10 @@ test('before a signed commit the agent is given the key git names: once when it 
   stand('none', { list: 2 });
   expect(await ready('none')).toBe(false);
   expect(calls('none')).toEqual(['-L']);
+  // git -C <folder>: that folder's settings, not the folder the command runs in
+  stand('there');
+  expect(await signingReady(`git -C ${JSON.stringify(repo)} commit -m x`, dir, { sshAdd: join(dir, 'ssh-add-there'), on: true, home })).toBe(true);
+  expect(await signingReady('git commit -m x', dir, { sshAdd: join(dir, 'ssh-add-there'), on: true, home })).toBe(false); // dir is no repo
   stand('other');
   expect(await ready('other', 'git status')).toBe(false);
   expect(await signingReady('git commit -m x', repo, { sshAdd: join(dir, 'ssh-add-other'), home })).toBe(false);
