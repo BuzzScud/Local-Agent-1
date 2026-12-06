@@ -19,7 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve, extname } from 'node:path';
 
-export const PAGE_KINDS = new Set(['.html', '.htm', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.heic', '.md', '.txt', '.csv', '.json']);
+const PAGE_KINDS = new Set(['.html', '.htm', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.heic', '.md', '.txt', '.csv', '.json']);
 const SHELL_MORE = /[;&|<>$`(){}*?!\n\r\\]/;
 const PUSH_REFUSED = /^(?:-f|--force(?:-with-lease|-if-includes)?(?:=.*)?|--receive-pack(?:=.*)?|--exec(?:=.*)?|--mirror|--delete|-d|--prune)$/;
 

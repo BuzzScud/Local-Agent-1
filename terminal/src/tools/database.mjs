@@ -14,12 +14,12 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 
-export const DATABASE_ACTIONS = ['tables', 'schema', 'query'];
-export const ROWS_DEFAULT = 50;
-export const ROWS_MAX = 500;
+const DATABASE_ACTIONS = ['tables', 'schema', 'query'];
+const ROWS_DEFAULT = 50;
+const ROWS_MAX = 500;
 const CELL_MAX = 200;
 const QUERY_MS = 15_000;
-export const DB_EXTS = ['.db', '.sqlite', '.sqlite3', '.db3'];
+const DB_EXTS = ['.db', '.sqlite', '.sqlite3', '.db3'];
 
 // What the database argument names. → { kind: 'sqlite', abs, said } | { kind: 'postgres', url, said } | { error }
 export function databaseOf(given, cwd) {
@@ -55,7 +55,7 @@ const cell = (v) => {
   return one.length > CELL_MAX ? `${one.slice(0, CELL_MAX)}…` : one;
 };
 // Rows as a plain table: a header line, then one line a row, cells split by " | ".
-export function rowsText(rows, { more = false, limit } = {}) {
+function rowsText(rows, { more = false, limit } = {}) {
   if (!rows.length) return '(no rows)';
   const cols = Object.keys(rows[0]);
   const lines = [cols.join(' | '), ...rows.map((r) => cols.map((c) => cell(r[c])).join(' | '))];
@@ -104,7 +104,7 @@ function sqlite(db, args) {
 // first word must be a read. → { sql } (the text to run, its trailing ; gone) or { error }. A doubt is a refusal: a $ right after a
 // name's letter is not a $$ string (PostgreSQL reads it as part of the name), and an E'…\'' string is read as ending sooner than
 // PostgreSQL does, which can only find a ; that is not there.
-export const READ_FIRST = /^(?:select|with|explain|show|values|table)\b/i;
+const READ_FIRST = /^(?:select|with|explain|show|values|table)\b/i;
 export function oneStatement(sql) {
   const s = String(sql ?? '');
   let bare = '';

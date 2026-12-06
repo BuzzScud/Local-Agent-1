@@ -124,7 +124,7 @@ export function hearthList(model, sizes = HEARTH_SIZES) {
 // at 80 a long job stopped and waited), then no limit (3 Dec 2026, the owner: "there shouldnt be a limit on the time it takes to do
 // things", and "what will make it always complete its job?"): a request runs until it is done, or esc stops it. 0 = no limit.
 export const HEARTH_STEPS = 0;
-export const HEARTH_LEVELS = [
+const HEARTH_LEVELS = [
   { id: 'off', label: 'Off', effort: null, note: 'answers straight away' },
   { id: 'low', label: 'Low', effort: 'low', note: 'thinks briefly first' },
   { id: 'medium', label: 'Medium', effort: 'medium', note: "thinks for a while first · hearth's own default" },

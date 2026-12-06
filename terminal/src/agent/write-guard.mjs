@@ -7,7 +7,7 @@
 // shorter on purpose still can be.
 import { createHash } from 'node:crypto';
 
-export const CUT_FROM = 40; // a file under this many lines is small: rewritten freely
+const CUT_FROM = 40; // a file under this many lines is small: rewritten freely
 const lineCount = (s) => (s ? String(s).replace(/\n$/, '').split('\n').length : 0);
 const hashOf = (content) => createHash('sha1').update(String(content ?? '')).digest('hex');
 

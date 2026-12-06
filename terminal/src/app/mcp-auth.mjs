@@ -97,7 +97,7 @@ export const openInBrowser = (url) => { spawn('open', [url], { stdio: 'ignore', 
 // rejected (HTTP 405)"). A server may keep them only at the address its 401 names (WWW-Authenticate resource_metadata),
 // not at /.well-known/oauth-protected-resource; without asking it first, the client never learns the sign-in server
 // and posts to /register at the site's root. → URL, or undefined (no 401, no address, or the server can't be reached).
-export async function resourceMetadataOf(serverUrl, { fetchFn = (...a) => globalThis.fetch(...a), extract } = {}) {
+async function resourceMetadataOf(serverUrl, { fetchFn = (...a) => globalThis.fetch(...a), extract } = {}) {
   try {
     const res = await fetchFn(serverUrl, {
       method: 'POST',

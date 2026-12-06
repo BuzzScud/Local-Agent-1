@@ -23,8 +23,8 @@ import { HOME, REAL_HOME } from '../../../models/index.mjs';
 export const IDLE_MS = 10 * 60_000;
 const REQUEST_MS = 30_000; // one question; a big project's first load can take a while
 const DIAG_MS = 15_000; // the first diagnostics of a cold server
-export const LSP_DIR = () => process.env.AGENTIC_LSP_DIR || join(HOME, 'tools', 'lsp');
-export const INSTALL_TS_PY = 'mkdir -p ~/.agentic-coder/tools/lsp && cd ~/.agentic-coder/tools/lsp && bun add typescript typescript-language-server pyright';
+const LSP_DIR = () => process.env.AGENTIC_LSP_DIR || join(HOME, 'tools', 'lsp');
+const INSTALL_TS_PY = 'mkdir -p ~/.agentic-coder/tools/lsp && cd ~/.agentic-coder/tools/lsp && bun add typescript typescript-language-server pyright';
 
 // bun: the one that runs Agentic Coder, or the usual place (as tools-edit.mjs bunBin).
 function bunBin() {
@@ -101,14 +101,14 @@ export const SERVERS = [
     install: 'go install golang.org/x/tools/gopls@latest',
   },
 ];
-export const serverFor = (file) => SERVERS.find((s) => s.exts.includes(extname(file).toLowerCase())) ?? null;
+const serverFor = (file) => SERVERS.find((s) => s.exts.includes(extname(file).toLowerCase())) ?? null;
 
 const LANG_ID = { '.ts': 'typescript', '.mts': 'typescript', '.cts': 'typescript', '.tsx': 'typescriptreact', '.js': 'javascript', '.mjs': 'javascript', '.cjs': 'javascript', '.jsx': 'javascriptreact', '.py': 'python', '.pyi': 'python', '.swift': 'swift', '.c': 'c', '.h': 'c', '.cc': 'cpp', '.cpp': 'cpp', '.cxx': 'cpp', '.hpp': 'cpp', '.hh': 'cpp', '.m': 'objective-c', '.mm': 'objective-cpp', '.rs': 'rust', '.go': 'go' };
 const uriOf = (abs) => pathToFileURL(abs).href;
 const pathOf = (uri) => { try { return fileURLToPath(uri); } catch { return uri; } };
 
 // ---- one server over its standard input and output (JSON-RPC with Content-Length headers) ----
-export class LspClient {
+class LspClient {
   constructor({ bin, args = [], root, init = {}, id = 'lsp' }) {
     this.id = id;
     this.root = root;
@@ -281,13 +281,13 @@ const live = new Map(); // `${server}:${root}` → LspClient
 let exitHooked = false;
 export function stopAll() { for (const c of live.values()) { try { c.proc.kill('SIGKILL'); } catch {} c.died('was stopped'); } live.clear(); }
 // A warm server for this file, if one is already running (an edit's check never starts one).
-export function warmFor(abs, root) {
+function warmFor(abs, root) {
   const s = serverFor(abs);
   const c = s && live.get(`${s.id}:${root}`);
   return c && !c.dead && c.caps ? c : null;
 }
 // The server for a file in a project: started once, then shared. → { client } or { error }.
-export async function clientFor(abs, root) {
+async function clientFor(abs, root) {
   const s = serverFor(abs);
   if (!s) return { error: `No language server knows ${extname(abs) || 'files without an ending'} files. The LSP tool covers ${SERVERS.map((x) => x.name).join('; ')}.` };
   const key = `${s.id}:${root}`;
@@ -305,7 +305,6 @@ export async function clientFor(abs, root) {
 
 // ---- the LSP tool ----
 const OPS = ['definition', 'references', 'hover', 'symbols', 'find', 'implementation', 'diagnostics', 'callers', 'callees'];
-export const LSP_OPS = OPS;
 const MAX_LOCS = 60;
 const SYMBOL_KIND = ['', 'file', 'module', 'namespace', 'package', 'class', 'method', 'property', 'field', 'constructor', 'enum', 'interface', 'function', 'variable', 'constant', 'string', 'number', 'boolean', 'array', 'object', 'key', 'null', 'enum member', 'struct', 'event', 'operator', 'type parameter'];
 const SEVERITY = ['', 'error', 'warning', 'info', 'hint'];
@@ -343,7 +342,7 @@ function locLines(cwd, locs) {
   const shown = locs.slice(0, MAX_LOCS).map((l) => { const abs = pathOf(l.uri); return `${relOf(cwd, abs)}:${l.range.start.line + 1}: ${lineText(abs, l.range.start.line, cache)}`; });
   return shown.join('\n') + (locs.length > MAX_LOCS ? `\n(${locs.length - MAX_LOCS} more not shown)` : '');
 }
-export function diagLines(cwd, abs, items) {
+function diagLines(cwd, abs, items) {
   return items.map((d) => `${relOf(cwd, abs)}:${d.range.start.line + 1}:${d.range.start.character + 1} ${SEVERITY[d.severity ?? 1] ?? 'error'}${d.code != null ? ` ${d.source === 'typescript' || d.source === 'ts' ? 'TS' : ''}${d.code}` : ''}: ${String(d.message).split('\n')[0]}`);
 }
 function symbolLines(items, depth = 0, out = []) {
@@ -429,7 +428,7 @@ export async function lspTool(args, { cwd, signal } = {}) {
 // The project folder a file belongs to: the folder the app works in when the file is inside it, else
 // the nearest folder above the file with a project file.
 const MARKERS = ['tsconfig.json', 'jsconfig.json', 'package.json', 'pyproject.toml', 'setup.py', 'Package.swift', 'Cargo.toml', 'go.mod', 'compile_commands.json', '.git'];
-export function rootOf(abs, cwd) {
+function rootOf(abs, cwd) {
   if (cwd && !relative(cwd, abs).startsWith('..') && cwd !== homedir()) return cwd;
   for (let d = dirname(abs); d !== dirname(d); d = dirname(d)) if (MARKERS.some((m) => existsSync(join(d, m)))) return d;
   return dirname(abs);

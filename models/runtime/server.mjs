@@ -26,7 +26,7 @@ export function cacheFlags(model, available) {
 // only grew (24.6 MB by 14 Oct 2026). Once past LOG_MAX it is cut at a start to its newest LOG_KEEP,
 // from a line's start, in place (not a new file), so a server another window started keeps writing to it.
 export const LOG_MAX = 8 * 1024 * 1024;
-export const LOG_KEEP = 2 * 1024 * 1024;
+const LOG_KEEP = 2 * 1024 * 1024;
 export function trimLog(path, { max = LOG_MAX, keep = LOG_KEEP } = {}) {
   let size;
   try { size = statSync(path).size; } catch { return false; }

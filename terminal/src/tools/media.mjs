@@ -63,7 +63,7 @@ export function mediaTool() {
 // 'SwiftBridging'" (19 Nov 2026, this Mac: no picture could be pasted or dropped, the helper never built). Moving
 // the old file needs sudo; instead the build is run again with it hidden (a file overlay maps it to an empty one).
 // Answers the stale file's path, or null for any other failure.
-export function staleModuleMap(stderr) {
+function staleModuleMap(stderr) {
   const m = /(\/\S+\/usr\/include\/swift\/module\.modulemap):\d+:\d+: error: redefinition of module 'SwiftBridging'/.exec(String(stderr ?? ''));
   return m && existsSync(join(dirname(m[1]), 'bridging.modulemap')) ? m[1] : null;
 }

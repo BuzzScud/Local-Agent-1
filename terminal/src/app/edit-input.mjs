@@ -14,7 +14,7 @@ const wordRight = (v, c) => { let i = c; while (i < v.length && /\s/.test(v[i]))
 const SPAN = 64;
 const graphemes = typeof Intl?.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const isLow = (v, i) => { const u = v.charCodeAt(i); return u >= 0xdc00 && u <= 0xdfff; };
-export function prevStop(v, c) {
+function prevStop(v, c) {
   if (c <= 0) return 0;
   if (!graphemes) return c - (c >= 2 && isLow(v, c - 1) ? 2 : 1);
   const from = Math.max(0, c - SPAN);
@@ -22,7 +22,7 @@ export function prevStop(v, c) {
   for (const { index } of graphemes.segment(v.slice(from, c))) last = from + index;
   return last;
 }
-export function nextStop(v, c) {
+function nextStop(v, c) {
   if (c >= v.length) return v.length;
   if (!graphemes) return c + (isLow(v, c + 1) ? 2 : 1);
   for (const { segment } of graphemes.segment(v.slice(c, c + SPAN))) return c + segment.length;

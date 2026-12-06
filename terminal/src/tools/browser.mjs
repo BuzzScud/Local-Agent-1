@@ -13,7 +13,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { devtools, findChrome } from '../flows/layoutcheck.mjs';
 
-export const BROWSER_ACTIONS = ['open', 'read', 'click', 'type', 'press', 'shot', 'console', 'run', 'close'];
+const BROWSER_ACTIONS = ['open', 'read', 'click', 'type', 'press', 'shot', 'console', 'run', 'close'];
 export const IDLE_MS = 10 * 60_000;
 const STEP_MS = 20_000;
 const LOAD_MS = 15_000;
@@ -251,4 +251,3 @@ async function pressKey(key) {
   await send('Input.dispatchKeyEvent', { type: k[1] ? 'keyDown' : 'rawKeyDown', key: name, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: k[0], ...(k[1] ? { text: k[1] } : {}) });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, windowsVirtualKeyCode: k[0] });
 }
-export const browserOpen = () => Boolean(live);

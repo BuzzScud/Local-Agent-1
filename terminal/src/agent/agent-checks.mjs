@@ -24,7 +24,7 @@ import { BIG_MEMORY, CASE_ITEM, CHANGES, CUT_MARK, LOOKS, PLAN_EVERY, REQUEST_EV
 // keys' jobs after the work was done, and `coding -p` printed nothing and never ended. Now on a remote each has
 // CHECK_SECS (AGENTIC_CHECK_SECS), then is skipped with a line, and on hearth it goes to hearth's own size for its job
 // (onHearth: the review list, 9b first), so it waits for no 27b. On this Mac (a llama.cpp side slot) it is as it was.
-export const CHECK_SECS = 120;
+const CHECK_SECS = 120;
 export function checkCall(agent, job, signal) {
   if (!endpointOf(agent.url)) return { use: undefined, signal, timedOut: () => false, done: () => {} };
   const n = Number(process.env.AGENTIC_CHECK_SECS);

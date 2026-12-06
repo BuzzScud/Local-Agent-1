@@ -63,7 +63,7 @@ export const ranSince = (mark = 0) => ran.filter((r) => r.n > mark);
 const noteRan = (r) => { ran.push({ n: ++ranN, ...r }); if (ran.length > RAN_KEEP) ran.splice(0, ran.length - RAN_KEEP); };
 // A model's short name for that line: its size when its name says one ("bonsai-2:9b-q2_0" → "9b", "hearth-2b" → "2b"),
 // hearth's own name as "27b" (HEARTH_MAIN_SIZE: what "hearth" is), else the name.
-export const HEARTH_MAIN_SIZE = '27b';
+const HEARTH_MAIN_SIZE = '27b';
 export const sizeOf = (name) => {
   const s = String(name ?? '').toLowerCase().replace(/:latest$/, '');
   if (/^hearth(@[\w.-]+)?$/.test(s)) return HEARTH_MAIN_SIZE;

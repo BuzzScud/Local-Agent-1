@@ -8,7 +8,7 @@
 //   conversation saved before this;
 // - the Claude API gets the conversation with every id once (uniqueIds), the results following their calls.
 let seq = 0;
-export const newCallId = () => `call_${Date.now().toString(36)}_${(seq++).toString(36)}`;
+const newCallId = () => `call_${Date.now().toString(36)}_${(seq++).toString(36)}`;
 
 const usedIds = (messages) => {
   const used = new Set();

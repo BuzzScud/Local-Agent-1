@@ -8,7 +8,7 @@ import { serverOf } from './mcp-store.mjs';
 import { readyRemote, remotesOf } from './remote-form.mjs';
 import { keysOf, savedKeyId } from './claude-keys.mjs';
 
-export const HEARTH_TOOLS_NAME = 'hearth';
+const HEARTH_TOOLS_NAME = 'hearth';
 // The hearth your key is for: its saved address (/remote hearth's More), else hearth's own.
 export const hearthAddressOf = (settings) => settings?.remotes?.hearth?.address || HEARTH_ADDRESS;
 // The same site as the API: https://employee.hearth.monster/door/v1 → https://employee.hearth.monster/mcp

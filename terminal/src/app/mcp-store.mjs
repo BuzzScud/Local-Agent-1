@@ -194,7 +194,7 @@ export function serversFor(cwd) {
 // The servers of the plugins you switched on (plugins.mjs), started as yours are: a program behind the same
 // fence (it may read its plugin's folder), unless its file says otherwise. Your marks on their tools are kept
 // in the state file, by the server's name. Adding the plugin was your yes to them.
-export function pluginServers() {
+function pluginServers() {
   const marks = readState().pluginMarks ?? {};
   return activePlugins(home()).flatMap((p) => Object.entries(p.parts.servers).map(([name, raw]) => {
     const s = serverOf(name, { ...raw, tools: marks[name] }, { from: 'plugin' });

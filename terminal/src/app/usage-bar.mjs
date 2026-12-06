@@ -108,7 +108,7 @@ export function sourceWords(u, now = Date.now(), wide = true) {
 
 // Whose dollars these are (19 Nov 2026): the account of the key in use, or a new key's being checked; and the
 // month's dollars from before accounts were kept, which no account counts. Its lines: none while no account is known.
-export function accountWords(u, wide = true) {
+function accountWords(u, wide = true) {
   const a = u.account;
   if (a?.pending) return [wide ? 'account: checking which account the new key belongs to · nothing counted until it answers' : 'account: checking the new key…'];
   if (!a?.orgEnd) return [];
