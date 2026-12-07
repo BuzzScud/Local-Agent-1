@@ -6,7 +6,7 @@ import { test, expect } from 'bun:test';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sourcesOf, siteFile, runnerOf, testsIn, testsOf, testCommand, resultsOf, countsOf, makeTestRuns } from '../src/window/workbench-run.mjs';
+import { sourcesOf, SOURCE_MAX, siteFile, runnerOf, testsIn, testsOf, testCommand, resultsOf, countsOf, makeTestRuns } from '../src/window/workbench-run.mjs';
 import { makeDebugger, runtimeFor, valueOf } from '../src/window/workbench-debug.mjs';
 import { Rewind } from '../src/app/rewind.mjs';
 import { wbTurn } from '../src/window/bridge-wb.mjs';
@@ -23,6 +23,23 @@ test('the project\'s code for the language service: code files whole, never node
   expect(r.files.map((x) => x.path).sort()).toEqual(['src/a.mjs', 'src/b.ts']);
   expect(r.files.find((x) => x.path === 'src/a.mjs').text).toBe('export const a = 1;\n');
   expect(r.cut).toBe(true); // the big one was left out, and it says so
+});
+
+test('the language service gets a budget, the files nearest the open ones first (7 Dec 2026: a window on ~/Desktop froze the Mac)', () => {
+  const files = { 'near/open.mjs': 'export const o = 1;\n', 'near/sib.mjs': 'export const s = 1;\n', 'top.mjs': 'export const t = 1;\n' };
+  for (let i = 0; i < SOURCE_MAX + 20; i++) files[`far/deep/f${String(i).padStart(4, '0')}.mjs`] = `export const f${i} = ${i};\n`;
+  const f = folder(files);
+  const all = sourcesOf(f);
+  expect(all.files.length).toBe(SOURCE_MAX);
+  expect(all.cut).toBe(true);
+  expect(all.files.slice(0, 3).map((x) => x.path)).toEqual(['top.mjs', 'near/open.mjs', 'near/sib.mjs']); // nearest the top first
+  const near = sourcesOf(f, ['near/open.mjs']);
+  expect(near.files.slice(0, 2).map((x) => x.path)).toEqual(['near/open.mjs', 'near/sib.mjs']); // the open file, then its folder
+  expect(near.files.length).toBe(SOURCE_MAX);
+  // an open file deep in a big folder is always read, even past the budget's order
+  const last = `far/deep/f${String(SOURCE_MAX + 19).padStart(4, '0')}.mjs`;
+  const deep = sourcesOf(f, [last]);
+  expect(deep.files[0].path).toBe(last);
 });
 
 test('the preview serves a file of the folder by its type, a folder by its index.html, and nothing outside it', async () => {

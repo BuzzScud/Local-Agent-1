@@ -397,8 +397,11 @@ export function watchFolder(folder, changed, { wait = 250 } = {}) {
     w = watch(folder, { recursive: true }, (_kind, name) => {
       if (!name) return;
       const p = String(name).split(sep).join('/');
-      const top = p.split('/')[0];
+      const parts = p.split('/'), top = parts[0];
       if (HEAVY.has(top) && top !== '.git') return;
+      // a heavy folder deeper down too (7 Dec 2026: a window on ~/Desktop had every node_modules and .git of its
+      // projects in its notes to the page)
+      if (parts.slice(1, -1).some((x) => HEAVY.has(x))) return;
       if (top === '.git' && !/^\.git\/(HEAD|index|refs\/)/.test(p)) return; // git's own state matters to Source control; its objects do not
       if (/(^|\/)\.DS_Store$/.test(p) || /\.swp$|~$/.test(p)) return;
       paths.add(p);

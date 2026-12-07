@@ -162,10 +162,14 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the agent\'s steps 
 test.skipIf(needs('chrome', findChrome))('in a real browser: a definition and a rename reach across files; the tests are found, run and marked; a breakpoint stops a real node program; a page previews under its own key', async () => {
   const p = await openWorkbench();
   try {
-    // language smarts: every code file in the language service, F12 from cart.mjs lands in price.mjs
-    expect(await p.until(`window.WB.part('lang').state().state === 'on' && window.WB.part('lang').state().count === 4`, 20_000)).toBe(true);
+    // language smarts: nothing read with the window (7 Dec 2026: a window on ~/Desktop froze the Mac), the project's code
+    // once a code file opens, and F12 from cart.mjs lands in price.mjs
+    expect(await p.until(`Boolean(window.monaco)`, 20_000)).toBe(true);
+    await Bun.sleep(300);
+    expect(await p.js(`window.WB.part('lang').state().state`)).toBe('off');
     await p.js(`window.WB.openFile('src/cart.mjs', { line: 2 })`);
     await p.until(`window.monaco.editor.getEditors().some((x) => x.getModel()?.uri.path === '/src/cart.mjs')`);
+    expect(await p.until(`window.WB.part('lang').state().state === 'on' && window.WB.part('lang').state().count === 4`, 20_000)).toBe(true);
     await p.js(`(() => { const e = window.monaco.editor.getEditors().find((x) => x.getModel()?.uri.path === '/src/cart.mjs'); e.setPosition({ lineNumber: 2, column: 30 }); e.focus(); e.trigger('test', 'editor.action.revealDefinition', null); })()`);
     expect(await p.until(`window.monaco.editor.getEditors().some((e) => e.hasTextFocus?.() !== undefined && e.getModel()?.uri.path === '/src/price.mjs' && e.getSelection().startLineNumber === 3)`, 15_000)).toBe(true);
     // a rename in price.mjs reaches cart.mjs, closed now: it opens, not saved

@@ -80,7 +80,7 @@
     agentName: 'Agentic Coder', live: true,
     // the newer tools (workbench-run.mjs, workbench-debug.mjs): the project's code for the language service, the tests,
     // the debugger, a file of the folder for the browser preview and the servers this Mac runs
-    sources: () => get('/wb/sources'),
+    sources: (near = []) => get(`/wb/sources${near.length ? `?${near.map((p) => `near=${encodeURIComponent(p)}`).join('&')}` : ''}`),
     tests: {
       list: () => get('/wb/tests'),
       run: (o, on) => { const id = `r${Math.random().toString(36).slice(2, 9)}`; runs.set(id, on); send({ t: 'wbx-test', op: 'run', id, path: o.path ?? null, name: o.name ?? null }); return { id }; },

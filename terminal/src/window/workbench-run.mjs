@@ -16,22 +16,41 @@ export const testCommand = (folder, runner, o) => K.testCommand(runner, readJson
 
 const CODE = /\.(m?[jt]sx?|c[jt]s)$/i;
 const SKIP = /(^|\/)(node_modules|\.git|dist|build|\.next|coverage|\.turbo|target|vendor)\//;
-const SOURCE_MAX = 2500, SOURCE_BYTES = 400_000, SOURCES_TOTAL = 25_000_000;
+// The language service's budget (7 Dec 2026). The page holds each file as an editor model and VS Code's TypeScript
+// worker parses all of them, at about 1 MB of the page's memory a file: 2,500 files and 25 MB took a window on ~/Desktop
+// past 6 GB in 90 seconds and froze the Mac (16 GB, swap filled the disk). Measured in WebKit with a file open: 300
+// files 1.2 GB, 150 files and 2 MB 760 MB (the window alone 240 MB). The files nearest the open one come first.
+export const SOURCE_MAX = 150, SOURCE_BYTES = 200_000, SOURCES_TOTAL = 2_000_000;
 
-// The folder's code files whole, for the language service (workbench-lang.js): the first SOURCE_MAX of them, none past
-// SOURCE_BYTES, SOURCES_TOTAL in all. → { files: [{ path, text }], cut }
-export function sourcesOf(folder) {
+// How near a path is to the files open (near): the folders it shares with the closest one, from the top.
+const nearness = (path, near) => {
+  const d = path.split('/').slice(0, -1);
+  let best = 0;
+  for (const n of near) { const e = n.split('/').slice(0, -1); let i = 0; while (i < d.length && i < e.length && d[i] === e[i]) i++; if (i > best) best = i; }
+  return best;
+};
+
+// The folder's code files whole, for the language service (workbench-lang.js): at most SOURCE_MAX of them, none past
+// SOURCE_BYTES, SOURCES_TOTAL in all; the ones nearest the open files (near, paths in the folder) first, then the ones
+// nearest the top. → { files: [{ path, text }], cut, max, total, each }
+export function sourcesOf(folder, near = []) {
   const { files: names } = allFiles(folder);
+  const code = names.filter((path) => CODE.test(path) && !SKIP.test(path) && !path.endsWith('.min.js'));
+  const depth = (p) => p.split('/').length;
+  if (near.length) code.sort((a, b) => nearness(b, near) - nearness(a, near) || depth(a) - depth(b) || (a < b ? -1 : a > b ? 1 : 0));
+  else code.sort((a, b) => depth(a) - depth(b) || (a < b ? -1 : a > b ? 1 : 0));
+  // an open file comes first of all: it is the one a definition starts from
+  const first = new Set(near);
+  code.sort((a, b) => Number(first.has(b)) - Number(first.has(a)));
   const out = []; let total = 0, cut = false;
-  for (const path of names) {
-    if (!CODE.test(path) || SKIP.test(path) || path.endsWith('.min.js')) continue;
+  for (const path of code) {
     if (out.length >= SOURCE_MAX) { cut = true; break; }
     const abs = inside(folder, path); if (!abs) continue;
     let size; try { size = statSync(abs).size; } catch { continue; }
     if (size > SOURCE_BYTES || total + size > SOURCES_TOTAL) { cut = true; continue; }
     try { out.push({ path, text: readFileSync(abs, 'utf8') }); total += size; } catch {}
   }
-  return { files: out, cut };
+  return { files: out, cut, max: SOURCE_MAX, total: SOURCES_TOTAL, each: SOURCE_BYTES };
 }
 
 // ---------- the browser preview: a file of the folder at /wb/site/<its own key>/<path>, so a page's own links to its

@@ -205,10 +205,17 @@ test('a file that changes under the folder is told once, with its path; bulky fo
   await Bun.sleep(120);
   writeFileSync(join(dir, 'src', 'price.mjs'), 'export const total = 1;\n');
   writeFileSync(join(dir, 'node_modules', 'x', 'index.js'), 'changed\n');
-  for (let i = 0; i < 40 && !told.includes('src/price.mjs'); i++) await Bun.sleep(50);
+  // a project inside the folder (a window on ~/Desktop, 7 Dec 2026): its own node_modules and .git are bulky too
+  mkdirSync(join(dir, 'app', 'node_modules', 'y'), { recursive: true }); mkdirSync(join(dir, 'app', '.git'), { recursive: true });
+  await Bun.sleep(120);
+  writeFileSync(join(dir, 'app', 'node_modules', 'y', 'index.js'), 'changed\n');
+  writeFileSync(join(dir, 'app', '.git', 'index'), 'changed\n');
+  writeFileSync(join(dir, 'app', 'main.mjs'), 'export const m = 1;\n');
+  for (let i = 0; i < 40 && !(told.includes('src/price.mjs') && told.includes('app/main.mjs')); i++) await Bun.sleep(50);
   w.close();
   expect(told).toContain('src/price.mjs');
-  expect(told.some((p) => p.startsWith('node_modules/'))).toBe(false);
+  expect(told).toContain('app/main.mjs');
+  expect(told.some((p) => p.startsWith('node_modules/') || p.includes('/node_modules/') || p.includes('/.git/'))).toBe(false);
 });
 
 test("the window server's answers: read, save with its check, search, git, and nothing outside /wb/", async () => {

@@ -280,7 +280,7 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
         return sameKey(k, siteKey) ? siteFile(folder, rest.join('/')) : new Response('Not here.', { status: 403 });
       }
       if (!sameKey(u.searchParams.get('t'), key)) return new Response('Not here.', { status: 403 });
-      if (u.pathname === '/wb/sources') return Response.json(sourcesOf(folder), { headers: { 'cache-control': 'no-store' } });
+      if (u.pathname === '/wb/sources') return Response.json(sourcesOf(folder, u.searchParams.getAll('near').filter((p) => p && p.length < 500).slice(0, 20)), { headers: { 'cache-control': 'no-store' } });
       if (u.pathname === '/wb/tests') return Response.json(testsOf(folder), { headers: { 'cache-control': 'no-store' } });
       if (u.pathname === '/wb/ports') return Response.json({ ports: listPorts({ not: [server.port] }) });
       if (u.pathname === '/wb/site-key') return Response.json({ base: `/wb/site/${siteKey}/` });
