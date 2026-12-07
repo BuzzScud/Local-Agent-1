@@ -508,7 +508,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a model still loadi
     await p.click('[data-act="usage"]');
     // The service gone: said, not Ready
     await p.say(at('down'));
-    expect(await seen()).toMatchObject({ status: expect.stringContaining(`${where} is not answering · /remote`), dot: 'dot off' });
+    expect(await seen()).toMatchObject({ status: expect.stringContaining(`${where} is not answering · /connections`), dot: 'dot off' });
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);
@@ -912,6 +912,51 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the card shows a ca
     await p.say({ ...base, ...turnState(raw, false), served: null, modelName: 'claude-opus-5-5' });
     expect(await p.js(`document.getElementById('pillname').textContent`)).toBe('claude-opus-5-5');
     expect(p.got()).toEqual([]);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
+// 7 Dec 2026, the owner's pick "B · Like phone widgets": /connections in the window is a page of real cards (bridge.mjs
+// sends the board as data), the one that needs you red with its fix; a click opens a card or its fix, and the key field
+// is a real field whose key goes once, with Enter or Check & save, never drawn back.
+test.skipIf(needs('chrome', findChrome))('in a real browser: /connections is cards; the refused key’s fix and the key field send what the app needs', async () => {
+  const p = await openPage();
+  try {
+    const cards = [
+      { id: 'hearth', group: 'model', title: 'hearth', tag: '••8CfY', state: 'bad', big: 'Refused its key', line: 'employee.hearth.monster · hearth', says: 'Reached in 101 ms, but the API key was not accepted', hint: 'It answered, so the address is right: only the key is wrong.', fix: { label: 'Paste a new key', kind: 'key', at: 'hearth → Tools → API → Keys' }, jobs: ['Main conversation', '/btw'], inUse: true },
+      { id: 'claude', group: 'model', title: 'Claude API', tag: '••FwAA', state: 'ok', big: 'Working', line: 'api.anthropic.com · claude-opus-5-5', says: 'answered in 240 ms', fix: null, jobs: [], inUse: false },
+      { id: 'mcp:hearth', group: 'tools', title: 'hearth', tag: 'MCP', state: 'ok', big: '58 tools', line: 'employee.hearth.monster', says: '45 only read · 13 may change things · each asks first', fix: null, jobs: [], inUse: false },
+    ];
+    const jobs = [{ id: 'main', label: 'Main conversation', service: 'hearth', model: 'hearth' }, { id: 'btw', label: '/btw', service: 'hearth', model: 'hearth-2b' }];
+    const board = { cards, jobs, sum: { bad: 1, ok: 2, off: 0, busy: 0, unknown: 0 }, index: 0, view: 'board', keyFor: null, typed: 0, note: null };
+    await p.say({ ...base, panel: { kind: 'connections', rows: [], board } });
+    expect(await p.js(`[...document.querySelectorAll('.ccard .nm')].map((e) => e.textContent)`)).toEqual(['hearth', 'Claude API', 'hearth']);
+    expect(await p.js(`document.querySelector('.cboard .chd .sum').textContent`)).toBe('1 needs you · 2 working');
+    expect(await p.js(`document.querySelector('.ccard.bad .big').textContent`)).toBe('Refused its key');
+    expect(await p.js(`document.querySelector('.ccard.on')?.dataset.ccard`)).toBe('hearth');
+    expect(await p.js(`document.querySelector('.cjobs').textContent`)).toContain('Main conversation · hearth, /btw · hearth-2b');
+    await p.click('[data-cfix="hearth"]');
+    await p.click('[data-ccard="claude"]');
+    await p.click('[data-cact="conn-check"]');
+    // The key field: what is typed stays in the field (and out of the page's state); Enter sends it once.
+    await p.say({ ...base, panel: { kind: 'connections', rows: [], board: { ...board, view: 'key', keyFor: 'hearth' } } });
+    expect(await p.js(`document.querySelector('.ckeyf .where').textContent`)).toContain('hearth → Tools → API → Keys');
+    expect(await p.js(`document.activeElement?.id`)).toBe('ckey');
+    await p.type('hk_test_0123456789');
+    await p.say({ ...base, panel: { kind: 'connections', rows: [], board: { ...board, view: 'key', keyFor: 'hearth', note: 'still here' } } });
+    expect(await p.js(`document.getElementById('ckey').value`)).toBe('hk_test_0123456789'); // a new state keeps it
+    await p.press('Enter', 13);
+    await Bun.sleep(200);
+    const acts = p.got().filter((m) => m.from === 'socket' && m.t === 'act').map(({ from, t, ...m }) => m);
+    expect(acts).toEqual([
+      { do: 'conn-card', id: 'hearth', open: true },
+      { do: 'conn-card', id: 'claude', open: true },
+      { do: 'conn-check' },
+      { do: 'conn-key', key: 'hk_test_0123456789' },
+    ]);
+    // nothing typed in the field reached the app as keys
+    expect(p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('')).not.toContain('hk_test');
+    expect(await p.js(`document.getElementById('ckey').value`)).toBe('');
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);

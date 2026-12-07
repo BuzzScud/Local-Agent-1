@@ -364,6 +364,38 @@ button { font: inherit; color: inherit; }
 .abtn { border: 1px solid var(--hair2); background: var(--raise2); color: var(--dim); border-radius: 8px; padding: 4px 14px; font: 500 13px var(--sans); cursor: pointer; }
 .abtn:hover { color: var(--text); } .abtn.go { background: var(--accent); border-color: var(--accent); color: #0b1a2b; }
 .panel { border: 1px solid var(--hair2); border-radius: 12px; background: #19191c; padding: 8px 10px; margin: 8px 0 10px; max-height: 62vh; overflow: auto; }
+/* /connections (7 Dec 2026, the owner's pick "B · Like phone widgets"): the board as cards, the one that needs you red
+   with its fix; a card's key field in place; Who does what under them. Plain: greys, the accent for the cursor only. */
+.cboard { font: 13px/1.45 var(--sans); padding: 6px 4px 4px; }
+.cboard .chd { display: flex; align-items: baseline; gap: 12px; margin: 0 2px 10px; }
+.cboard .chd b { font-size: 15px; font-weight: 600; }
+.cboard .chd .sum { color: var(--dim); } .cboard .chd .sum.bad { color: var(--bad); }
+.cboard .chd .acts { margin-left: auto; display: flex; gap: 6px; }
+.cboard .cbtn { padding: 4px 11px; border-radius: 7px; border: 1px solid var(--hair2); background: var(--raise2); color: var(--text); font: 12.5px var(--sans); cursor: pointer; }
+.cboard .cbtn:hover { border-color: rgba(255,255,255,.25); }
+.cboard .cbtn.main { background: var(--text); color: #111; border-color: var(--text); font-weight: 600; }
+.cboard .cbtn:disabled { opacity: .45; cursor: default; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.ccard { border: 1px solid var(--hair2); border-radius: 12px; background: var(--raise); padding: 11px 12px 10px; display: flex; flex-direction: column; gap: 4px; min-height: 118px; cursor: pointer; text-align: left; }
+.ccard:hover { border-color: rgba(255,255,255,.25); }
+.ccard.on { border-color: var(--accent); }
+.ccard.bad { border-color: rgba(255,107,107,.5); background: rgba(255,107,107,.05); }
+.ccard.bad.on { border-color: var(--bad); }
+.ccard .ctop { display: flex; align-items: center; gap: 7px; } .ccard .ctop .nm { font-weight: 600; } .ccard .ctop .tg { margin-left: auto; font: 11px var(--mono); color: var(--faint); }
+.ccard .big { font-size: 16.5px; font-weight: 600; } .ccard.bad .big { color: var(--bad); }
+.ccard .ln { font: 11.5px var(--mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccard .ss { color: var(--dim); font-size: 12px; } .ccard .ft { margin-top: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ccard .chip { font-size: 11px; color: var(--dim); border: 1px solid var(--hair2); border-radius: 99px; padding: 0 7px; }
+.cdot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; display: inline-block; }
+.cdot.ok { background: var(--ok); } .cdot.bad { background: var(--bad); } .cdot.busy { background: var(--warn); } .cdot.off, .cdot.unknown { background: #55555b; }
+.cjobs { margin-top: 12px; border: 1px solid var(--hair2); border-radius: 12px; padding: 9px 12px; }
+.cjobs .hd { display: flex; gap: 10px; align-items: baseline; margin-bottom: 4px; } .cjobs .hd b { font-weight: 600; } .cjobs .hd span { color: var(--faint); font-size: 12px; }
+.cjobs .row { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; padding: 2px 0; } .cjobs .row .who { flex: none; } .cjobs .row .what { color: var(--dim); }
+.ckeyf { border: 1px solid var(--hair2); border-radius: 12px; padding: 14px; background: var(--raise); max-width: 640px; }
+.ckeyf .where { color: var(--dim); margin: 6px 0 10px; } .ckeyf .where b { color: var(--text); font-weight: 500; }
+.ckeyf .row { display: flex; gap: 8px; } .ckeyf input { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--hair2); background: var(--win); color: var(--text); font: 12.5px var(--mono); outline: none; }
+.ckeyf .hint { color: var(--dim); margin-top: 2px; }
+.ckeyf input:focus { border-color: rgba(255,255,255,.35); } .ckeyf .res { margin-top: 8px; font-size: 12px; color: var(--dim); }
 /* a choice in a list the app draws (/model, /remote, /settings…): a click picks it, a click on the picked one opens it */
 .panel .pi { cursor: pointer; border-radius: 4px; }
 .panel .pi:hover { background: rgba(255,255,255,.06); }
@@ -457,7 +489,7 @@ button:focus-visible, .row:focus-visible, .card:focus-visible { outline: 2px sol
   <div class="l" data-tauri-drag-region>
     <button class="bb" data-act="side" title="Chats ⌘B">ICON_SIDE<span class="tx">Chats</span><span class="k">⌘B</span></button>
     <button class="bb" data-act="newwin" title="New chat in a new window, this one keeps going ⌘N">ICON_PLUS<span class="tx">New</span></button>
-    <div class="seg"><button data-run="/remote" title="Remote">ICON_REMOTE<span class="tx">Remote</span></button><button data-run="/loop" title="Loops">ICON_LOOP<span class="tx">Loops</span></button><button data-run="/help" title="Help">ICON_HELP<span class="tx">Help</span></button></div>
+    <div class="seg"><button data-run="/connections" title="Connections: every service, key and tool, and how each is">ICON_REMOTE<span class="tx">Connections</span></button><button data-run="/loop" title="Loops">ICON_LOOP<span class="tx">Loops</span></button><button data-run="/help" title="Help">ICON_HELP<span class="tx">Help</span></button></div>
   </div>
   <div class="c" data-tauri-drag-region><span id="aslot"></span><span class="pill" id="pill" data-run="/model"><span class="dot" id="pilldot"></span><span id="pillname">Agentic Coder</span></span><span id="uslot"></span></div>
   <div class="r" data-tauri-drag-region>
@@ -490,7 +522,7 @@ rail.innerHTML = '<div class="brand"><span class="dot" id="raildot"></span>Agent
   + '<button data-act="newwin" title="New chat in a new window, this one keeps going ⌘N">' + I.plus + 'New chat<span class="k">⌘N</span></button>'
   + '<button data-act="side" title="Chats ⌘B">' + I.side + 'Chats<span class="k">⌘B</span></button>'
   + '<button data-run="/loop" title="Loops">' + I.loop + 'Loops</button>'
-  + '<button data-run="/remote" title="Remote">' + I.remote + 'Remote</button>'
+  + '<button data-run="/connections" title="Connections: every service, key and tool, and how each is">' + I.remote + 'Connections</button>'
   + '<button data-run="/memory" title="Memory">' + svg('<path d="M4.5 2.5h7v11L8 11l-3.5 2.5z"/>') + 'Memory</button>'
   + '<div class="grow"></div>'
   + '<button data-run="/settings" title="Settings">' + I.gear + 'Settings</button>'
@@ -607,6 +639,37 @@ function panelChoices(rows) {
   texts.forEach((t, i) => { if (/^[\s│┃|]*$/.test(t.slice(0, col)) && (t[col] === '❯' || t[col] === ' ') && t[col + 1] === ' ' && /[^\s─│]/.test(t[col + 2] ?? ' ')) list.push(i); });
   return list.includes(at) ? { rows: list, at } : null;
 }
+// /connections (bridge.mjs panel.board; connections.mjs has the cards). A click on a card opens it (its fix when it has
+// one); the key field is a real field here, its key sent once with Check & save, never drawn.
+const C_WORD = { ok: 'ok', bad: 'bad', busy: 'busy', off: 'off', unknown: 'unknown' };
+function boardHtml(b) {
+  if (b.view === 'key') {
+    const c = b.cards.find((x) => x.id === b.keyFor) || { title: b.keyFor, fix: null, line: '' };
+    return '<div class="panel cboard" id="panel"><div class="chd"><b>' + esc(c.title) + ' · a new key</b><span class="sum">' + esc(c.line) + '</span><div class="acts"><button class="cbtn" data-cact="conn-key-cancel">Back to the board</button></div></div>'
+      + '<div class="ckeyf">' + (c.state === 'bad' ? '<div style="color:var(--bad);font-weight:600">' + esc(c.big) + '</div>' + (c.hint ? '<div class="hint">' + esc(c.hint) + '</div>' : '') : '')
+      + '<div class="where">Make one at <b>' + esc(c.fix?.at || 'the service’s own key page') + '</b>, then paste it here. Nothing changes until it works.</div>'
+      + '<div class="row"><input id="ckey" type="password" placeholder="paste the key" autocomplete="off" spellcheck="false"><button class="cbtn main" data-cact="conn-key">Check &amp; save</button></div>'
+      + '<div class="res">' + esc(b.note || 'Only its last four are ever shown. It is kept in the Keychain once ' + c.title + ' accepts it.') + '</div></div></div>';
+  }
+  const by = new Map();
+  for (const j of b.jobs || []) {
+    const card = b.cards.find((x) => x.id === j.service);
+    const name = card ? card.title : j.service === 'other' ? 'another server' : j.service;
+    if (!by.has(name)) by.set(name, { state: card ? card.state : 'unknown', jobs: [] });
+    by.get(name).jobs.push(j.label + (j.model ? ' · ' + j.model : ''));
+  }
+  const s = b.sum || {};
+  const words = [s.bad ? s.bad + (s.bad === 1 ? ' needs' : ' need') + ' you' : s.busy ? s.busy + ' checking' : 'All working', s.bad || s.busy ? (s.ok ? s.ok + ' working' : '') : '', s.off ? s.off + ' off' : ''].filter(Boolean).join(' · ');
+  return '<div class="panel cboard" id="panel"><div class="chd"><b>Connections</b><span class="sum' + (s.bad ? ' bad' : '') + '">' + esc(words) + '</span><div class="acts"><button class="cbtn" data-cact="conn-check">Check all again</button><button class="cbtn" data-cact="conn-close">Close</button></div></div>'
+    + '<div class="cgrid">' + b.cards.map((c, i) => '<div class="ccard' + (c.state === 'bad' ? ' bad' : '') + (i === b.index ? ' on' : '') + '" role="button" tabindex="0" data-ccard="' + esc(c.id) + '">'
+      + '<div class="ctop"><span class="cdot ' + (C_WORD[c.state] || 'unknown') + '"></span><span class="nm">' + esc(c.title) + '</span>' + (c.inUse && c.group === 'model' && c.id !== 'here' ? '<span class="chip">this window</span>' : '') + '<span class="tg">' + esc(c.tag) + '</span></div>'
+      + '<div class="big">' + esc(c.big) + '</div><div class="ln">' + esc(c.line) + '</div>'
+      + (c.hint ? '<div class="ss">' + esc(c.hint) + '</div>' : c.says ? '<div class="ss">' + esc(c.says) + '</div>' : '')
+      + '<div class="ft">' + (c.state === 'bad' && c.fix ? '<button class="cbtn main" data-cfix="' + esc(c.id) + '">' + esc(c.fix.label) + '</button>' : '') + (c.jobs && c.jobs.length ? '<span class="chip">' + (c.jobs.length === 1 ? esc(c.jobs[0]) : c.jobs.length + ' jobs') + '</span>' : '') + '</div></div>').join('') + '</div>'
+    + '<div class="cjobs"><div class="hd"><b>Who does what</b><span>which service answers each kind of work</span><button class="cbtn" style="margin-left:auto" data-cact="conn-jobs">Change in /profiles</button></div>'
+    + [...by.entries()].map(([name, v]) => '<div class="row"><span class="cdot ' + (C_WORD[v.state] || 'unknown') + '"></span><span class="who">' + esc(name) + '</span><span class="what">' + esc(v.jobs.join(', ')) + '</span></div>').join('') + '</div>'
+    + (b.note ? '<div class="res" style="margin-top:8px;color:var(--dim)">' + esc(b.note) + '</div>' : '') + '</div>';
+}
 function panelHtml(rows) {
   const ch = panelChoices(rows), on = new Set(ch?.rows ?? []);
   return '<div class="panel ansi" id="panel">' + rows.map((r, i) => (on.has(i) ? runsHtml([r]).replace('<div>', '<div class="pi" data-prow="' + i + '">') : runsHtml([r]))).join('') + '</div>';
@@ -704,7 +767,7 @@ function modelNow(st) {
   if (m?.remote && m.state === 'loading') return { dot: 'busy', words: 'Loading ' + m.name + ' on the service' + (m.gb ? ' · ' + m.gb.toFixed(1) + ' GB' : '') + '…', wait: 'sends once the model has loaded on the service', hint: 'You can type now: it sends once the model has loaded' };
   if (m?.remote && m.state === 'connecting') return { dot: 'busy', words: 'Connecting to ' + (m.where || 'the service') + '…' };
   if (m?.remote && m.state === 'reconnecting') return { dot: 'busy', words: 'Reconnecting to ' + (m.where || 'the service') + '…' };
-  if (m?.remote && m.state === 'down') return { dot: 'off', words: (m.where || 'The service') + ' is not answering · /remote' };
+  if (m?.remote && m.state === 'down') return { dot: 'off', words: (m.where || 'The service') + ' is not answering · /connections' };
   return { dot: '', words: 'Ready' };
 }
 // The model that is connected (4 Dec 2026, the owner: "ensure the model is always shown as what is connected"): the one that
@@ -1230,7 +1293,10 @@ function render() {
   // the / menu over the frame; in the frame the strip and the prompt (a question or a panel in the prompt's place: no frame)
   const boxed = !st.perm && !st.panel;
   const bottomChanged = put('menuat', boxed ? menuHtml(st.menu) : '');
-  put('bottom', st.perm ? permHtml(st.perm) : st.panel ? panelHtml(st.panel.rows) : promptHtml(st));
+  // /connections' key field keeps what is typed and its focus when the board is drawn again (a check that came back).
+  const ck = document.getElementById('ckey'), ckVal = ck ? ck.value : null, ckFocus = ck && document.activeElement === ck;
+  put('bottom', st.perm ? permHtml(st.perm) : st.panel ? (st.panel.board ? boardHtml(st.panel.board) : panelHtml(st.panel.rows)) : promptHtml(st));
+  { const k2 = document.getElementById('ckey'); if (k2) { if (ckVal !== null && k2 !== ck) k2.value = ckVal; if (ckFocus || (k2 !== ck && !k2.value)) k2.focus(); } }
   document.getElementById('pframe').classList.toggle('on', boxed);
   if (put('modes', modesHtml(st))) fitModes();
   put('full', st.full ? '<div class="full ansi">' + runsHtml(st.full.rows) + '</div>' : '');
@@ -1389,6 +1455,13 @@ addEventListener('keydown', (e) => {
   }
   if (S.keyMenu && e.key === 'Escape') { e.preventDefault(); openKeyMenu(false); document.querySelector('#aslot .abox')?.focus(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && !e.metaKey && (fo?.dataset?.kuse || fo?.dataset?.khearth || fo?.dataset?.kclaude || fo?.dataset?.act === 'keys' || fo?.dataset?.resume)) { e.preventDefault(); fo.click(); return; } // a chat on home, picked by its keys too
+  // /connections' key field: Enter checks and saves the key, Escape goes back to the board.
+  if (fo?.id === 'ckey') {
+    if (e.key === 'Enter') { e.preventDefault(); const v = fo.value.trim(); if (v) { send({ t: 'act', do: 'conn-key', key: v }); fo.value = ''; } return; }
+    if (e.key === 'Escape') { e.preventDefault(); send({ t: 'act', do: 'conn-key-cancel' }); return; }
+  }
+  // a card picked with the keyboard opens with Enter or space, as a click does
+  if ((e.key === 'Enter' || e.key === ' ') && !e.metaKey && fo?.dataset?.ccard) { e.preventDefault(); send({ t: 'act', do: 'conn-card', id: fo.dataset.ccard, open: true }); return; }
   const inField = document.activeElement?.tagName === 'INPUT';
   if (e.metaKey && e.key.toLowerCase() === 'b') { e.preventDefault(); S.side = !S.side; if (S.side) loadSessions().then(renderSide); renderSide(); return; }
   if (e.metaKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newWindow(); return; }
@@ -1480,6 +1553,10 @@ document.addEventListener('click', (e) => {
   if (t.closest('#krn')) return;
   const ku = t.closest('[data-kuse]'); if (ku) { const k = (S.last?.usage?.keys || []).find((x) => x.id === ku.dataset.kuse); openKeyMenu(false); if (k && !k.inUse) run('/key use ' + k.id); return; }
   if (t.closest('[data-act="keys"]')) { openKeyMenu(!S.keyMenu); return; }
+  // /connections: a card (its own panel, or its fix), the board's buttons, the key field's Check & save.
+  { const fx = t.closest('[data-cfix]'); if (fx) { send({ t: 'act', do: 'conn-card', id: fx.dataset.cfix, open: true }); return; } }
+  { const ca = t.closest('[data-cact]'); if (ca) { const k = document.getElementById('ckey'); if (ca.dataset.cact === 'conn-key') { const v = (k?.value || '').trim(); if (!v) { k?.focus(); return; } send({ t: 'act', do: 'conn-key', key: v }); k.value = ''; } else send({ t: 'act', do: ca.dataset.cact }); return; } }
+  { const cc = t.closest('[data-ccard]'); if (cc) { send({ t: 'act', do: 'conn-card', id: cc.dataset.ccard, open: true }); return; } }
   const runBtn = t.closest('[data-run]'); if (runBtn) { if (S.usageCard) { S.usageCard = false; renderUsage(S.last); renderDrops(); } return run(runBtn.dataset.run); }
   const act = t.closest('[data-act]')?.dataset.act;
   if (act === 'side') { S.side = !S.side; if (S.side) loadSessions().then(renderSide); renderSide(); return; }

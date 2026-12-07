@@ -103,6 +103,8 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       if (self.holdRef) self.holdRef.current = false;
       self.resumeSession?.(m.id);
     }
+    // /connections' cards, its fix, a check, the key field (panels-connections.mjs connectionsAct)
+    else if (typeof m.do === 'string' && m.do.startsWith('conn-')) self.connectionsAct?.(m);
     // the workbench's review, undo and commit message (bridge-wb.mjs), answered as { t: 'wbx-ai', id }
     else if (typeof m.do === 'string' && m.do.startsWith('wb-')) wbAct(self, m, send);
   }
@@ -168,6 +170,11 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
     } : null;
     // A panel in the prompt box's place: the app's own drawing of it (the window draws a permission question itself).
     const panel = panelOpen(app) ? { kind: app.picker?.kind ?? (app.perm ? 'perm' : app.btw ? 'btw' : 'picker'), rows: ansiRows(renderToString(React.createElement(PanelArea, { app }), { columns: width })) } : null;
+    // /connections (7 Dec 2026): the board as data too, so the page draws real cards; of a key being typed, only its length.
+    if (panel && app.picker?.kind === 'connections' && app.board && !app.board.error) {
+      const pk = app.picker;
+      panel.board = { cards: app.board.cards, jobs: app.board.jobs, sum: app.board.sum, index: pk.index, view: pk.view, keyFor: pk.keyFor ?? null, typed: (pk.typed ?? '').length, note: pk.note ?? null };
+    }
     // A screen that takes the whole window: /agents' tree, /loop's board.
     const full = app.agentsTree ? { kind: 'agents', rows: ansiRows(renderToString(React.createElement(AgentsView, { state: app.agentsTree, columns: app.columns, rows: app.rows, now: app.agentsNow }), { columns: app.columns })) }
       : app.loopsFrame ? { kind: 'loops', rows: ansiRows(renderToString(React.createElement(LoopsView, { frame: app.loopsFrame, columns: app.columns }), { columns: app.columns })) } : null;
