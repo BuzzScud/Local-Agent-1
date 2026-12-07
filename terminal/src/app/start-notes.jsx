@@ -12,7 +12,9 @@ import { MODE_SHORT } from '../ui/parts.jsx';
 const cells = (t) => [...t].length;
 // Where the helpers on another server than the conversation are (profiles.mjs helpersAway, one a
 // profile): "on the service", or "elsewhere" when they are on more than one.
-const helpersWhere = (list) => (list.every((h) => h.where === list[0].where) ? `on the ${list[0].where}` : 'elsewhere');
+// A server's word (profiles.mjs serverWord): hearth and a host by name since 7 Dec 2026 ("on hearth", "on 10.0.0.5"), the others as before.
+const onWord = (w) => (w === 'Claude API' || w === 'service' ? `on the ${w}` : w === 'your computer' || w === 'a service' ? `on ${w}` : `on ${w}`);
+const helpersWhere = (list) => (list.every((h) => h.where === list[0].where) ? onWord(list[0].where) : 'elsewhere');
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 // "5 models on the service": the Menu's Helpers row.
 export const helpersWords = (list) => (list?.length ? `${plural(list.length, 'model')} ${helpersWhere(list)}` : '');

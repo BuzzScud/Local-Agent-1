@@ -71,12 +71,12 @@ test('their case: started on the Claude API it stays there; /remote service and 
     ...claude.seen.filter((x) => x.body?.stream && JSON.stringify(x.body.messages ?? '').includes('hello')).map((x) => `claude:${x.body.model}`)];
   await svc.close(); await claude.close();
   // the start question: Main first, then this window alone, then every window; nothing moved while it waits
-  expect(flat(s.ask)).toMatch(/1\. On Main: coder:30b · service.*2\. Just this window on claude-opus-5-5.*3\. Every window on claude-opus-5-5/);
+  expect(flat(s.ask)).toMatch(/1\. On Main: coder:30b · 127\.0\.0\.1.*2\. Just this window on claude-opus-5-5.*3\. Every window on claude-opus-5-5/);
   expect(s.ask).not.toMatch(/Main: claude-opus-5-5 → coder:30b/);
   // started on the Claude API and still there after the window looked at the file: Main moved with it, said once
-  expect(flat(s.start)).toContain('Main → claude-opus-5-5 · Claude API (was coder:30b · service): your conversation, and every other window on this Mac from its next step.');
+  expect(flat(s.start)).toContain('Main → claude-opus-5-5 · Claude API (was coder:30b · 127.0.0.1): your conversation, and every other window on this Mac from its next step.');
   // Vision and Fast rematch onto Haiku; Search and Review stay on the service (no embedder, review would be Main)
-  expect(flat(s.start)).toMatch(/2 helper models on the service|2 helpers stay on the service/);
+  expect(flat(s.start)).toMatch(/2 helper models on 127\.0\.0\.1|2 helpers stay on 127\.0\.0\.1/);
   expect(fileOf(base, 'profiles.json').profiles.Vision.model).toBe('claude-haiku-4-5');
   expect(fileOf(base, 'profiles.json').profiles.Fast.model).toBe('claude-haiku-4-5');
   expect(fileOf(base, 'profiles.json').profiles.Search.model).toBe('embed:latest');
@@ -86,7 +86,7 @@ test('their case: started on the Claude API it stays there; /remote service and 
   expect(footerOf(s.start)).toContain('● Main · claude-opus-5-5');
   // each Connect moved Main, in the file every window reads
   expect(mains).toEqual(['claude-opus-5-5', 'coder:30b', 'claude-opus-5-5']);
-  expect(flat(s.service)).toContain('Main → coder:30b · service (was claude-opus-5-5 · Claude API)');
+  expect(flat(s.service)).toContain('Main → coder:30b · 127.0.0.1 (was claude-opus-5-5 · Claude API)');
   expect(footerOf(s.service)).toMatch(/● Main · coder:30b on /);
   // captured at the service snapshot, before /remote claude rematches Vision/Fast onto Haiku
   expect(helpers).toEqual([{ Vision: 'llava:latest', Fast: 'tiny:3b', Search: 'embed:latest', Review: 'thinker:35b' }]);
