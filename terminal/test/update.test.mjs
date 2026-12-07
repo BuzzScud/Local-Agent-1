@@ -42,6 +42,26 @@ test('the file list matches the launcher: code counts, docs, tests, results and 
   for (const p of [...yes, ...no]) expect([p, execFileSync('awk', [prog], { input: `${p}\n`, encoding: 'utf8' }).trim() === p]).toEqual([p, isAppCode(p)]);
 });
 
+// 7 Dec 2026: the launcher's copy of main is what bun install runs in when main's packages change, so a package that
+// comes from a folder of the repo (file:, react-devtools-core's shim) has to be in that copy, or the install fails and
+// the app stays on its last good build ("bun install failed … GitHub's main did not build").
+test('every file: package in package.json comes from a folder the launcher copies out of main', () => {
+  const root = join(import.meta.dir, '..', '..');
+  const launcher = readFileSync(join(root, 'terminal', 'app', 'agentic-coder-launcher.sh'), 'utf8');
+  const list = /^\s*for p in (.*); do\n\s*g cat-file -e "\$want:\$p"/m.exec(launcher)?.[1];
+  expect(list).toBeTruthy();
+  const copied = list.trim().split(/\s+/);
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const local = Object.entries({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.optionalDependencies })
+    .filter(([, v]) => String(v).startsWith('file:'))
+    .map(([name, v]) => [name, String(v).slice('file:'.length).replace(/^\.\//, '')]);
+  expect(local.length).toBeGreaterThan(0);
+  for (const [name, at] of local) {
+    expect([name, existsSync(join(root, at, 'package.json'))]).toEqual([name, true]);
+    expect([name, copied.some((c) => at === c || at.startsWith(`${c}/`))]).toEqual([name, true]);
+  }
+});
+
 test('a code commit on main after the start lights the badge; a docs-only commit does not', async () => {
   const repo = makeRepo();
   const start = heads(repo);
@@ -242,8 +262,8 @@ test.skipIf(needs('python3'))("/update in an app built from main: up to date nam
 function thisTree() {
   const src = join(import.meta.dir, '..', '..');
   const repo = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-update-repo-')));
-  const files = execFileSync('git', ['-C', src, 'ls-files', '--cached', '--others', '--exclude-standard', 'terminal/src', 'terminal/rules', 'terminal/app/agentic-coder-launcher.sh', 'models', 'package.json', 'bunfig.toml', 'patches'], { encoding: 'utf8' })
-    .split('\n').filter(Boolean); // models/ whole: the app imports from evals/ too (the test record)
+  const files = execFileSync('git', ['-C', src, 'ls-files', '--cached', '--others', '--exclude-standard', 'terminal/src', 'terminal/rules', 'terminal/app/agentic-coder-launcher.sh', 'terminal/scripts/shims', 'models', 'package.json', 'bunfig.toml', 'patches'], { encoding: 'utf8' })
+    .split('\n').filter(Boolean); // models/ whole: the app imports from evals/ too (the test record); the shims: package.json's file: packages
   for (const f of files) { mkdirSync(dirname(join(repo, f)), { recursive: true }); cpSync(join(src, f), join(repo, f)); }
   symlinkSync(join(src, 'node_modules'), join(repo, 'node_modules'));
   git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'this tree');

@@ -196,7 +196,9 @@ rebuild() {
   rm -rf "$new" "$new.tar" && mkdir -p "$new"
   paths=""
   # terminal/test/test-tmp.mjs: the tests' sweep, which a Terminal opening runs from this copy (on_open).
-  for p in terminal/src terminal/rules terminal/app models package.json bun.lock bunfig.toml patches terminal/test/test-tmp.mjs; do
+  # terminal/scripts/shims: the folders package.json's file: packages come from (react-devtools-core), which bun install
+  # needs whenever main's packages change; without them the install failed and so did the build (7 Dec 2026).
+  for p in terminal/src terminal/rules terminal/app terminal/scripts/shims models package.json bun.lock bunfig.toml patches terminal/test/test-tmp.mjs; do
     g cat-file -e "$want:$p" 2>/dev/null && paths="$paths $p"
   done
   # shellcheck disable=SC2086 # git's own names, no spaces
