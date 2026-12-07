@@ -47,7 +47,8 @@ test('the panels put together give the App every name it had, each a function', 
   const p = panelsPart({});
   // 35: connectHearthTools (20 Nov 2026, hearth's tools with hearth's key: hearth-tools.mjs)
   // 41: /connections' six (7 Dec 2026: openConnections, connectionsKeys, connectionsPaste, connectionsAct, boardNow, checkConnections)
-  expect(Object.keys(p).length).toBe(41);
+  // 45: /context's four (7 Dec 2026: ctxWindowNow, setContextWindow, contextCommand, contextKeys)
+  expect(Object.keys(p).length).toBe(45);
   expect(Object.entries(p).filter(([, v]) => typeof v !== 'function').map(([k]) => k)).toEqual([]);
 });
 

@@ -375,6 +375,8 @@ export function keysPart(self) {
     // /mcp: the list of your MCP servers, one server's form, its tools (mcpKeys).
     // /connections: the board's cards, or a card's key field (panels-connections.mjs).
     if (cur.picker?.kind === 'connections') { self.connectionsKeys(cur.picker, ch, key); return; }
+    // /context: ←→ a size, enter changes the window (panels-context.mjs).
+    if (cur.picker?.kind === 'context') { self.contextKeys(cur.picker, ch, key); return; }
     if (cur.picker?.kind === 'mcp') { self.mcpKeys(cur.picker, ch, key); return; }
     if (cur.picker?.kind === 'hooks') { self.hooksKeys(cur.picker, ch, key); return; }
     if (cur.picker?.kind === 'remote' || cur.picker?.kind === 'web') { formKeys(cur, ch, key); return; }

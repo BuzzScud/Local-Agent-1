@@ -207,8 +207,8 @@ test('"/" menu like Claude Code: the 18 commands of a window on this Mac (no /bt
   expect(names(small.snapshots.j)).toEqual(['/jumptomac', '/jobs']); // /jumptomac, then /jobs (3 Oct 2026), found by their first letter
   expect(small.snapshots.j).toContain('Jump this window to your other');
   const wide = names(r.snapshots.all);
-  expect(wide).toHaveLength(27); // with /loop, /mcp and /jobs where they fit, /status (18 Oct 2026), /skills (28 Oct 2026), /bot and /steps (9 Oct 2026), /plugins (19 Nov 2026), /connections (7 Dec 2026)
-  expect(wide.at(-2)).toBe('/connections'); // just before /exit, so every other row kept its place
+  expect(wide).toHaveLength(28); // with /loop, /mcp and /jobs where they fit, /status (18 Oct 2026), /skills (28 Oct 2026), /bot and /steps (9 Oct 2026), /plugins (19 Nov 2026), /context and /connections (7 Dec 2026)
+  expect(wide.slice(-3)).toEqual(['/context', '/connections', '/exit']); // just before /exit, so every other row kept its place
   expect(wide).toContain('/skills');
   expect(all).not.toContain('/skills'); // 80 × 24 has no row for it: typed, it is found
   expect(wide.slice(0, 2)).toEqual(['/help', '/status']); // which Agentic Coder runs, the row under /help (/calc's until 18 Oct 2026)

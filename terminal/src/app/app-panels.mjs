@@ -14,6 +14,7 @@ import { panelsPermissions } from './panels-permissions.mjs';
 import { panelsEffort } from './panels-effort.mjs';
 import { panelsMachine } from './panels-machine.mjs';
 import { panelsConnections } from './panels-connections.mjs';
+import { panelsContext } from './panels-context.mjs';
 
 export function panelsPart(self) {
   const own = {};
@@ -28,6 +29,7 @@ export function panelsPart(self) {
   Object.assign(own, panelsEffort(self, own));
   Object.assign(own, panelsMachine(self, own));
   Object.assign(own, panelsConnections(self, own));
-  const { applyHelpers, serviceOf, serviceProps, pickHere, openWebPicker, runWebTest, saveWeb, offerList, openMcpPicker, mcpKeys, hooksList, hooksKeys, mcpNews, seeingModels, needVision, openSettings, openRewind, chooseRewind, applyRewind, openPermissions, memoryForRestart, openEffortLimits, openOwnSettings, fillSuggested, sharedValues, saveOwnSettings, keepOwnSettings, applyChoice, sayEffort, saveEffortLimits, setThinkingFn, readMacMemory, readServicePs, saveNowFn, connectHearthTools, openConnections, connectionsKeys, connectionsPaste, connectionsAct, boardNow, checkConnections } = own;
-  return { applyHelpers, serviceOf, serviceProps, pickHere, openWebPicker, runWebTest, saveWeb, offerList, openMcpPicker, mcpKeys, hooksList, hooksKeys, mcpNews, seeingModels, needVision, openSettings, openRewind, chooseRewind, applyRewind, openPermissions, memoryForRestart, openEffortLimits, openOwnSettings, fillSuggested, sharedValues, saveOwnSettings, keepOwnSettings, applyChoice, sayEffort, saveEffortLimits, setThinkingFn, readMacMemory, readServicePs, saveNowFn, connectHearthTools, openConnections, connectionsKeys, connectionsPaste, connectionsAct, boardNow, checkConnections };
+  Object.assign(own, panelsContext(self, own));
+  const { applyHelpers, serviceOf, serviceProps, pickHere, openWebPicker, runWebTest, saveWeb, offerList, openMcpPicker, mcpKeys, hooksList, hooksKeys, mcpNews, seeingModels, needVision, openSettings, openRewind, chooseRewind, applyRewind, openPermissions, memoryForRestart, openEffortLimits, openOwnSettings, fillSuggested, sharedValues, saveOwnSettings, keepOwnSettings, applyChoice, sayEffort, saveEffortLimits, setThinkingFn, readMacMemory, readServicePs, saveNowFn, connectHearthTools, openConnections, connectionsKeys, connectionsPaste, connectionsAct, boardNow, checkConnections, ctxWindowNow, setContextWindow, contextCommand, contextKeys } = own;
+  return { applyHelpers, serviceOf, serviceProps, pickHere, openWebPicker, runWebTest, saveWeb, offerList, openMcpPicker, mcpKeys, hooksList, hooksKeys, mcpNews, seeingModels, needVision, openSettings, openRewind, chooseRewind, applyRewind, openPermissions, memoryForRestart, openEffortLimits, openOwnSettings, fillSuggested, sharedValues, saveOwnSettings, keepOwnSettings, applyChoice, sayEffort, saveEffortLimits, setThinkingFn, readMacMemory, readServicePs, saveNowFn, connectHearthTools, openConnections, connectionsKeys, connectionsPaste, connectionsAct, boardNow, checkConnections, ctxWindowNow, setContextWindow, contextCommand, contextKeys };
 }

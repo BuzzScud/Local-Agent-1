@@ -960,3 +960,31 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: /connections is car
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);
+
+// 7 Dec 2026, the owner's pick "A1 · Meter": the ctx pop-up changes the context window. The meter (used, where it cleans
+// up, the service's limit) and the sizes; a click on one sends it; a size past the limit is crossed and sends nothing.
+test.skipIf(needs('chrome', findChrome))('in a real browser: the ctx pop-up shows the window’s meter and changes it with a click', async () => {
+  const p = await openPage();
+  try {
+    const { windowView } = await import('../src/app/context-window.mjs');
+    const win = windowView({ ctx: 65536, used: 6965, cleanAt: 40550, limit: 65536, service: 'employee.hearth.monster', hearth: true });
+    const meter = { remote: true, state: 'on', name: 'hearth', where: 'employee.hearth.monster', ctx: 65536, ctxUsed: 6965, pct: 11, ctxWord: '64k', win };
+    await p.say({ ...base, meter });
+    await p.click('[data-act="usage"]');
+    const card = await p.js(`document.getElementById('ucard').textContent`);
+    expect(card).toContain('11%');
+    expect(card).toContain('6,965 of 65,536 tokens');
+    expect(card).toContain('33,585 to go');
+    expect(card).toContain('hearth’s limit 64k');
+    expect(card).toContain('The most hearth takes.');
+    expect(await p.js(`[...document.querySelectorAll('.cwseg button')].map((b) => [b.firstChild.textContent, b.disabled, b.className])`)).toEqual([
+      ['16k', false, ''], ['32k', false, ''], ['64k', false, 'on'], ['128k', true, ''], ['256k', true, ''],
+    ]);
+    await p.click('[data-ctxset="131072"]'); // crossed out: nothing
+    await p.click('[data-ctxset="65536"]'); // the one in use: nothing
+    await p.click('[data-ctxset="32768"]');
+    const acts = p.got().filter((m) => m.from === 'socket' && m.t === 'act').map(({ from, t, ...m }) => m);
+    expect(acts).toEqual([{ do: 'ctx-set', n: 32768 }]);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);

@@ -60,6 +60,8 @@ export const COMMANDS = [
   { name: 'morning', desc: 'The morning brief on your repos: the day drawn, what needs you, what closed', arg: '[today|yesterday|date]' },
   { name: 'update', desc: 'Restart on new Agentic Coder code, keeping this conversation · /update memory saves to memory now', arg: '[memory]' },
   { name: 'settings', desc: 'Everything else in one menu: status bar, helpers, rules, instructions, memory, the hub pages and the tools' },
+  // /context (7 Dec 2026, the owner's pick "A1 · Meter"): the context window's meter and sizes; /context 32k sets it at once.
+  { name: 'context', desc: 'The context window on this service: how full it is, where it cleans up, and the sizes it takes; ←→ and enter change it, or /context 32k', arg: '[size]' },
   // /connections (7 Dec 2026, the owner's pick "B · Like phone widgets"): everything Agentic Coder connects to as one board of
   // cards (panels-connections.mjs). Before /exit (which stays last), and only when there is room, so the rows before it keep their places.
   { name: 'connections', desc: 'Everything Agentic Coder connects to, on one board: each model service and its key, This Mac, your MCP servers, web search and your other Macs; what needs you says why, with its fix' },
@@ -134,8 +136,8 @@ const SERVICE_MENU = new Set(['tune', 'bonsai']);
 // /skills (28 Oct 2026): after /status, so the rows before it keep their places; /sk finds it in any window.
 // /plugins (19 Nov 2026): after /steps, so every row before it keeps its place; /pl finds it in any window.
 // /key (19 Nov 2026): on the Claude API, last, so it is the first to go; /ke finds it in any window there.
-// /connections (7 Dec 2026): after /key, the first of all to go; /con finds it in any window.
-export const WHEN_ROOM = new Set(['jumptomac', 'tune', 'bonsai', 'loop', 'mcp', 'jobs', 'status', 'skills', 'bot', 'steps', 'plugins', 'key', 'connections']);
+// /context and /connections (7 Dec 2026): after /key, the first of all to go; /cont and /conn find them in any window.
+export const WHEN_ROOM = new Set(['jumptomac', 'tune', 'bonsai', 'loop', 'mcp', 'jobs', 'status', 'skills', 'bot', 'steps', 'plugins', 'key', 'context', 'connections']);
 const MAC_ONLY = new Set(['start', 'stop']);
 // /btw works only where another model, or a second lane, can take the question while the main one
 // works: on a remote (3 Oct 2026, the owner's pick), or a server given with --url --slots 2. On

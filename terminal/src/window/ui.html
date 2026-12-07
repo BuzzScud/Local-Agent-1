@@ -104,6 +104,22 @@ button { font: inherit; color: inherit; }
 .ucard .big { font: 600 20px var(--sans); color: var(--text); font-variant-numeric: tabular-nums; } .ucard .big.warn { color: var(--warn); } .ucard .big.bad { color: var(--bad); }
 .ucard .v { color: var(--text); font-variant-numeric: tabular-nums; } .ucard .warn { color: var(--warn); } .ucard .bad { color: var(--bad); } .ucard .ok { color: var(--accent); }
 .ucard .sec { margin-top: 12px; }
+/* the context window's meter and sizes (7 Dec 2026, "A1 · Meter"): what is used, where it cleans up, the service's limit */
+.ucard .cwnow { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 8px; font-family: var(--sans); }
+.ucard .cwnow .n { font: 600 30px var(--sans); letter-spacing: -.02em; color: var(--text); } .ucard .cwnow .of { color: var(--dim); }
+.ucard .cwnow .left { margin-left: auto; text-align: right; color: var(--dim); font-size: 12px; line-height: 1.35; } .ucard .cwnow .left b { color: var(--text); font-weight: 600; }
+.ucard .cwtrack { position: relative; height: 12px; border-radius: 6px; background: #2a2a2e; margin: 6px 0 2px; }
+.ucard .cwtrack .u { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px 0 0 6px; background: var(--accent); }
+.ucard .cwtrack .mk { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); } .ucard .cwtrack .mk.lim { background: var(--warn); } .ucard .cwtrack .mk.end { background: var(--dim); }
+.ucard .cwlab { position: relative; height: 30px; font: 11.5px var(--sans); color: var(--dim); }
+.ucard .cwlab span { position: absolute; top: 4px; white-space: nowrap; } .ucard .cwlab .cl { transform: translateX(calc(-100% - 6px)); } .ucard .cwlab .lim { color: var(--warn); transform: translateX(6px); }
+.ucard .cwseg { display: flex; border: 1px solid var(--hair2); border-radius: 9px; overflow: hidden; margin-top: 4px; }
+.ucard .cwseg button { flex: 1; padding: 7px 0; border: 0; border-right: 1px solid var(--hair2); background: none; color: var(--dim); font: 13px var(--sans); cursor: pointer; }
+.ucard .cwseg button:last-child { border-right: 0; } .ucard .cwseg button:hover:not(:disabled) { background: var(--raise2); color: var(--text); }
+.ucard .cwseg button.on { background: var(--text); color: #111; font-weight: 600; cursor: default; }
+.ucard .cwseg button:disabled { color: #4a4a50; cursor: not-allowed; background: repeating-linear-gradient(-45deg, transparent 0 6px, rgba(255,255,255,.03) 6px 12px); }
+.ucard .cwseg button small { display: block; font-size: 10.5px; font-weight: 400; opacity: .8; }
+.ucard .cwwhy { font: 12px var(--sans); color: var(--dim); margin-top: 8px; }
 .ucard .meter { flex: 1; min-width: 60px; height: 4px; border-radius: 2px; background: #2e2e33; overflow: hidden; align-self: center; } .ucard .meter i { display: block; height: 100%; background: linear-gradient(90deg, #005f87, #5fafff); }
 .ucard .key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
 .ucard .src { color: var(--faint); font-size: 11.5px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hair); }
@@ -1046,12 +1062,29 @@ function usageCardHtml(u, live) {
     + '<div class="src">' + esc(src) + acct + (u.limits ? '<br>limits from Anthropic’s last reply, ' + agoMs(now - u.limits.at) : '') + '</div>'
     + '<div class="acts"><button class="bb" data-run="/usage">Open /usage</button><button class="bb" data-run="/remote key">Change API key</button><span class="k">r refresh · s the Console’s figure · k Admin key</span></div></div>';
 }
+// The context window's meter and sizes (panels-context.mjs ctxWindowNow): a click on a size changes it (act ctx-set).
+function ctxWinHtml(v) {
+  const n = (x) => Number(x).toLocaleString('en-US'), kw = (x) => Math.round(x / 1024) + 'k';
+  const span = Math.max(v.ctx, v.limit || v.ctx), at = (x) => Math.min(100, (x / span) * 100).toFixed(2) + '%';
+  const who = v.hearth ? 'hearth' : esc(v.service);
+  const why = v.limit && v.ctx === v.limit ? 'The most ' + who + ' takes. Smaller cleans up sooner and reads less each step, so replies start faster.'
+    : 'Cleans up at ' + n(v.cleanAt || 0) + ': each step reads less, replies start sooner.' + (v.limit ? ' ' + kw(v.limit) + ' is the most ' + who + ' takes.' : '');
+  return '<div class="cwnow"><span class="n">' + (v.pct ?? 0) + '%</span><span class="of">' + n(v.used) + ' of ' + n(v.ctx) + ' tokens</span>'
+    + (v.left != null ? '<span class="left"><b>' + n(v.left) + '</b> to go<br>before it cleans up</span>' : '') + '</div>'
+    + '<div class="cwtrack"><div class="u" style="width:' + at(Math.max(v.used, span / 200)) + '"></div>' + (v.cleanAt != null ? '<div class="mk" style="left:' + at(v.cleanAt) + '"></div>' : '')
+    + (v.limit && v.limit !== v.ctx ? '<div class="mk end" style="left:' + at(v.ctx) + '"></div>' : '') + (v.limit ? '<div class="mk lim" style="left:calc(' + at(v.limit) + ' - 2px)"></div>' : '') + '</div>'
+    + '<div class="cwlab"><span style="left:0">used ' + kw(v.used) + '</span>' + (v.cleanAt != null ? '<span class="cl" style="left:' + at(v.cleanAt) + '">cleans up ' + kw(v.cleanAt) + '</span>' : '')
+    + (v.limit ? '<span class="lim" style="left:calc(' + at(v.limit) + ' - ' + (v.limit === span ? '120px' : '0px') + ')">' + who + '’s limit ' + kw(v.limit) + '</span>' : '') + '</div>'
+    + '<div class="cwseg">' + v.sizes.map((x) => '<button data-ctxset="' + x.n + '" class="' + (x.on ? 'on' : '') + '"' + (x.ok ? '' : ' disabled title="' + esc(x.note) + '"') + '>' + esc(x.word) + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</button>').join('') + '</div>'
+    + '<div class="cwwhy">' + why + ' Kept for ' + (v.hearth ? 'hearth' : 'this model') + '; the next request uses it.</div>';
+}
 function meterCardHtml(m) {
   const now = Date.now() - S.skew;
   const where = m.remote ? (m.where ? 'on ' + esc(m.where) : 'on the service') : 'on this Mac';
   const ct = ctxTone(m.pct);
   let ctx = '';
-  if (m.ctx) {
+  if (m.win) ctx = ctxWinHtml(m.win);
+  else if (m.ctx) {
     ctx = '<div class="ln"><span class="lbl">Context</span><span class="v">' + (m.ctxUsed != null ? Number(m.ctxUsed).toLocaleString('en-US') : '–') + '</span><span>of ' + Number(m.ctx).toLocaleString('en-US') + ' tokens</span><span class="r"><span class="big' + (ct ? ' ' + ct : '') + '">' + (m.pct != null ? m.pct + '%' : '–') + '</span></span></div>'
       + (m.pct != null ? '<div style="margin:8px 0 6px">' + ctxBar(m.pct, '100%').replace('class="fuel"', 'class="fuel" style="height:8px;border-radius:4px"').replace('style="width:100%"', '') + '</div>' : '')
       + '<div class="ln' + (ct ? ' ' + ct : '') + '">' + (ct === 'bad' ? '▲ nearly full: the oldest steps are summed up soon; /compact does it now' : ct === 'warn' ? '▲ filling up: /compact sums up the conversation to free room' : '<span style="color:var(--faint)">amber at 70%, red at 85% · /compact frees room</span>') + '</div>';
@@ -1557,6 +1590,8 @@ document.addEventListener('click', (e) => {
   { const fx = t.closest('[data-cfix]'); if (fx) { send({ t: 'act', do: 'conn-card', id: fx.dataset.cfix, open: true }); return; } }
   { const ca = t.closest('[data-cact]'); if (ca) { const k = document.getElementById('ckey'); if (ca.dataset.cact === 'conn-key') { const v = (k?.value || '').trim(); if (!v) { k?.focus(); return; } send({ t: 'act', do: 'conn-key', key: v }); k.value = ''; } else send({ t: 'act', do: ca.dataset.cact }); return; } }
   { const cc = t.closest('[data-ccard]'); if (cc) { send({ t: 'act', do: 'conn-card', id: cc.dataset.ccard, open: true }); return; } }
+  // the ctx pop-up's sizes: the window changes at once (bridge.mjs act ctx-set)
+  { const cs = t.closest('[data-ctxset]'); if (cs) { if (!cs.disabled && !cs.classList.contains('on')) send({ t: 'act', do: 'ctx-set', n: Number(cs.dataset.ctxset) }); return; } }
   const runBtn = t.closest('[data-run]'); if (runBtn) { if (S.usageCard) { S.usageCard = false; renderUsage(S.last); renderDrops(); } return run(runBtn.dataset.run); }
   const act = t.closest('[data-act]')?.dataset.act;
   if (act === 'side') { S.side = !S.side; if (S.side) loadSessions().then(renderSide); renderSide(); return; }

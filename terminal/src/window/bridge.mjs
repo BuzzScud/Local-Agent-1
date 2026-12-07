@@ -105,6 +105,8 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
     }
     // /connections' cards, its fix, a check, the key field (panels-connections.mjs connectionsAct)
     else if (typeof m.do === 'string' && m.do.startsWith('conn-')) self.connectionsAct?.(m);
+    // the ctx pop-up's sizes (panels-context.mjs setContextWindow)
+    else if (m.do === 'ctx-set' && Number(m.n) > 0) self.setContextWindow?.(Number(m.n));
     // the workbench's review, undo and commit message (bridge-wb.mjs), answered as { t: 'wbx-ai', id }
     else if (typeof m.do === 'string' && m.do.startsWith('wb-')) wbAct(self, m, send);
   }
@@ -296,6 +298,8 @@ export function meterOf(app) {
     mac: m ? { used: gib(macUsed(m)), total: gib(m.total), pressure: pressureWord(m) } : null,
     gpu: sv ? { size: sv.size ?? null, vram: sv.vram ?? null, pct: sv.gpuPct ?? null, until: sv.until ?? null, ms: sv.ms ?? null } : null,
     tps: st.tps ?? null, ttft: st.ttft ?? null, speeds: (st.speeds ?? []).slice(-8),
+    // /context's meter and sizes (7 Dec 2026, "A1 · Meter"): the pop-up changes the window with them (act ctx-set).
+    win: app.ctxWin ?? null,
   };
 }
 
