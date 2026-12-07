@@ -87,7 +87,10 @@ export function inheritedOf(row, data) {
 // The server part of a saved /remote set-up (never its key: that stays in the Keychain under keyId).
 export const serverOf = (r) => (r ? { kind: r.kind, source: r.source ?? null, address: r.address ?? '', port: r.port ?? null, connect: r.connect ?? 'http', keyId: r.keyId ?? 'default' } : null);
 export const sameServer = (a, b) => Boolean(a && b) && a.kind === b.kind && (a.address ?? '') === (b.address ?? '') && (a.port ?? null) === (b.port ?? null);
-export const serverWord = (s) => (!s ? 'no server' : s.kind === 'claude' ? 'Claude API' : s.kind === 'openai' ? 'service' : 'your computer');
+// A server in a word or two, for a column 12 wide: hearth by name, another service by its host (7 Dec 2026: every one of
+// them used to say "service", so hearth and a GPU server looked the same in /profiles).
+export const hostWord = (address) => { const h = String(address ?? '').replace(/^\w+:\/\//, '').replace(/[/:].*$/, ''); return h.length > 11 ? `${h.slice(0, 10)}…` : h; };
+export const serverWord = (s) => (!s ? 'no server' : s.kind === 'claude' ? 'Claude API' : s.source === 'hearth' || /(^|\.)hearth\.monster(\/|:|$)/.test(String(s.address ?? '').replace(/^\w+:\/\//, '')) ? 'hearth' : s.kind === 'openai' ? hostWord(s.address) || 'a service' : 'your computer');
 
 // The first profiles, from what runs today, so nothing changes on day one: Main = the remote in use,
 // one profile per /subagents helper model (jobs: the agent's helperJobs, { id: { on, model } }),
@@ -285,8 +288,11 @@ export function stepUse(pk, key, dir) {
 export function cannotDo(row, profile, catalog) {
   if (!row.needs || !profile) return null;
   const m = catalog?.find((x) => x.id === profile.model);
-  if (!m) return profile.server?.kind === 'claude' && row.needs === 'vision' ? null : row.needs === 'embedding' ? `${profile.model} is not an embedding model` : null;
+  // 7 Dec 2026: a model the service's list does not have, or does not mark, is not called wrong when its name says
+  // what it is (embeddinggemma, nomic-embed-text, …): the warning was shown for embeddinggemma:latest.
+  const embedName = /embed/i.test(String(profile.model ?? ''));
+  if (!m) return profile.server?.kind === 'claude' && row.needs === 'vision' ? null : row.needs === 'embedding' && !embedName ? `${profile.model} may not be an embedding model (its service does not say)` : null;
   if (row.needs === 'vision' && !m.vision) return `${profile.model} cannot see pictures`;
-  if (row.needs === 'embedding' && !m.embedding) return `${profile.model} is not an embedding model`;
+  if (row.needs === 'embedding' && !m.embedding && !embedName) return `${profile.model} is not an embedding model`;
   return null;
 }

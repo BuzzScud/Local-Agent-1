@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 process.env.AGENTIC_MEMORY_SAVE = 'off';
-const { profileFor, inheritedOf, seedProfiles, readProfiles, writeProfiles, profilesSaved, PROFILES_FILE, rowsOf, groupsNow, GROUPS, stepUse, openProfiles, listRows, cannotDo, usersOf, withMain, withRoles, helpersAway, remoteOfMain, windowView } = await import('../src/app/profiles.mjs');
+const { profileFor, serverWord, inheritedOf, seedProfiles, readProfiles, writeProfiles, profilesSaved, PROFILES_FILE, rowsOf, groupsNow, GROUPS, stepUse, openProfiles, listRows, cannotDo, usersOf, withMain, withRoles, helpersAway, remoteOfMain, windowView } = await import('../src/app/profiles.mjs');
 const { ProfileRouter, serverKey } = await import('../src/app/profile-router.mjs');
 const { noteServed, noteSpill, readMeters, flushMeters, meterWords } = await import('../src/agent/profile-meters.mjs');
 const { streamChat, routeCalls } = await import('../src/agent/client.mjs');
@@ -360,7 +360,7 @@ test('the hub\'s Profiles tab: nothing to change until a window saved profiles; 
   writeProfiles({ profiles: { Main: P(SVC, 'qwen3.6'), Fast: P(SVC, 'llama3.2:3b'), Claude: P(CLAUDE, 'claude-opus-5-5') }, uses: { 'ai:main': 'Main' } });
   const v = await (await at('/profiles.json')).json();
   expect(v.saved).toBe(true);
-  expect(v.profiles.map((p) => `${p.name} ${p.model} ${p.server}`)).toEqual(['Main qwen3.6 service', 'Fast llama3.2:3b service', 'Claude claude-opus-5-5 Claude API']);
+  expect(v.profiles.map((p) => `${p.name} ${p.model} ${p.server}`)).toEqual(['Main qwen3.6 svc.example', 'Fast llama3.2:3b svc.example', 'Claude claude-opus-5-5 Claude API']);
   expect(v.rows.find((r) => r.key === 'type:fix')).toMatchObject({ own: null, uses: 'Main' });
   await at('/profiles/use', { key: 'type:fix', profile: 'Claude' });
   await at('/profiles/set', { name: 'Main', model: 'laguna-xs-2.1:q8_0', backup: 'Claude', spillAfter: 45 });
@@ -399,7 +399,7 @@ test('/remote and Main are one pick: Connect moves the conversation\'s profile, 
   // no profiles of its own yet: Main is made
   expect(withMain({ profiles: {}, uses: {} }, { ...SVC, model: 'qwen3.6' }).data).toMatchObject({ profiles: { Main: { model: 'qwen3.6', spillAfter: 30 } }, uses: { 'ai:main': 'Main' } });
   // the helpers on another server than Main, one line a profile; none when they share Main's
-  expect(helpersAway(m.data)).toEqual([{ label: '/btw and Side jobs', model: 'llama3.2:3b', where: 'service' }, { label: 'Pictures', model: 'llava:latest', where: 'service' }]);
+  expect(helpersAway(m.data)).toEqual([{ label: '/btw and Side jobs', model: 'llama3.2:3b', where: 'svc.example' }, { label: 'Pictures', model: 'llava:latest', where: 'svc.example' }]);
   expect(helpersAway(d)).toEqual([]);
   // rematch: existing helper profiles move onto the new server's matching models; Claude is left; nothing new is made
   const rematch = withRoles(m.data, CLAUDE, { pictures: 'claude-haiku-4-5', side: 'claude-haiku-4-5', search: null, review: null });
@@ -501,4 +501,20 @@ test('"Just this window": every job of the window follows its service, the file 
   mine.stop(); other.stop();
   dropEndpoint(SVC.address);
   fresh();
+});
+
+// 7 Dec 2026: the owner's /profiles called hearth and a GPU server both "service", and warned that embeddinggemma:latest
+// "is not an embedding model" (its service's list did not have it).
+test('a server is named by what it is, and a model named for embedding is not called wrong', () => {
+  expect(serverWord({ kind: 'openai', source: 'hearth', address: 'https://employee.hearth.monster/door/v1' })).toBe('hearth');
+  expect(serverWord({ kind: 'openai', source: 'openai', address: 'https://employee.hearth.monster/door/v1' })).toBe('hearth');
+  expect(serverWord({ kind: 'openai', source: 'openai', address: 'http://134.199.192.90:60009' })).toBe('134.199.19…');
+  expect(serverWord({ kind: 'openai', source: 'openai', address: 'http://gpu.lan:60009' })).toBe('gpu.lan');
+  expect(serverWord({ kind: 'claude' })).toBe('Claude API');
+  const search = GROUPS[0].rows.find((r) => r.id === 'search');
+  const p = (model) => ({ model, server: { kind: 'openai' } });
+  expect(cannotDo(search, p('embeddinggemma:latest'), [{ id: 'qwen3.6' }])).toBe(null);
+  expect(cannotDo(search, p('embeddinggemma:latest'), [{ id: 'embeddinggemma:latest' }])).toBe(null);
+  expect(cannotDo(search, p('qwen3.6'), [{ id: 'other' }])).toBe('qwen3.6 may not be an embedding model (its service does not say)');
+  expect(cannotDo(search, p('qwen3.6'), [{ id: 'qwen3.6', embedding: false }])).toBe('qwen3.6 is not an embedding model');
 });
