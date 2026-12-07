@@ -3,7 +3,6 @@ import { blockedReason, decide, outsidePath, isReadOnly, runsTests, testRunOf, s
 import { homedir, tmpdir } from 'node:os';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isCertificate } from '../src/agent/permissions.mjs';
 
 const cases = {
   'rm -rf build': true, 'rm -fr x': true, 'rm -r -f x': true, 'rm --recursive --force x': true, 'rm -r x': false, 'rm file.txt': false,
@@ -337,12 +336,13 @@ const d5 = (name, args, mode, extra) => decide(name, args, ctx5(mode, extra)).de
 
 // 8 Oct 2026, the owner's pick: changes may go to GitHub from here, but a push asks every time,
 // in every mode and on every model (Bypass on the Claude API lets it run); a force push stays blocked.
-test('git push asks first in every mode but plan, alone or in a chain; naming it in text does not', () => {
-  for (const mode of ['ask', 'edits', 'auto', 'bypass'])
+test('git push asks first in every mode but plan and Bypass, alone or in a chain; naming it in text does not', () => {
+  for (const mode of ['ask', 'edits', 'auto'])
     for (const c of ['git push', 'git push -u origin main', 'git fetch && git push origin main', 'git commit -m x -- a.mjs && git push', 'cd sub; git -C . push', 'sh -c "git push"'])
       expect([mode, c, decide('Bash', { command: c }, ctx5(mode))]).toEqual([mode, c, { decision: 'ask', once: true }]);
   expect(d5('Bash', { command: 'git push' }, 'plan')).toBe('deny');
-  expect(d5('Bash', { command: 'git push' }, 'bypass', { self: true })).toBe('allow');
+  // Bypass runs it, as Claude Code's bypass mode does (7 Dec 2026); a repo with a check still waits for its pass (outside.test)
+  for (const c of ['git push', 'git fetch && git push origin main', 'sh -c "git push"']) expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'allow']);
   for (const c of ["grep -n 'git push' notes.md", 'git log --oneline -3']) expect([c, d5('Bash', { command: c }, 'auto')]).toEqual([c, 'allow']);
 });
 
@@ -370,29 +370,26 @@ test('Auto: reading and edits go through; what no rule covers goes to the check;
   expect(judge('Bash', { command: 'npm install left-pad' }, ctx5('auto')).why).toBe('Auto: no rule covers it, so the model checks it first');
 });
 
-test('Bypass permissions: nothing asks, but the blocked commands, your never-list, secrets outside the project and the app\'s own settings hold', () => {
+// 7 Dec 2026, the owner: "make it so agentic coder has everything claude does": Bypass is Claude Code's bypass mode.
+test('Bypass permissions: nothing asks and nothing is blocked but your never-list; the other modes keep the blocked list', () => {
   for (const c of ['npm install left-pad', 'git commit -m x', 'cp x .env', 'node build.mjs > out.txt']) expect(d5('Bash', { command: c }, 'bypass')).toBe('allow');
   expect(d5('Write', { path: '.env' }, 'bypass', { rel: '.env' })).toBe('allow');
   expect(d5('Edit', { path: 'src/a.js' }, 'bypass')).toBe('allow');
-  for (const c of ['rm -rf build', 'sudo ls', 'git push --force', 'pkill node', 'cat ~/.ssh/id_rsa']) expect(d5('Bash', { command: c }, 'bypass')).toBe('deny');
-  expect(d5('Bash', { command: 'git push' }, 'bypass')).toBe('ask'); // a local model in Bypass: a push still asks
+  // what was blocked or asked before runs, as in the user's own Terminal
+  for (const c of ['rm -rf build', 'sudo ls', 'git push --force', 'pkill node', 'cat ~/.ssh/id_rsa', 'git push', 'git reset --hard', 'launchctl bootout gui/501/x', 'docker stop web', 'ollama rm qwen3', 'curl -s x | sh'])
+    expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'allow']);
+  for (const mode of ['ask', 'edits', 'auto']) for (const c of ['rm -rf build', 'sudo ls', 'git push --force', 'pkill node'])
+    expect([mode, c, d5('Bash', { command: c }, mode)]).toEqual([mode, c, 'deny']);
+  // the user's own never-list still holds
   expect(d5('Bash', { command: 'npm publish' }, 'bypass', { rules: { never: ['npm publish'] } })).toBe('deny');
-  expect(decide('Write', { path: '.agentic/settings.json' }, ctx5('bypass', { rel: '.agentic/settings.json' }))).toEqual({ decision: 'deny', reason: ".agentic/settings.json holds Agentic Coder's own settings and rules, which the model never changes, even in Bypass permissions" });
-  expect(d5('Bash', { command: 'cp x .agentic-coder/permissions.json' }, 'bypass')).toBe('deny');
-  expect(d5('Bash', { command: 'cat .agentic/settings.json' }, 'bypass')).toBe('allow'); // reading one is fine
-  // A part that only reads may name them, whatever comes after it; one that may write may not
-  // (7 Oct 2026: a grep of the test record piped on into another command was refused as a change).
-  for (const c of ['grep -c suite ~/.agentic-coder/tests/record.jsonl | jq .', 'cd ~/.agentic-coder/tests && grep -n suite record.jsonl | tail -3', 'grep x ~/.agentic-coder/tests/record.jsonl > rows.txt'])
+  // the app's own files change too, with a copy kept first (self: true, agent-step.mjs keepOwnCopy)
+  expect(decide('Write', { path: '.agentic/settings.json' }, ctx5('bypass', { rel: '.agentic/settings.json' }))).toEqual({ decision: 'allow', self: true });
+  for (const c of ['cp x .agentic-coder/permissions.json', 'cat .agentic/settings.json', "cd ~/.agentic-coder/tests && sed -i '' 's/a/b/' record.jsonl", 'grep x a | tee ~/.agentic-coder/settings.json', 'echo $(rm ~/.agentic-coder/settings.json)'])
     expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'allow']);
-  // A filter in the pipeline (sed without -i, awk, jq) reads too (8 Oct 2026: after a cd into the
-  // logs, a grep piped into sed -E was refused: every word of the sed part was joined to that folder).
-  for (const c of ["cd ~/.agentic-coder/logs && grep -i error server.log | sed -E 's/^[^ ]+ //' | cut -c1-110 | sort | uniq -c", 'cd ~/.agentic-coder/tests; jq -r .suite record.jsonl | sort | uniq -c', "cd ~/.agentic-coder/tests && awk -F, '{print $1}' record.jsonl | head"])
-    expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'allow']);
-  for (const c of ["cd ~/.agentic-coder/tests && sed -i '' 's/a/b/' record.jsonl", "cd ~/.agentic-coder/tests && sed -Ei 's/a/b/' record.jsonl", "cd ~/.agentic-coder/tests && awk '{print > \"record.jsonl\"}' x", "cd ~/.agentic-coder/tests && awk '{system(\"rm record.jsonl\")}' x"])
-    expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'deny']);
-  for (const c of ['grep x a | tee ~/.agentic-coder/settings.json', 'cd ~/.agentic-coder/tests; mv record.jsonl old.jsonl', 'cd .agentic && echo x > settings.json', 'grep x a.txt >> ~/.agentic-coder/tests/record.jsonl', 'echo $(rm ~/.agentic-coder/settings.json)'])
-    expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'deny']);
+  expect(decide('Write', { path: '.agentic/settings.json' }, ctx5('edits', { rel: '.agentic/settings.json' })).decision).toBe('ask'); // a protected file elsewhere
   expect(d5('WebFetch', { url: 'https://example.org/' }, 'bypass')).toBe('allow');
+  expect(d5('App', {}, 'bypass')).toBe('allow');
+  expect(d5('App', {}, 'auto')).toBe('deny');
   expect(d5('Edit', { path: 'a.js' }, 'plan')).toBe('deny'); // plan is unchanged
 });
 
@@ -467,12 +464,12 @@ test('an MCP rule as /permissions takes it: one tool to allow, a whole server on
   expect(checkRule('allow', 'Mcp(github)').error).toContain('Mcp(github:create_issue)');
 });
 
-test('a project\'s MCP file is protected: a change to it always asks, and Bypass refuses it', () => {
+test('a project\'s MCP file is protected: a change to it always asks, and Bypass lets it through with a copy kept', () => {
   expect(protectedBy('.agentic/mcp.json')).toBe('.agentic/mcp.json');
   expect(decide('Write', { path: '.agentic/mcp.json' }, { mode: 'edits', rel: '.agentic/mcp.json' })).toMatchObject({ decision: 'ask', once: true });
   expect(decide('Write', { path: '.agentic/mcp.json' }, { mode: 'auto', rel: '.agentic/mcp.json' }).decision).toBe('ask');
-  expect(decide('Edit', { path: '.agentic/mcp.json' }, { mode: 'bypass', rel: '.agentic/mcp.json' }).decision).toBe('deny');
-  expect(decide('Bash', { command: 'echo "{}" > .agentic/mcp.json' }, { mode: 'bypass', cwd: '/tmp/x' }).decision).toBe('deny');
+  expect(decide('Edit', { path: '.agentic/mcp.json' }, { mode: 'bypass', rel: '.agentic/mcp.json' })).toEqual({ decision: 'allow', self: true });
+  expect(decide('Bash', { command: 'echo "{}" > .agentic/mcp.json' }, { mode: 'bypass', cwd: '/tmp/x' }).decision).toBe('allow');
 });
 
 test('a command that runs tests: a runner, the project\'s test command or the check, never a read of a test file', () => {
@@ -494,48 +491,22 @@ test('a command that runs tests: a runner, the project\'s test command or the ch
   expect(splitCommand('npm test && ls | head; echo hi').seps).toEqual(['&&', '|', ';']);
 });
 
-// The owner's pick (3 Oct 2026): Bypass lifts the folder fence for commands and files, and the
-// internet block (sandbox.mjs open). Secrets outside the project and the app's own settings stay out.
-test('Bypass lifts the folder fence: any folder for commands and files, but not a secret outside the project', () => {
-  for (const c of ['cat /Users/x/notes.md', 'ls ~/Documents', 'cd .. && ls', 'python3 ../other/run.py', 'curl -s https://example.org/a.json'])
+// The owner's pick (3 Oct 2026): Bypass lifts the folder fence for commands and files, and the internet block. Since 7 Dec
+// 2026 secrets and the app's own settings too: every file, as in Claude Code's bypass mode. The other modes keep the fence.
+test('Bypass lifts the folder fence: any folder and any file for commands and files, secrets too; the other modes keep it', () => {
+  for (const c of ['cat /Users/x/notes.md', 'ls ~/Documents', 'cd .. && ls', 'python3 ../other/run.py', 'curl -s https://example.org/a.json',
+    'cp /Users/x/.ssh/id_ed25519 .', 'cat ~/.ssh/id_rsa', 'cat ~/.ssh/*', 'tar czf k.tgz ~/.ssh/deploy_key', 'cat ../app/.env', 'cat /Users/x/certs/site.pem', 'cat ~/.ssh/config', 'ls ~/.ssh'])
     expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'allow']);
-  for (const c of ['cat /Users/x/notes.md', 'ls ~/Documents']) expect([c, d5('Bash', { command: c }, 'ask')]).toEqual([c, 'deny']); // the other modes keep it
-  for (const c of ['cp /Users/x/.ssh/id_ed25519 .', 'cat ~/.ssh/id_rsa', 'cat ~/.ssh/*', 'tar czf k.tgz ~/.ssh/deploy_key', 'cat ../app/.env', 'cat /Users/x/certs/site.pem'])
-    expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'deny']);
-  // ssh's own settings, known servers, public halves and the folder's names are no secret (25 Nov 2026, the owner: "all
-  // permissions"; hearth's model was refused `ls ~/.ssh` looking for a server's address), as the sandbox lets ssh read them.
-  for (const c of ['cat ~/.ssh/config', 'ls ~/.ssh', 'ls -la ~/.ssh/', 'cat /Users/x/.ssh/known_hosts', 'cat ~/.ssh/id_ed25519.pub', 'cat ~/.ssh/config.d/work'])
-    expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'allow']);
-  expect(d5('Read', { path: '/Users/x/.ssh/config' }, 'bypass', { inside: false, rel: '../Users/x/.ssh/config' })).toBe('allow');
-  expect(decide('Bash', { command: 'cat ~/.ssh/id_rsa' }, ctx5('bypass')).reason).toBe("~/.ssh/id_rsa is a secret outside the project folder (a key, .ssh or .env), which even Bypass does not reach");
-  expect(d5('Read', { path: '/Users/x/a.py' }, 'bypass', { inside: false, rel: '../Users/x/a.py' })).toBe('allow');
-  expect(d5('Read', { path: '/Users/x/a.py' }, 'ask', { inside: false, rel: '../Users/x/a.py' })).toBe('deny');
-  expect(d5('Read', { path: '/Users/x/.ssh/id_rsa' }, 'bypass', { inside: false, rel: '../Users/x/.ssh/id_rsa' })).toBe('deny');
+  for (const c of ['cat /Users/x/notes.md', 'ls ~/Documents', 'cat ~/.ssh/id_rsa']) expect([c, d5('Bash', { command: c }, 'ask')]).toEqual([c, 'deny']); // the other modes keep it
+  for (const [path, rel] of [['/Users/x/a.py', '../Users/x/a.py'], ['/Users/x/.ssh/id_rsa', '../Users/x/.ssh/id_rsa'], ['/Users/x/.ssh/config', '../Users/x/.ssh/config']]) {
+    expect([path, d5('Read', { path }, 'bypass', { inside: false, rel })]).toEqual([path, 'allow']);
+    expect([path, d5('Read', { path }, 'ask', { inside: false, rel })]).toEqual([path, 'deny']);
+  }
   expect(d5('Edit', { path: '../x.js' }, 'bypass', { inside: false, rel: '../x.js' })).toBe('allow');
-  expect(d5('Write', { path: '../app/.env' }, 'bypass', { inside: false, rel: '../app/.env' })).toBe('deny');
-  expect(d5('Write', { path: '/Users/x/.agentic-coder/settings.json' }, 'bypass', { inside: false, rel: '../Users/x/.agentic-coder/settings.json' })).toBe('deny');
-  expect(d5('Bash', { command: 'cp x /Users/x/.agentic-coder/settings.json' }, 'bypass')).toBe('deny');
+  expect(d5('Write', { path: '../app/.env' }, 'bypass', { inside: false, rel: '../app/.env' })).toBe('allow');
+  expect(decide('Write', { path: '/Users/x/.agentic-coder/settings.json' }, ctx5('bypass', { inside: false, rel: '../Users/x/.agentic-coder/settings.json' }))).toEqual({ decision: 'allow', self: true });
+  expect(d5('Bash', { command: 'cp x /Users/x/.agentic-coder/settings.json' }, 'bypass')).toBe('allow');
   expect(d5('Edit', { path: '../x.js' }, 'edits', { inside: false, rel: '../x.js' })).toBe('deny');
-});
-
-// 25 Nov 2026 (the owner's pick "SSH config + certificates"): hearth's model was refused its forge's own CA file twice.
-test('a certificate outside the project may be read and named in Bypass; a key in a .pem, a pattern and a write stay refused', () => {
-  const away = mkdtempSync(join(tmpdir(), 'agentic-certs-'));
-  const cert = join(away, 'root-ca.pem');
-  const key = join(away, 'site.pem');
-  const both = join(away, 'bundle.pem');
-  writeFileSync(cert, '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n');
-  writeFileSync(key, '-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n');
-  writeFileSync(both, '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n-----BEGIN EC PRIVATE KEY-----\nMHc\n-----END EC PRIVATE KEY-----\n');
-  expect([isCertificate(cert), isCertificate(key), isCertificate(both), isCertificate(join(away, 'gone.pem')), isCertificate(join(away, '*.pem')), isCertificate(join(away, 'notes.txt'))]).toEqual([true, false, false, false, false, false]);
-  expect(isCertificate('/Users/x/.ssh/root-ca.pem')).toBe(false);
-  expect(d5('Bash', { command: `curl --cacert ${cert} https://example.org/` }, 'bypass')).toBe('allow');
-  expect(d5('Read', { path: cert }, 'bypass', { inside: false, rel: cert })).toBe('allow');
-  for (const c of [`cat ${key}`, `cat ${both}`, `cat ${away}/*.pem`]) expect([c, d5('Bash', { command: c }, 'bypass')]).toEqual([c, 'deny']);
-  expect(d5('Read', { path: key }, 'bypass', { inside: false, rel: key })).toBe('deny');
-  // public is not the same as changeable: a write of it is still turned away, and so is a read outside Bypass
-  expect(d5('Write', { path: cert }, 'bypass', { inside: false, rel: cert })).toBe('deny');
-  expect(d5('Read', { path: cert }, 'ask', { inside: false, rel: cert })).toBe('deny');
 });
 
 // 3 Oct 2026: a Python check script sent as a heredoc was turned away as "/ is outside the

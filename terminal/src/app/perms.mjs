@@ -192,7 +192,7 @@ export function changePermissions(cwd, arg, { mode, session } = {}) {
     if (!MODE_WORDS[id]) return warn('The modes are auto, manual, edits, plan and bypass: /permissions mode edits (add "everywhere" for every folder, or use "reset").');
     const r = setStartMode(cwd, id, { where });
     if (r.error) return warn(r.error);
-    const extra = id === 'edits' ? ' Accept edits still asks before commands, and protected files still ask.' : id === 'plan' ? ' It starts read-only.' : id === 'auto' ? ' The model checks what no rule covers; commits and protected files still ask.' : id === 'bypass' ? ' Nothing asks; blocked commands, the project fence and your never-list still hold.' : '';
+    const extra = id === 'edits' ? ' Accept edits still asks before commands, and protected files still ask.' : id === 'plan' ? ' It starts read-only.' : id === 'auto' ? ' The model checks what no rule covers; commits and protected files still ask.' : id === 'bypass' ? ' Nothing asks, and nothing is blocked but your never-list: no sandbox, as in your own Terminal.' : '';
     return { text: `Start-up mode: ${modeWord(id)} for ${where === 'everywhere' ? 'every folder' : 'this folder'}, and on now.${extra}`, mode: id, changed: true };
   }
   if (what === 'tests') {

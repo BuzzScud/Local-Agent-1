@@ -108,7 +108,7 @@ export function headOf(dir) {
 }
 
 // The checks that passed, as the app saw them end (checks.json in its own folder, which no model may write:
-// permissions.mjs SELF_LOCKED, sandbox.mjs SELF_SHUT). { "<repo>": { sha, at } }
+// permissions.mjs CHECKS_RECORD, sandbox.mjs SELF_SHUT). { "<repo>": { sha, at } }
 const ownHome = () => process.env.AGENTIC_HOME ?? join(homedir(), '.agentic-coder');
 export const checksFile = () => join(ownHome(), 'checks.json');
 const readChecks = () => { try { const d = JSON.parse(readFileSync(checksFile(), 'utf8')); return d && typeof d === 'object' ? d : {}; } catch { return {}; } };
@@ -147,5 +147,5 @@ export function pushGate(dir, { bypass = false } = {}) {
   if (!head.clean) return `the repo has changes not committed yet, and a push waits for the full check (bun run check) to pass on the commit it sends; commit them, run bun run check, then push`;
   if (readChecks()[head.root]?.sha === head.sha) return null;
   if (!bypass && recordedPass(head.sha)) return null;
-  return `a push waits for the full check to pass on the commit it sends, and it has not passed on ${short} yet: run bun run check first${bypass ? ' (with /permissions tests outside it runs outside the protected space and asks you first)' : ' in your Terminal'}, then push`;
+  return `a push waits for the full check to pass on the commit it sends, and it has not passed on ${short} yet: run bun run check first${bypass ? '' : ' in your Terminal'}, then push`;
 }

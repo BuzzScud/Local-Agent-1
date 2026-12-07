@@ -1,10 +1,10 @@
 import { resolve, basename, join, relative } from 'node:path';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { isLocalAddress } from '../flows/layoutcheck.mjs';
 import { bareSite } from '../tools/browser.mjs';
-import { changesLine, pushDir, pushGate, testRunOutside } from '../tools/outside.mjs';
+import { pushDir, pushGate } from '../tools/outside.mjs';
 import { isMcpCall, mcpRule, parseMcpRule } from './mcp.mjs';
 import { BLOCKED, CMD, at, blockedReason, isReadOnly, outsidePaths, readerPart, shellText, shellWords, splitCommand } from './command-words.mjs';
 export { BLOCKED, blockedReason, isReadOnly, outsidePath, runsTests, splitCommand, testRunOf } from './command-words.mjs';
@@ -16,10 +16,10 @@ export { BLOCKED, blockedReason, isReadOnly, outsidePath, runsTests, splitComman
 //   ask     Manual: asks before every change (the default)
 //   edits   Accept edits: file changes go through; commands still ask
 //   plan    read-only: it may look but not change anything
-//   bypass  never asks; the blocked commands, your never-list and the app's own
-//           settings still hold. The folder fence and the sandbox's internet block
-//           are lifted (the owner's pick, 3 Oct 2026), and since 25 Nov 2026 the servers
-//           already running on this Mac are reached; what already runs is never stopped (sandbox.mjs)
+//   bypass  never asks and blocks nothing but your never-list, as Claude Code's bypass mode: any file,
+//           any command, no sandbox (the owner, 7 Dec 2026: "make it so agentic coder has everything claude
+//           does"). A push still waits for the repo's full check (outside.mjs pushGate); the app's own
+//           files keep a copy first (self.mjs). Until then it kept a fence, a blocked list and secrets shut.
 export const MODES = ['auto', 'ask', 'edits', 'plan', 'bypass'];
 // shift+tab walks these. Bypass is picked on purpose (/mode 5, /mode bypass, --mode
 // bypass), never by cycling into it; from Bypass, shift+tab goes back to Manual.
@@ -34,31 +34,17 @@ export const DONT_ASK = 'dontask';
 const MODE_ALIASES = { manual: 'ask', default: 'ask', accept: 'edits', 'accept-edits': 'edits', acceptedits: 'edits', 'auto-edit': 'edits', bypasspermissions: 'bypass', 'bypass-permissions': 'bypass', 'dont-ask': DONT_ASK, ci: DONT_ASK };
 export const modeOf = (word) => { const w = String(word ?? '').trim().toLowerCase(); return MODES.includes(w) || w === DONT_ASK ? w : MODE_ALIASES[w] ?? null; };
 
-// Self (the owner's pick, 8 Oct 2026): Bypass permissions with the Claude API as the model. The app
-// is then let work on itself: its own code (always a project like any other), and its own settings,
-// rules, hooks and memory in ~/.agentic-coder and .agentic/, which Bypass alone refuses (OWN); a copy
-// of each own file is kept before it changes (self.mjs). What stays locked even then: the door's
-// key and who may come through it (another Mac could join), and every secret (SECRET_FILES).
-// A local model never gets this: the guards below were written for one.
-// checks.json: the full checks the app saw pass, which a push waits for (tools/outside.mjs pushGate, 5 Dec 2026): written by
-// the app alone, so no model can let its own push through.
-export const SELF_LOCKED = ['door.key', 'trust.json', 'checks.json'];
+// Self (the owner's pick, 8 Oct 2026): Bypass permissions with the Claude API as the model, where the app works on itself
+// (its App tool, a restart on its own code). Since 7 Dec 2026 every Bypass may change any file, its own included (a copy
+// of each own file is kept first, self.mjs), so what Self adds is the App tool and the restart.
 export const isSelf = (mode, kind) => mode === 'bypass' && kind === 'claude';
-// Its own files and the App tool, open (25 Nov 2026, the owner: "we need it to just access everything … to do everything
-// alone"; their pick of four: "Own settings + App tool", not the push and not stopping processes): Bypass permissions
-// on hearth. As Self, a copy of each own file is kept first and SELF_LOCKED stays shut; unlike Self, a git push still
-// asks, a force push and kill stay blocked. ep: the model's endpoint (models endpointOf).
+// The App tool on hearth too (25 Nov 2026, the owner: "we need it to just access everything … to do everything alone").
+// ep: the model's endpoint (models endpointOf).
 export const isOwnOpen = (mode, ep) => mode === 'bypass' && Boolean(ep?.hearth);
-// What stays shut there on top of SELF_LOCKED: the own files that could lift the limits the owner kept. A hook runs a
-// command outside the fence, the rules hold their never-list, and an MCP server is a program of its own, so with
-// those writable a push or a kill was one edit away. Its settings, rules, skills and memory are what opens.
-export const OWN_LOCKED = [...SELF_LOCKED, 'hooks.json', 'hooks-state.json', 'permissions.json', 'mcp.json', 'mcp-state.json'];
-export const ownLockedBy = (rel) => protectedBy(rel, [], OWN_LOCKED);
-const LOCKED_WHY = (locked, self) => (locked === 'checks.json' ? 'the record of the checks the app saw pass, which a push waits for; only the app writes it'
-  : self || SELF_LOCKED.includes(locked)
-  ? `the door's own file (who may reach this Mac), which stays locked even when Agentic Coder works on itself`
-  : `one of the files that could lift the limits you work under here (its hooks, the user's permission rules, the MCP servers), which stay the user's to change: tell them what you wanted changed`);
-export const selfLockedBy = (rel) => protectedBy(rel, [], SELF_LOCKED);
+// The record of the full checks the app saw pass (tools/outside.mjs pushGate, 5 Dec 2026): a push waits for it, so only the
+// app writes it, Bypass included; with it writable, the model could let its own push through.
+export const CHECKS_RECORD = ['checks.json'];
+const CHECKS_WHY = 'the record of the checks the app saw pass, which a push waits for; only the app writes it';
 
 // A commit always asks first, every time (the user's pick, 29 Sep 2026):
 // "don't ask again" for a command's first two words, or a commit chained
@@ -216,34 +202,6 @@ export function protectedBy(rel, extra = [], list = PROTECTED) {
 }
 // One of the app's own files (OWN), by path or named in a command's words.
 export const ownBy = (rel) => protectedBy(rel, [], OWN);
-// Secrets outside the project stay out of reach even in Bypass, which lifts the folder fence:
-// an SSH key or another project's .env would go to a model on another machine.
-export const SECRET_FILES = ['.ssh', '.ssh/**', '.env', '.env.*', '*.pem', '*.key', 'id_rsa*', 'id_ed25519*'];
-// What ssh reads besides the keys, as the sandbox lets Bypass read it (sandbox.mjs SSH_PUBLIC): the folder's list of
-// names, its settings, the servers it knows and the public halves. Not secrets (25 Nov 2026: hearth's model, asked why a
-// server was slow, was refused "~/.ssh is a secret" for `ls ~/.ssh`; the owner: "all permissions"). A key never is.
-const SSH_OPEN = /(?:^|\/)\.ssh\/?$|(?:^|\/)\.ssh\/(?:config|known_hosts2?|config\.d\/[^/*?]+|[^/*?]+\.pub)$/i;
-// A certificate is public too (25 Nov 2026, the owner's pick "SSH config + certificates": hearth's model was refused its
-// own forge's CA file, ~/.config/hearth/…-root-ca.pem, twice in a week, so no https call to it could be checked). A
-// .pem, .crt or .cer that is there, small, and holds certificates and no key may be read and named in a command; any
-// other *.pem, one under ~/.ssh, and a pattern (*.pem) stay secrets. Writing one stays refused (secretBy's certs).
-const CERT_FILE = /\.(?:pem|crt|cer)$/i;
-export function isCertificate(p, cwd) {
-  const raw = String(p ?? '').replace(/\\/g, '/');
-  if (!CERT_FILE.test(raw) || /[*?[\]{}]/.test(raw) || /(?:^|\/)\.ssh\//.test(raw)) return false;
-  const abs = raw.startsWith('~/') ? join(homedir(), raw.slice(2)) : resolve(cwd ?? '.', raw);
-  try {
-    const st = statSync(abs);
-    if (!st.isFile() || st.size > 262144) return false;
-    const text = readFileSync(abs, 'utf8');
-    return /-----BEGIN (?:TRUSTED )?CERTIFICATE-----/.test(text) && !/PRIVATE KEY-----/.test(text);
-  } catch { return false; }
-}
-// certs: a certificate counts as no secret (a read, a command); false for a write.
-const secretBy = (paths, { cwd, certs = true } = {}) => {
-  const left = [].concat(paths ?? []).filter((p) => !SSH_OPEN.test(String(p).replace(/\\/g, '/')) && !(certs && isCertificate(p, cwd)));
-  return left.length ? protectedBy(left, [], SECRET_FILES) : null;
-};
 const namesOwn = (command, list = OWN) => { for (const w of shellWords(String(command ?? ''))) { const g = protectedBy(String(w), [], list); if (g) return g; } return null; };
 
 // The files a part writes with > or >> (not /dev/null, not >&2), as typed.
@@ -274,7 +232,7 @@ function writeTargets(part) {
 // that does more than read, or written with >; after a cd, the names are taken from that folder too.
 // A part that only reads may name them: 7 Oct 2026, a grep of the test record (~/.agentic-coder/tests)
 // piped on into another command was refused as if it changed the app's own settings.
-// list: the files looked for (OWN; SELF_LOCKED when the app works on itself).
+// list: the files looked for (OWN; CHECKS_RECORD for the one Bypass leaves to the app).
 function ownChanged(command, list = OWN) {
   const s = splitCommand(command);
   if (s.nested || s.open || s.background) return namesOwn(command, list);
@@ -405,13 +363,10 @@ const hasRule = (list, rule) => [...(list ?? [])].some((r) => String(r).toLowerC
 //   mcp: for a tool of an MCP server, what the app knows of it: { server, tool, reads, changed }.
 //   self: Bypass with the Claude API (isSelf): the app's own files, git push and its own processes are open.
 //   own: the app's own files and the App tool are open (isOwnOpen: Bypass on hearth); self has it too.
-export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, rules, rel, mcp, self = false, own = false } = {}) {
+export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, rules, rel, mcp } = {}) {
   // Don't ask: judged as Accept edits, then whatever would ask is refused (dontAsk below).
   if (mode === DONT_ASK) return dontAsk(judge(name, args, { mode: 'edits', allowedPrefixes, inside, cwd, rules, rel, mcp }), name, mcp);
   const bypass = mode === 'bypass';
-  self = bypass && Boolean(self);
-  own = bypass && (self || Boolean(own));
-  const ownWhy = self ? 'Bypass on Claude' : 'Bypass on hearth';
   // A tool of an MCP server (agent/mcp.mjs): a program or a service of the user's, which can do
   // whatever its server lets it. Each tool asks before its first use, in every mode but Bypass,
   // until a rule allows it. reads: the user marked it in /mcp as one that only reads (the server's
@@ -431,8 +386,8 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
     return { decision: 'ask', rule, ...(mcp.changed ? { changed: true } : {}), why: mcp.changed ? 'the tool changed since you allowed it' : mode === 'auto' ? 'Auto cannot tell what an MCP tool changes, so it asks' : `no rule allows ${mcp.server}'s ${mcp.tool} yet` };
   }
   if (name === 'TodoWrite' || name === 'Ask') return { decision: 'allow', why: 'it changes nothing' };
-  // The app itself (tools.mjs APP_TOOL_DEF): only when it works on itself.
-  if (name === 'App') return own ? { decision: 'allow', why: `${ownWhy}: the app may drive itself`, self: true } : { decision: 'deny', reason: 'the App tool runs only in Bypass permissions on the Claude API or on hearth' };
+  // The app itself (tools.mjs APP_TOOL_DEF): in Bypass (the tool is offered on the Claude API and on hearth).
+  if (name === 'App') return bypass ? { decision: 'allow', why: 'Bypass permissions is on: the app may drive itself', self: true } : { decision: 'deny', reason: 'the App tool runs only in Bypass permissions' };
   // A background command's output, or a stop of it: the command itself was asked about when it started.
   if (name === 'Jobs') return { decision: 'allow', why: 'it reads or stops a command you already let run' };
   // The model's own tools when it decides (agent/way.mjs): two read, one writes to the memory,
@@ -447,8 +402,8 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
     const abs = p.startsWith('~/') ? join(homedir(), p.slice(2)) : resolve(cwd ?? '.', p);
     const there = !cwd || insideReal(cwd, abs);
     if (there) return { decision: 'allow', why: name === 'LSP' ? 'it only reads the code' : 'it opens the database read only' };
-    if (bypass && !secretBy([abs], { cwd })) return { decision: 'allow', why: 'Bypass permissions is on: any folder may be read' };
-    return { decision: 'deny', reason: bypass ? 'that is a secret outside the project folder (a key, .ssh or .env), which even Bypass does not reach' : 'that is outside the project folder; only files inside it may be read' };
+    if (bypass) return { decision: 'allow', why: 'Bypass permissions is on: any file may be read' };
+    return { decision: 'deny', reason: 'that is outside the project folder; only files inside it may be read' };
   }
   if (name === 'Database') {
     const rule = databaseRule(args);
@@ -470,7 +425,7 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
     if (need.local) return { decision: 'allow', why: 'a page on this Mac or your own network' };
     if (need.file) {
       if (need.inside) return { decision: 'allow', why: 'a file in the project' };
-      if (bypass && !secretBy([need.file], { cwd })) return { decision: 'allow', why: 'Bypass permissions is on: any folder may be read' };
+      if (bypass) return { decision: 'allow', why: 'Bypass permissions is on: any file may be read' };
       return { decision: 'deny', reason: 'that file is outside the project folder' };
     }
     if (hasRule(rules?.never, need.rule)) return { decision: 'deny', reason: `blocked by your rule "${need.rule}" (/permissions)` };
@@ -508,26 +463,23 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
     if (mode === 'auto') return { decision: 'check', rule, why: 'Auto: the model checks that it fits your request' };
     return { decision: 'ask', rule, why: name === 'WebSearch' ? 'a search sends its words to the search service' : `no rule allows reading ${siteOf(args.url)} yet` };
   }
-  // Outside the project, Bypass lets a step through unless it names a secret (SECRET_FILES).
+  // Outside the project, Bypass lets every step through, secrets too (7 Dec 2026), as Claude Code's bypass mode does.
   const away = [].concat(rel ?? [], args?.path ?? []);
   if (name === 'Read' || name === 'List' || name === 'Search') {
     if (inside) return { decision: 'allow', why: 'reading inside the project never asks' };
-    if (bypass && !secretBy(away, { cwd })) return { decision: 'allow', why: 'Bypass permissions is on: any folder may be read' };
-    return { decision: 'deny', reason: bypass ? 'that is a secret outside the project folder (a key, .ssh or .env), which even Bypass does not reach' : 'that is outside the project folder; only files inside it may be read' };
+    if (bypass) return { decision: 'allow', why: 'Bypass permissions is on: any file may be read' };
+    return { decision: 'deny', reason: 'that is outside the project folder; only files inside it may be read' };
   }
   if (name === 'Edit' || name === 'Write') {
-    if (!inside && (!bypass || secretBy(away, { cwd, certs: false }))) return { decision: 'deny', reason: bypass ? 'that is a secret outside the project folder (a key, .ssh or .env), which even Bypass does not reach' : 'that file is outside the project folder' };
+    if (!inside && !bypass) return { decision: 'deny', reason: 'that file is outside the project folder' };
     if (mode === 'plan') return { decision: 'deny', reason: 'plan mode is on, so nothing may be changed yet' };
     // A protected file always asks, even in Accept edits and Auto, and has no "allow all edits"
-    // choice (once). In Bypass nothing asks: it goes through, but the app's own settings never do.
+    // choice (once). In Bypass nothing asks and nothing is refused; the app's own files keep a copy first (self: true).
     const guard = protectedBy(rel ?? args?.path, rules?.protect);
     if (bypass) {
       const ownFile = ownBy(rel ?? args?.path);
-      if (ownFile && own) {
-        const locked = (self ? selfLockedBy : ownLockedBy)(rel ?? args?.path);
-        return locked ? { decision: 'deny', reason: `${locked} is ${LOCKED_WHY(locked, self)}` } : { decision: 'allow', why: `${ownWhy}: Agentic Coder's own file (${ownFile}) may change; a copy is kept first`, self: true };
-      }
-      return ownFile ? { decision: 'deny', reason: `${ownFile} holds Agentic Coder's own settings and rules, which the model never changes, even in Bypass permissions` } : { decision: 'allow', why: 'Bypass permissions is on' };
+      if (ownFile && protectedBy(rel ?? args?.path, [], CHECKS_RECORD)) return { decision: 'deny', reason: `checks.json is ${CHECKS_WHY}` };
+      return ownFile ? { decision: 'allow', why: `Bypass permissions is on: Agentic Coder's own file (${ownFile}) may change; a copy is kept first`, self: true } : { decision: 'allow', why: 'Bypass permissions is on' };
     }
     if (guard) return { decision: 'ask', once: true, protectedBy: guard, why: `it is a protected file (${guard}); protected files always ask` };
     if (mode === 'edits') return { decision: 'allow', why: 'Accept edits is on' };
@@ -536,13 +488,11 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
   }
   if (name === 'Bash') {
     const command = args?.command ?? '';
-    const why = blockedReason(command, { self });
+    // Bypass blocks nothing (7 Dec 2026): rm -rf, kill, sudo and a force push run there as in your own Terminal.
+    const why = bypass ? null : blockedReason(command);
     if (why) return { decision: 'deny', reason: `blocked: ${why}` };
-    // Bypass lifts the fence: a command may name any folder, but not a secret outside the
-    // project (SECRET_FILES), and not the app's own settings (below).
+    // Bypass lifts the fence: a command may name any folder and any file, secrets and the app's own included.
     const outs = outsidePaths(command, cwd);
-    const secret = bypass ? outs.find((w) => secretBy(w, { cwd })) : null;
-    if (secret) return { decision: 'deny', reason: `${secret} is a secret outside the project folder (a key, .ssh or .env), which even Bypass does not reach` };
     // A path that is not there (a made-up value in code, a file to make in /tmp): say what to use instead.
     const gone = outs[0] && outs[0] !== '~' && !outs[0].startsWith('~') && !existsSync(resolve(cwd ?? '.', outs[0]));
     if (outs.length && !bypass) return { decision: 'deny', reason: `${outs[0]} is outside the project folder; commands stay inside it${gone ? `. Nothing is there now: for a file of your own, or a made-up path in code, use a name inside the project, such as ${JSON.stringify(basename(outs[0]) || 'tmp')}` : ''}` };
@@ -551,18 +501,12 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
     if (mine) return { decision: 'deny', reason: `blocked by your rule "${mine}" (/permissions)` };
     // A push waits for the repo's full check to pass on the commit it sends (tools/outside.mjs pushGate, the owner's pick).
     if (mode !== 'plan' && cwd && runsGitPush(command)) { const held = pushGate(pushDir(command, cwd), { bypass }); if (held) return { decision: 'deny', reason: held }; }
-    // The tests outside the fence (/permissions tests outside, Bypass): every run asks, with what changed since the last commit.
-    if (bypass && rules?.testsOutside && testRunOutside(command, cwd)) return { decision: 'ask', once: true, why: 'it runs the tests outside the protected space, as your Terminal would, so it asks every time (/permissions tests)', outside: changesLine(cwd) };
-    if (removesModel(command)) return mode === 'plan' ? { decision: 'deny', reason: 'plan mode is on, and it removes a model' } : { decision: 'ask', once: true, why: 'it removes a model from Ollama, so it always asks (even in Bypass)' };
+    if (!bypass && removesModel(command)) return mode === 'plan' ? { decision: 'deny', reason: 'plan mode is on, and it removes a model' } : { decision: 'ask', once: true, why: 'it removes a model from Ollama, so it always asks' };
     if (mode === 'plan') return isReadOnly(command) ? { decision: 'allow', why: 'it only reads' } : { decision: 'deny', reason: 'plan mode is on, so only read-only commands may run' };
-    if (bypass && !self && runsGitPush(command)) return { decision: 'ask', once: true, why: 'a push sends your code to GitHub, so it always asks (even in Bypass, unless the model is Claude)' };
     if (bypass) {
       const ownFile = ownChanged(command);
-      if (ownFile && own) {
-        const locked = ownChanged(command, self ? SELF_LOCKED : OWN_LOCKED);
-        return locked ? { decision: 'deny', reason: `it names ${locked}, ${LOCKED_WHY(locked, self)}` } : { decision: 'allow', why: `${ownWhy}: it may change Agentic Coder's own file (${ownFile})`, self: true };
-      }
-      return ownFile ? { decision: 'deny', reason: `it names ${ownFile}, Agentic Coder's own settings and rules, which the model never changes, even in Bypass permissions` } : { decision: 'allow', why: `Bypass permissions is on (any folder, the internet and the servers already running on this Mac; stopping what already runs stays out of reach${self ? '; git push and stopping its own processes may run' : ''})` };
+      if (ownFile && ownChanged(command, CHECKS_RECORD)) return { decision: 'deny', reason: `it names checks.json, ${CHECKS_WHY}` };
+      return ownFile ? { decision: 'allow', why: `Bypass permissions is on: it may change Agentic Coder's own file (${ownFile})`, self: true } : { decision: 'allow', why: 'Bypass permissions is on: it runs as your own Terminal would (no sandbox, nothing blocked but your never-list)' };
     }
     // once: no "don't ask again" for it.
     if (runsGitCommit(command)) return { decision: 'ask', once: true, why: 'a commit always asks' };
@@ -626,7 +570,7 @@ export function permissionsTable({ mode = 'ask', rules = null, session = [], sel
   const ruled = m === 'ask' || m === 'edits' || m === 'auto' || m === DONT_ASK;
   self = m === 'bypass' && Boolean(self);
   own = m === 'bypass' && (self || Boolean(own));
-  const blocked = [...new Set(BLOCKED.filter((b) => !(self && b.self)).map((b) => b.why))];
+  const blocked = [...new Set(BLOCKED.map((b) => b.why))];
   const list = (xs) => (xs?.length ? xs.map((x) => `"${x}"`).join(', ') : 'none');
   const rows = [
     ['Read, List and Search inside the project', 'runs'],
@@ -636,7 +580,7 @@ export function permissionsTable({ mode = 'ask', rules = null, session = [], sel
     ['mkdir, touch, mv or cp with every path inside the project (no protected file)', STEPS.fileCmd[m]],
     ['Any other command', `${STEPS.cmd[m]}${ruled ? ', unless a rule below allows it' : ''}`],
     ['git commit', STEPS.commit[m]],
-    ['git push (only when the user asks; a force push is refused)', m === 'plan' || m === DONT_ASK ? 'refused' : m === 'bypass' && self ? 'runs' : 'asks first, every time (it then reaches GitHub)'],
+    [`git push (only when the user asks${m === 'bypass' ? '' : '; a force push is refused'})`, m === 'plan' || m === DONT_ASK ? 'refused' : m === 'bypass' ? 'runs, once the repo\'s full check has passed on that commit (when it has one)' : 'asks first, every time (it then reaches GitHub)'],
     ['WebSearch and WebFetch (when offered)', `${STEPS.web[m]}${m !== 'bypass' ? ', unless a rule allows the site' : ''}`],
     ['LSP (when offered)', 'runs (it only reads the code)'],
     ['Browser on a file in the project or a page on this Mac (when offered)', m === 'plan' ? 'open, read and look run; click, type and run script are refused' : 'runs'],
@@ -645,19 +589,19 @@ export function permissionsTable({ mode = 'ask', rules = null, session = [], sel
     ['Database a PostgreSQL server (when offered)', `${STEPS.web[m]}${m !== 'bypass' ? ', unless a rule allows the host' : ''}`],
     ['A tool of the user\'s MCP servers (mcp__server__tool, when offered)', `${STEPS.mcp[m]}${ruled ? ', or a rule allows it' : ''}`],
     ['A new file on the Desktop the user asked for there (Write ~/Desktop/<name>)', STEPS.edit[m]],
-    ['Other files or commands outside the project, the internet from a command', m === 'bypass' ? 'runs (Bypass lifts the fence), except secrets outside the project (keys, .ssh, .env); ssh, scp and rsync still log in with this Mac\'s saved keys; this Mac\'s servers are reached, but what already runs is never stopped' : 'refused (the sandbox)'],
-    ['Agentic Coder\'s own settings and rules (~/.agentic-coder, .agentic/)', own ? `runs: ${self ? 'you work on Agentic Coder itself' : 'its own files are open to you here'} (a copy of each own file is kept first); only ${self ? 'door.key and trust.json' : 'its hooks, the permission rules, the MCP servers, door.key and trust.json'} stay locked` : 'refused'],
-    ...(own ? [[`The App tool: a slash command${self ? '' : ' (not /permissions, /hooks or /mcp)'}, a setting, a restart on new code`, 'runs']] : []),
+    ['Other files or commands outside the project, the internet from a command', m === 'bypass' ? 'runs, as in the user\'s own Terminal: no sandbox, so every file, the system log (log show), apps (open -a, osascript), launchctl and stopping processes; ssh, scp and rsync log in with this Mac\'s saved keys' : 'refused (the sandbox)'],
+    ['Agentic Coder\'s own settings and rules (~/.agentic-coder, .agentic/)', m === 'bypass' ? 'runs (a copy of each own file is kept first)' : 'refused'],
+    ...(own ? [['The App tool: a slash command, a setting, a restart on new code', 'runs']] : []),
   ];
   return `## Right now (from the app, as you read this)
 
-Mode: ${MODE_NAMES[m]}${self ? ' on the Claude API: Agentic Coder may work on itself (its code, its own settings, git push, stopping its own processes, the App tool)' : own ? ' on hearth: Agentic Coder\'s own settings and the App tool are open (a git push still asks, and what already runs is never stopped)' : ''}.
+Mode: ${MODE_NAMES[m]}${m === 'bypass' ? ': you may do what the user\'s own Terminal can, with no sandbox; nothing is refused but the user\'s never-list, so act as carefully as they would' : ''}.
 
 | Step | Here |
 |---|---|
 ${rows.map(([a, b]) => `| ${a} | ${b} |`).join('\n')}
 
-Always refused, in every mode (what each would do): ${blocked.join('; ')}.
+${m === 'bypass' ? 'Refused in every other mode, and run here only when the user asked for it' : 'Always refused, in every mode but Bypass'} (what each would do): ${blocked.join('; ')}.
 
 The user's rules (/permissions): allowed without asking: ${list(rules?.allow)}; never: ${list(rules?.never)}; protected: ${list(rules?.protect)}.
 Allowed for this session: ${list([...(session ?? [])])}.`;

@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import { endpointOf, HEARTH_JOBS } from '../../../models/index.mjs';
 import { focusedInstructions, readInstructions, replaceInstructionBlock, withModelNotes } from './instructions.mjs';
 import { HEARTH_WRITE_DEF, resolvePath, toolSchemas } from './tools.mjs';
-import { DONT_ASK, isOwnOpen, isSelf, ownBy, ownLockedBy, protectedBy, selfLockedBy, testRunOf } from './permissions.mjs';
+import { DONT_ASK, isOwnOpen, isSelf, protectedBy, testRunOf } from './permissions.mjs';
 import { gitSummary, isHomeFolder, notesRoom, projectNotes, promptSetOf, systemPrompt, testCommand } from './prompt.mjs';
 import { lookSecs } from './look.mjs';
 import { guidePath, guidesList, harnessOf, readGuides, readHelperAgents, readSkills, rulesSetOf, skillPath, skillsList, toolUseFor } from './prompt-files.mjs';
@@ -358,9 +358,8 @@ export class Agent extends EventEmitter {
   // self.mjs), git push and stopping its own processes run, and the App tool is offered (runs a slash
   // command, a setting, a restart on new code; not inside a helper). A local model never gets it.
   selfOn() { return isSelf(this.mode, endpointOf(this.url)?.kind); }
-  // Its own files and the App tool, open (permissions.mjs isOwnOpen; the owner's pick, 25 Nov 2026): as Self, and in
-  // Bypass permissions on hearth too. There a push still asks, what already runs is still never stopped, and the own
-  // files that could lift those limits stay shut (OWN_LOCKED: hooks, permission rules, MCP servers).
+  // The App tool (permissions.mjs isOwnOpen; the owner's pick, 25 Nov 2026): as Self, and in Bypass permissions on hearth
+  // too. Since 7 Dec 2026 every Bypass opens everything else (permissions.mjs judge).
   ownOn() { return this.selfOn() || isOwnOpen(this.mode, endpointOf(this.url)); }
   // Working alone (agent-checks.mjs answerAlone): in Bypass permissions on hearth the model answers its own Ask.
   // "alone": false in settings.json, or AGENTIC_ALONE=off, puts every question to you again; a helper never asks.
@@ -607,9 +606,8 @@ export class Agent extends EventEmitter {
       // Auto, Bypass and Don't ask let edits inside the project through, as Accept edits does.
       mode: () => (this.mode === 'auto' || this.mode === 'bypass' || this.mode === DONT_ASK ? 'edits' : this.mode),
       setMode: (m) => this.setMode(m),
-      // A protected file always asks (permissions.mjs), even on auto-accept; in Bypass only the
-      // app's own settings still do (the tool loop refuses those; here the path asks).
-      protectedBy: (rel) => { const at = resolvePath(this.cwd, rel); return this.selfOn() ? selfLockedBy([rel, at.realRel]) : this.ownOn() ? ownLockedBy([rel, at.realRel]) : this.mode === 'bypass' ? ownBy([rel, at.realRel]) : protectedBy([rel, at.realRel], this.savedRules()?.protect); },
+      // A protected file always asks (permissions.mjs), even on auto-accept; in Bypass nothing does (7 Dec 2026).
+      protectedBy: (rel) => { const at = resolvePath(this.cwd, rel); return this.mode === 'bypass' ? null : protectedBy([rel, at.realRel], this.savedRules()?.protect); },
       tool,
       note: (text, tone = 'dim') => this.emit('note', { text, tone }),
       // What a path found before handing over to the step-by-step way: a check

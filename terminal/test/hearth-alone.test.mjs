@@ -84,10 +84,16 @@ test('its own question is answered by the app: nobody is asked, the recommended 
 test('the note with a request says what is open on hearth, and that it works alone only while it does; the App tool is offered there', async () => {
   expect(OWN_OPEN).toContain("Agentic Coder's own settings, rules, skills, hooks and memory may change too");
   expect(OWN_OPEN).toContain('the App tool runs its slash commands');
-  expect(OWN_OPEN).toContain('A git push and removing a model from Ollama ask the user first');
-  expect(OWN_OPEN).toContain('stopping processes');
-  expect(BYPASS_OPEN).toContain("Still refused: opening key files outside the project yourself (ssh's keys, .env), Agentic Coder's own settings");
-  for (const t of [OWN_OPEN, BYPASS_OPEN]) expect(t).toContain('and so may a certificate (a .pem or .crt with no key in it)');
+  // since 7 Dec 2026 (the owner: "make it so agentic coder has everything claude does") every Bypass says it is the
+  // user's own Terminal, with how to act on that, as Claude Code's own rules say
+  for (const t of [OWN_OPEN, BYPASS_OPEN]) {
+    expect(t).toContain("Bypass permissions is on: you may do whatever the user's own Terminal can");
+    expect(t).toContain('commands run with no sandbox');
+    expect(t).toContain("Nothing is refused but the user's never-list, and a git push waits for the repo's full check when it has one");
+    expect(t).toContain('never stop a server or process you did not start');
+    expect(t).toContain('ssh, scp and rsync log in to servers');
+  }
+  expect(OWN_OPEN.startsWith(BYPASS_OPEN)).toBe(true);
   // What one request carries, on a stand-in service.
   const sent = async ({ hearth = true, alone } = {}) => {
     const svc = await fakeOllama({});

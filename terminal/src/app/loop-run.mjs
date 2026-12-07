@@ -28,11 +28,11 @@ export const saysDone = (text) => /^\W*LOOP DONE\W*$/im.test(String(text ?? ''))
 
 // A fixing loop is done when its tests pass, not when its run says so (9 Oct 2026, the owner's pick: a run
 // said it was finished with tests still failing). After a LOOP DONE the app runs the project's tests itself,
-// in the same fence as the model's commands (Bypass opens it, tools.mjs Bash), and says what it found.
+// as the model's commands run (in Bypass with no sandbox, tools.mjs Bash), and says what it found.
 // No test command in the folder: nothing to check, and the run's word stands (skipped).
 export async function confirmDone({ cwd, mode = 'ask', command = testCommand(cwd), run = runCommand, timeoutMs = Number(process.env.AGENTIC_LOOP_CONFIRM_MS) || 600_000, signal } = {}) {
   if (!command) return { skipped: 'no test command in this folder' };
-  const r = await run(command, { cwd, timeoutMs, maxLines: 400, signal, ...(mode === 'bypass' ? { sandbox: { open: true } } : {}) });
+  const r = await run(command, { cwd, timeoutMs, maxLines: 400, signal, ...(mode === 'bypass' ? { sandbox: false } : {}) });
   const secs = Math.round((r.ms ?? 0) / 1000);
   if (r.timedOut) return { command, ok: false, failed: null, failing: [], timedOut: true, secs };
   const res = readResults(r.whole ?? (r.lines ?? []).join('\n'), r.code ?? 1);

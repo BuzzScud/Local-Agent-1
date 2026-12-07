@@ -6,7 +6,6 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sandboxProfile, fenceHint, shellPath, SHELL, sandboxed, forgetPorts, OWN_SHUT } from '../src/tools/sandbox.mjs';
-import { OWN_LOCKED } from '../src/agent/permissions.mjs';
 import { startShell } from '../src/tools/run.mjs';
 
 test('the profile closes outbound network and still allows this Mac', () => {
@@ -120,8 +119,9 @@ test.if(process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec'))('t
   expect(run(open, 'echo hi && echo ok').stdout).toBe('hi\nok\n');
   const self = sandboxProfile(project, { home, open: true, self: true });
   expect(run(self, `cat ${JSON.stringify(join(home, '.agentic-coder', 'door.key'))}`).stdout).toBe('');
-  // own (Bypass on hearth, 25 Nov 2026): the app's folder may be written, but not the files that could lift its limits.
-  expect(OWN_SHUT).toEqual(OWN_LOCKED);
+  // own (the fence Bypass on hearth used from 25 Nov 2026 until 7 Dec, when Bypass dropped the sandbox): the app's folder
+  // may be written, but not the files that could lift its limits.
+  expect(OWN_SHUT).toEqual(['door.key', 'trust.json', 'checks.json', 'hooks.json', 'hooks-state.json', 'permissions.json', 'mcp.json', 'mcp-state.json']);
   const own = sandboxProfile(project, { home, open: true, own: true });
   const inOwn = (f) => JSON.stringify(join(home, '.agentic-coder', f));
   expect(run(own, `echo '{}' > ${inOwn('settings.json')} && cat ${inOwn('settings.json')}`).stdout).toBe('{}\n');

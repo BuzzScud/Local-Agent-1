@@ -7,7 +7,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { sandboxAvailable, sandboxed, fenceHint, SHELL } from './sandbox.mjs';
 import { prepareLooks } from './proclook.mjs';
-import { outsideFence, headOf, recordCheck } from './outside.mjs';
+import { outsideFence, headOf, recordCheck, testRunOutside } from './outside.mjs';
 
 // The lines of a test run with its passing tests folded into one line (squeeze: a model on another
 // machine, 3 Oct 2026): node --test writes TAP when its output is not a terminal, five lines a passing
@@ -74,9 +74,12 @@ export function startShell(command, { cwd, sandbox = {}, look = null } = {}) {
   }
   const fenced = sandbox !== false && sandboxAvailable();
   if (fenced && look) env.PATH = `${look.path}:${env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin'}`;
+  // The full check run with no sandbox at all (Bypass since 7 Dec 2026, or one you typed): its pass is kept as above.
+  const before = sandbox === false && testRunOutside(command, cwd)?.check ? headOf(cwd) : null;
   const child = fenced
     ? spawn(...sandboxed(command, cwd, sandbox), { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env })
     : spawn(command, { cwd, shell: SHELL, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env });
+  if (before?.clean) child.once('close', (code) => { const after = headOf(cwd); if (code === 0 && after?.clean && after.sha === before.sha) recordCheck(after); });
   if (look) { child.once('close', look.done); child.once('error', look.done); }
   return { child, fenced, mark };
 }

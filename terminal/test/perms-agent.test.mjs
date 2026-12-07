@@ -218,16 +218,17 @@ test('Auto: the check goes to a model of its own when there is one (the second o
   expect(notes[0].text).toMatch(/^Auto asks you: Deleting was not asked for \([\d.]+ s, checked by second-opinion:4b\)$/);
 });
 
-test('Bypass permissions: commands and edits go through unasked (a commit and .env too); rm -rf and the app\'s own settings are refused', async () => {
+// 7 Dec 2026 (the owner: "make it so agentic coder has everything claude does"): rm -rf and the app's own settings too.
+test('Bypass permissions: commands and edits go through unasked (a commit and .env too), rm -rf and the app\'s own settings too', async () => {
   const { asked, tools, cwd } = await run([bash('node -e "require(\'fs\').writeFileSync(\'made.txt\', \'ok\')"'), write('.env', 'A=1\n'), bash('rm -rf build'), write('.agentic/settings.json', '{"mode":"bypass"}'), { text: 'Done.' }], { mode: 'bypass', confirmPlan: true }); // the app's plan question too
   expect(asked).toEqual([]);
   expect(readFileSync(join(cwd, 'made.txt'), 'utf8')).toBe('ok');
   expect(readFileSync(join(cwd, '.env'), 'utf8')).toBe('A=1\n');
-  expect(existsSync(join(cwd, '.agentic', 'settings.json'))).toBe(false);
-  expect(tools.filter((t) => t.view?.kind === 'denied').map((t) => t.view.message)).toEqual(['blocked: rm -rf deletes files for good', ".agentic/settings.json holds Agentic Coder's own settings and rules, which the model never changes, even in Bypass permissions"]);
+  expect(readFileSync(join(cwd, '.agentic', 'settings.json'), 'utf8')).toBe('{"mode":"bypass"}');
+  expect(tools.filter((t) => t.view?.kind === 'denied').map((t) => t.view.message)).toEqual([]);
 });
 
-test('the focused paths in Auto and Bypass: edits go through as on auto-accept, with no plan question in Bypass; protected files ask in Auto, only the app\'s own in Bypass', async () => {
+test('the focused paths in Auto and Bypass: edits go through as on auto-accept, with no plan question in Bypass; protected files ask in Auto, none in Bypass', async () => {
   const { applyChange } = await import('../src/flows/apply.mjs');
   const cwd = project();
   const asked = [];
@@ -242,7 +243,7 @@ test('the focused paths in Auto and Bypass: edits go through as on auto-accept, 
   agent.mode = 'bypass';
   expect(ctx.mode()).toBe('edits');
   expect(ctx.protectedBy('.env')).toBe(null);
-  expect(ctx.protectedBy('.agentic/settings.json')).toBe('.agentic/settings.json');
+  expect(ctx.protectedBy('.agentic/settings.json')).toBe(null); // 7 Dec 2026: not the app's own either
   expect((await applyChange(ctx, [{ rel: 'b.md', before: null, after: 'b\n' }, { rel: '.env.local', before: null, after: 'B=1\n' }])).ok).toBe(true);
   expect(asked).toEqual([]);
   expect(readFileSync(join(cwd, '.env.local'), 'utf8')).toBe('B=1\n');

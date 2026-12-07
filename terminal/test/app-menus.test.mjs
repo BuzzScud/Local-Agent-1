@@ -92,7 +92,7 @@ test('/mode and /meters alone open the same kind of menu: the one in use marked,
   expect(lines[row('Accept edits')]).toMatch(/ {3}Accept edits\s+3 │$/);
   expect(lines[row('Plan')]).toMatch(/ {3}Plan\s+4 │$/);
   expect(lines[row('Bypass permissions')]).toMatch(/ {3}Bypass permissions\s+5 │$/);
-  expect(lines[row('Bypass permissions') + 1]).toContain('Never asks; blocked commands and the project fence still hold');
+  expect(lines[row('Bypass permissions') + 1]).toContain('Never asks; no sandbox and nothing blocked but your never-list');
   expect(r.snapshots.mode).toContain('↑↓ to choose · a number or enter to select · esc to go back');
   expect(r.snapshots.mode2).toMatch(/❯ Accept edits\s+✓ 3/); // "/mo" opened it, on the mode in use
   expect(r.snapshots.meters).toMatch(/ 1\. On\s+show it under the prompt/);

@@ -461,8 +461,21 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   the decision `'check'`: one side-slot call to the same model (`agent/auto-check.mjs`, answer `run` or
   `ask` with a reason, 20 s limit with its own timer, since `AbortSignal.timeout` never fires under bun test).
   The rail says "Auto let it run" or "Auto asks you" with that reason. Commits and protected files still ask.
-- **Bypass:** never asks, but the hard stops stay (rm -rf, sudo, git push, kill, the never-list) and so does
-  the sandbox (inside the project, no internet). `OWN` (Agentic Coder's own settings) is refused there too.
+- **Bypass:** since 7 Dec 2026 Claude Code's bypass mode (the paragraph below); before that it never asked, but the
+  hard stops stayed (rm -rf, sudo, git push, kill, the never-list), so did the sandbox, and `OWN` was refused.
+- **Bypass is Claude Code's bypass mode** (7 Dec 2026, the owner, shown a tested comparison of the two: "make it so
+  agentic coder has everything claude does"). `judge` (permissions.mjs) lets every step through in Bypass, on every
+  model: no blocked list (`blockedReason` holds in the other modes only), no secret files, the app's own files open
+  with a copy kept first (`self: true`, keepOwnCopy), a push and `ollama rm` without asking. What still holds: the
+  user's never-list, and the push gate (outside.mjs `pushGate`), so `checks.json` (`CHECKS_RECORD`) stays the app's
+  alone to write. The Bash tool and background jobs run Bypass commands with `sandbox: false` (run.mjs: no
+  sandbox-exec, the whole environment), so `log show`, `osascript`, `open -a`, `launchctl` and `kill` work; a full
+  check run that way still records its pass for the push (run.mjs `testRunOutside` … `recordCheck`), and ssh's and
+  commit signing's hints still come (tools.mjs, `sshHint`, `signHint`). The note with each request (`BYPASS_OPEN`,
+  `OWN_OPEN`, `SELF_OPEN` in agent-said.mjs) says it is the user's own Terminal and how to act on that (never stop
+  what it did not start, nothing destructive unless asked); the PERMISSIONS guide's table says the same. Self and
+  own now add only the App tool (and Self's restart). Measured before and after with the same 43 actions through
+  `judge` and `runCommand` (tests: permissions, permissions-self, outside, perms-agent, app-tool, hearth-alone).
 - **Self** (`isSelf`: Bypass on the Claude API, the owner's pick 8 Oct 2026): Agentic Coder works on
   itself. `OWN` opens (a copy kept first, `agent/self.mjs` keepOwnCopy); only `SELF_LOCKED` (door.key,
   trust.json) stays shut; the `BLOCKED` entries marked `self` (the push, kill) run; the sandbox closes only

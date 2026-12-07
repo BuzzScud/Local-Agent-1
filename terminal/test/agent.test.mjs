@@ -1265,10 +1265,10 @@ test('stopped as stuck, it still answers: one reply without tools; the app\'s ow
   expect(own).toEndWith('Tell me where to look or what to try, or rephrase the task.');
 });
 
-// Bypass lifts the folder fence and the internet block (permissions.mjs, sandbox.mjs). The
+// Bypass is Claude Code's bypass mode (permissions.mjs, 7 Dec 2026): no sandbox, nothing blocked but the never-list. The
 // prompt's rules stay word for word (the service's cache), so the request says so.
 test('in Bypass the request says what is open; in the other modes it says nothing', async () => {
-  const note = (fake) => fake.requests.flatMap((r) => r.messages ?? []).some((m) => m.role === 'user' && String(m.content).includes('Bypass permissions is on: Read, List, Search, Write, Edit and commands may use any folder'));
+  const note = (fake) => fake.requests.flatMap((r) => r.messages ?? []).some((m) => m.role === 'user' && String(m.content).includes("Bypass permissions is on: you may do whatever the user's own Terminal can"));
   const on = await run([{ text: 'Done.' }], { mode: 'bypass' });
   expect(note(on.fake)).toBe(true);
   const off = await run([{ text: 'Done.' }], { mode: 'edits' });

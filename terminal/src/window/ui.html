@@ -846,7 +846,7 @@ function permHtml(p) {
 const MODES = [['ask', 'manual'], ['edits', 'accept edits'], ['plan', 'plan'], ['auto', 'auto'], ['bypass', 'bypass']];
 const MODE_LINE = { ask: 'manual: asks before each change', edits: '⏵⏵ accept edits on', plan: '⏸ plan mode on', auto: '⏵⏵ auto mode on', bypass: '⏵⏵ bypass permissions on' };
 // The pop-up's words (help.mjs MODE_OPTIONS' notes, shorter). Bypass is picked here or with /mode, never by shift+tab.
-const MODE_MENU = [['ask', 'Manual', 'Asks before every edit and command'], ['edits', 'Accept edits', 'Edits files without asking; still asks before commands'], ['plan', 'Plan', 'Reads and plans; changes nothing'], ['auto', 'Auto', 'Clear steps run, the model checks the rest, risky ones ask'], ['bypass', 'Bypass permissions', 'Never asks; blocked commands and the project fence still hold']];
+const MODE_MENU = [['ask', 'Manual', 'Asks before every edit and command'], ['edits', 'Accept edits', 'Edits files without asking; still asks before commands'], ['plan', 'Plan', 'Reads and plans; changes nothing'], ['auto', 'Auto', 'Clear steps run, the model checks the rest, risky ones ask'], ['bypass', 'Bypass permissions', 'Never asks; no sandbox, nothing blocked but your never-list']];
 const SEND_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>';
 // The row under the box (19 Nov 2026, the owner's pick "A · Claude Code"): the mode, the row's one button, then the model
 // and the folder on the right.

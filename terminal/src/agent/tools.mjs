@@ -13,7 +13,7 @@ import { outlineText } from '../tools/outline.mjs';
 import { diffLines } from '../tools/edit.mjs';
 import { runCommand } from '../tools/run.mjs';
 import { took } from '../tools/jobs.mjs';
-import { keysReady, loginAnswer, signingReady, sshLogin, usesSsh } from '../tools/ssh.mjs';
+import { keysReady, loginAnswer, signHint, signingReady, sshHint, sshLogin, usesSsh } from '../tools/ssh.mjs';
 import { listFiles, searchFiles } from '../tools/fs.mjs';
 import { hideBuilt, realBuilt } from './studio.mjs';
 import { readSkillPath, readSkills, readNearPath, readGuidePath, readGuides } from './prompt-files.mjs';
@@ -22,7 +22,7 @@ import { noteSkillUse, writeSkillFile } from './skill-store.mjs';
 import { designGuide } from './design-system.mjs';
 import { saveScript, usesScripts, commandWithScripts, outputWithScripts, scriptsDir, heredocScript, failingLine, savedNote, saveOutput, tildeHint, nodeHint } from './scripts.mjs';
 import { permissionsTable, runsGitPush, runsTests, splitCommand } from './permissions.mjs';
-import { APP_NOT, APP_OWN_NOT, PART_DEFAULT, PART_MAX, WHOLE_MAX, oldSteps } from './tools-defs.mjs';
+import { APP_NOT, PART_DEFAULT, PART_MAX, WHOLE_MAX, oldSteps } from './tools-defs.mjs';
 import { findEdit, stripLineNumbers, syntaxError } from './tools-edit.mjs';
 import { missing, notThere, resolvePath, settlePath } from './tools-paths.mjs';
 import { cut, webFetch, webSearch } from './tools-web.mjs';
@@ -440,11 +440,12 @@ export async function execute(name, args, prepared, env) {
       const own = secsOf(args.timeout);
       const timeoutMs = own ? own * 1000 : Math.max(env.bash?.timeoutMs ?? 120_000, longRun(args.command) ? LONG_SECS * 1000 : 0);
       // A model on another machine gets a test run's passing tests folded into one line (squeezeTests).
-      // Bypass permissions lifts the folder fence and the internet block (sandbox.mjs open). So does a
-      // push you said yes to (it always asks, permissions.mjs runsGitPush): it needs GitHub and the
-      // Keychain's sign-in; the app's own folder stays closed.
+      // Bypass permissions runs the command with no sandbox, as Claude Code's bypass mode does (7 Dec 2026, the owner:
+      // "make it so agentic coder has everything claude does"). Outside it, a push you said yes to (it asks,
+      // permissions.mjs runsGitPush) lifts the folder fence and the internet block: it needs GitHub and the Keychain's sign-in.
       const now = env.permissionsNow?.() ?? {};
-      const open = now.mode === 'bypass' || runsGitPush(args.command);
+      const bypass = now.mode === 'bypass';
+      const open = bypass || runsGitPush(args.command);
       // ssh logs in through this Mac's ssh agent (tools/ssh.mjs): one with no key yet gets the Keychain's
       // first, as the user's own first ssh would. A bare `ssh <server>` runs as a login check instead.
       if (open && usesSsh(args.command)) await keysReady();
@@ -455,14 +456,15 @@ export async function execute(name, args, prepared, env) {
       // real folder, which the sandbox may read (scripts.mjs). The command itself runs as typed.
       const saved = saveScript(args.command, env.cwd);
       const scripts = Boolean(saved) || usesScripts(args.command, env.cwd);
-      // self: the app works on itself (permissions.mjs isSelf): its own folder is open too. own: its own folder but
-      // for the files that could lift its limits (isOwnOpen, sandbox.mjs OWN_SHUT).
-      const sandbox = open ? { open: true, self: Boolean(now.self), own: Boolean(now.own), tests: now.mode === 'bypass' && Boolean(now.rules?.testsOutside) } : scripts ? { readOnly: [scriptsDir()] } : null;
+      // false: no sandbox at all (run.mjs), with the whole environment, as a command you type yourself.
+      const sandbox = bypass ? false : open ? { open: true } : scripts ? { readOnly: [scriptsDir()] } : null;
       // A wait the model chose ("sleep 115; grep … run.log") ends early when a message of yours comes in.
       const wait = env.heard && waitsFirst(args.command);
       const signal = wait ? AbortSignal.any([env.signal, env.heard].filter(Boolean)) : env.signal;
-      const r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', ...(sandbox ? { sandbox } : {}) });
+      const r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', ...(sandbox === null ? {} : { sandbox }) });
       if (scripts) r.lines = r.lines.map(outputWithScripts);
+      // With no sandbox no fence hint comes (run.mjs); why an ssh or a signed commit failed is still said (ssh.mjs).
+      if (bypass) { const out = r.lines.join('\n'); const hint = sshHint(out, { open: true, command: args.command }) || signHint(out); if (hint) r.lines.push(...hint.replace(/^\n/, '').split('\n')); }
       const body = r.lines.join('\n');
       const secs = `${Math.round(r.ms / 1000)} s`;
       if (wait && env.heard.aborted && !env.signal?.aborted) return { text: `${body ? `${cut(body, max)}\n` : ''}(The wait ended early, after ${secs}: the user sent a message, which comes with this result. The rest of the command did not run: answer the user first, then run it again if it is still needed.)`, view: { kind: 'bash', code: r.code, lines: r.lines, ms: r.ms, timedOut: false, heard: true } };
@@ -583,16 +585,17 @@ export function secsOf(v) {
 
 async function startJob(args, env, max) {
   if (!env.jobs) return { text: 'Background jobs are not available here. Run the command without background; timeout gives it up to 600 seconds.', error: true, view: { kind: 'error', message: 'no background jobs here' } };
-  // Bypass permissions lifts the folder fence and the internet block here too (sandbox.mjs open), and
-  // so does a push you said yes to (permissions.mjs runsGitPush).
+  // Bypass permissions runs it with no sandbox here too (7 Dec 2026), and a push you said yes to lifts the fence
+  // (permissions.mjs runsGitPush).
   const now = env.permissionsNow?.() ?? {};
-  const open = now.mode === 'bypass' || runsGitPush(args.command);
+  const bypass = now.mode === 'bypass';
+  const open = bypass || runsGitPush(args.command);
   if (open && usesSsh(args.command)) await keysReady(); // a tunnel needs the key too (tools/ssh.mjs)
   await signingReady(args.command, env.cwd); // and a commit its signing key
   // SCRIPTS/… is the real folder of saved scripts, which the sandbox may read (scripts.mjs).
   const scripts = usesScripts(args.command, env.cwd);
-  const sandbox = open ? { open: true, self: Boolean(now.self), own: Boolean(now.own), tests: now.mode === 'bypass' && Boolean(now.rules?.testsOutside) } : scripts ? { readOnly: [scriptsDir()] } : null;
-  const r = await env.jobs.start(commandWithScripts(args.command, env.cwd), { cwd: env.cwd, description: args.description ?? '', ...(sandbox ? { sandbox } : {}) });
+  const sandbox = bypass ? false : open ? { open: true } : scripts ? { readOnly: [scriptsDir()] } : null;
+  const r = await env.jobs.start(commandWithScripts(args.command, env.cwd), { cwd: env.cwd, description: args.description ?? '', ...(sandbox === null ? {} : { sandbox }) });
   if (r.error) return { text: r.error, error: true, view: { kind: 'error', message: 'too many background jobs' } };
   const { job } = r;
   const first = env.jobs.look(job, env.bash?.maxLines ?? 80).lines;
@@ -654,7 +657,6 @@ async function appTool(args, env, max) {
     const m = /^\/(\S+)/.exec(line);
     if (!m) return err('command must start with /', 'Send command as the user would type it, starting with /: "/mode auto".');
     if (APP_NOT.has(m[1].toLowerCase())) return err(`/${m[1]} is not run by the App tool`, `/${m[1]} is not run by the App tool: it would end, replace or rewind the conversation you run in, or wait for the user's keys. ${m[1] === 'update' ? 'To start the app again on new code, use action restart.' : 'Tell the user to type it.'}`);
-    if (!now?.self && APP_OWN_NOT.has(m[1].toLowerCase())) return err(`/${m[1]} is the user's to run here`, `/${m[1]} is not run by the App tool here: it changes what you may do (the permission rules, the hooks, the MCP servers), and that stays the user's. Tell them what you wanted changed and why.`);
     const r = await app.command(line);
     const notes = (r.notes ?? []).map((t) => String(t).trim()).filter(Boolean);
     const body = notes.length ? notes.join('\n') : `${line} ran; the screen showed no note (a command that opens a panel shows it to the user).`;

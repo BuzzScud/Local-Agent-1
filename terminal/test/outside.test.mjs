@@ -120,14 +120,20 @@ test('the question lists the test files changed since the last commit, and how m
   expect(line).toContain('1 other file changed too.');
 });
 
-test('in Bypass with tests outside, every run asks with that line; without the switch it runs inside as before', () => {
-  const { r } = repo('asks');
-  const rules = { allow: [], never: [], protect: [], testsOutside: true };
-  const d = judge('Bash', { command: 'bun run test' }, { mode: 'bypass', cwd: r, rules });
-  expect(d).toMatchObject({ decision: 'ask', once: true });
-  expect(d.outside).toContain('No test file changed since the last commit.');
-  expect(judge('Bash', { command: 'bun run test' }, { mode: 'bypass', cwd: r, rules: { ...rules, testsOutside: false } }).decision).toBe('allow');
-  expect(judge('Bash', { command: 'bun run test' }, { mode: 'bypass', cwd: r, rules, self: true }).decision).toBe('ask');
+// 7 Dec 2026 (the owner: "make it so agentic coder has everything claude does"): Bypass runs every command with no sandbox,
+// so a test run never asks, switch or not; the full check's pass is kept for the push all the same.
+test('in Bypass the tests run with no sandbox, so nothing asks; a passing full check run that way lets the push go', async () => {
+  const { r } = repo('nofence');
+  for (const testsOutside of [true, false]) {
+    const rules = { allow: [], never: [], protect: [], testsOutside };
+    expect(judge('Bash', { command: 'bun run test' }, { mode: 'bypass', cwd: r, rules }).decision).toBe('allow');
+  }
+  expect(judge('Bash', { command: 'git push origin main' }, { mode: 'bypass', cwd: r, rules: {} })).toMatchObject({ decision: 'deny' });
+  const run = await runCommand('bun run check', { cwd: r, sandbox: false });
+  expect([run.code, run.fenced]).toEqual([0, false]);
+  await new Promise((ok) => setTimeout(ok, 200));
+  expect(pushGate(r, { bypass: true })).toBe(null);
+  expect(judge('Bash', { command: 'git push origin main' }, { mode: 'bypass', cwd: r, rules: {} }).decision).toBe('allow');
 });
 
 test('a push waits for the full check on the commit it sends; a repo with no check script is not held', async () => {
@@ -166,6 +172,13 @@ test('a push waits for the full check on the commit it sends; a repo with no che
 
 test('no model may write the record of passed checks, in any mode', async () => {
   const { SELF_SHUT, OWN_SHUT } = await import('../src/tools/sandbox.mjs');
-  const { SELF_LOCKED, OWN_LOCKED } = await import('../src/agent/permissions.mjs');
-  for (const list of [SELF_SHUT, OWN_SHUT, SELF_LOCKED, OWN_LOCKED]) expect(list).toContain('checks.json');
+  const { CHECKS_RECORD, decide } = await import('../src/agent/permissions.mjs');
+  for (const list of [SELF_SHUT, OWN_SHUT, CHECKS_RECORD]) expect(list).toContain('checks.json');
+  // Bypass changes every other file, the app's own too (7 Dec 2026), but not this one
+  const rel = '../Users/x/.agentic-coder/checks.json';
+  expect(decide('Write', { path: '/Users/x/.agentic-coder/checks.json' }, { mode: 'bypass', cwd: '/p', inside: false, rel }).decision).toBe('deny');
+  for (const command of ['echo {} > ~/.agentic-coder/checks.json', 'cp x ~/.agentic-coder/checks.json', "cd ~/.agentic-coder && sed -i '' s/a/b/ checks.json"])
+    expect([command, decide('Bash', { command }, { mode: 'bypass', cwd: '/p' }).decision]).toEqual([command, 'deny']);
+  expect(decide('Bash', { command: 'cat ~/.agentic-coder/checks.json' }, { mode: 'bypass', cwd: '/p' }).decision).toBe('allow'); // reading it is fine
+  expect(decide('Write', { path: '/Users/x/.agentic-coder/settings.json' }, { mode: 'bypass', cwd: '/p', inside: false, rel: '../Users/x/.agentic-coder/settings.json' }).decision).toBe('allow');
 });

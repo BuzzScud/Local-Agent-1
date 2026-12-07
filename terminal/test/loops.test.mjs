@@ -258,7 +258,7 @@ test('a fixing loop that keeps saying done while the same tests fail stops getti
   m.close();
 });
 
-test('the run side: the app runs the tests itself after a LOOP DONE, in the fence the model\'s commands use', async () => {
+test('the run side: the app runs the tests itself after a LOOP DONE, as the model\'s commands run', async () => {
   expect(R.saysDone('All pass.\nLOOP DONE')).toBe(true);
   expect(R.saysDone('I will say LOOP DONE when the tests pass.')).toBe(false);
   const calls = [];
@@ -268,7 +268,7 @@ test('the run side: the app runs the tests itself after a LOOP DONE, in the fenc
   expect(await R.confirmDone({ cwd: '/tmp', command: 'npm test', mode: 'bypass', run: fake('ℹ pass 5\nℹ fail 0', 0) })).toMatchObject({ ok: true, failed: 0 });
   expect(await R.confirmDone({ cwd: '/tmp', command: 'npm test', run: fake('', null, { timedOut: true }) })).toMatchObject({ ok: false, timedOut: true });
   expect(await R.confirmDone({ cwd: '/tmp', command: null, run: fake('', 0) })).toEqual({ skipped: 'no test command in this folder' });
-  expect(calls.map((c) => c.sandbox)).toEqual([null, { open: true }, null]); // Bypass opens it, as for the model's commands
+  expect(calls.map((c) => c.sandbox)).toEqual([null, false, null]); // Bypass: no sandbox, as for the model's commands (7 Dec 2026)
   expect(calls[0].timeoutMs).toBe(600_000);
   // What it found is the run's test result in its end line, for the window.
   const out = new PassThrough();

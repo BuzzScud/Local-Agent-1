@@ -69,8 +69,8 @@ test('the five modes from the keyboard: /mode 1 is Auto, /mode 5 Bypass (red, wi
   await fake.close();
   expect(r.snapshots.auto).toContain('Mode is auto: reading, searching and edits inside the project go through');
   expect(r.snapshots.auto).toContain('⏵⏵ auto │'); // short, with no hint ("1 · Tidy", 9 Oct 2026: the ? list has shift+tab)
-  expect(r.snapshots.bypass).toContain('Bypass permissions is on: nothing asks. A git push asks first (unless the model is Claude).');
-  expect(r.snapshots.bypass).toContain('Still never: rm -rf, sudo, a force push');
+  expect(r.snapshots.bypass).toContain('Bypass permissions is on: nothing asks');
+  expect(r.snapshots.bypass).toContain('nothing asks and nothing is blocked but your never-list');
   expect(r.snapshots.bypass).toContain('⏵⏵ bypass │');
   expect(r.snapshots.manual.split('\n').slice(-6).join('\n')).not.toMatch(/⏵⏵|⏸/); // Manual shows no label, as Claude Code
 }, T);
