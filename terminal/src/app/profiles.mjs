@@ -89,7 +89,7 @@ export const serverOf = (r) => (r ? { kind: r.kind, source: r.source ?? null, ad
 export const sameServer = (a, b) => Boolean(a && b) && a.kind === b.kind && (a.address ?? '') === (b.address ?? '') && (a.port ?? null) === (b.port ?? null);
 // A server in a word or two, for a column 12 wide: hearth by name, another service by its host (7 Dec 2026: every one of
 // them used to say "service", so hearth and a GPU server looked the same in /profiles).
-export const hostWord = (address) => { const h = String(address ?? '').replace(/^\w+:\/\//, '').replace(/[/:].*$/, ''); return h.length > 11 ? `${h.slice(0, 10)}…` : h; };
+const hostWord = (address) => { const h = String(address ?? '').replace(/^\w+:\/\//, '').replace(/[/:].*$/, ''); return h.length > 11 ? `${h.slice(0, 10)}…` : h; };
 export const serverWord = (s) => (!s ? 'no server' : s.kind === 'claude' ? 'Claude API' : s.source === 'hearth' || /(^|\.)hearth\.monster(\/|:|$)/.test(String(s.address ?? '').replace(/^\w+:\/\//, '')) ? 'hearth' : s.kind === 'openai' ? hostWord(s.address) || 'a service' : 'your computer');
 
 // The first profiles, from what runs today, so nothing changes on day one: Main = the remote in use,
