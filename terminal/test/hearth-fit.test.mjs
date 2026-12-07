@@ -4,7 +4,7 @@
 // their own and go to hearth's review size, and a run held on one server (hearth@poseidon) keeps every job there.
 import { test, expect, afterAll } from 'bun:test';
 import { createServer } from 'node:http';
-import { connectRemote, endpointOf, dropEndpoint, setEndpoint, pickHearthModel, DEFAULT_REMOTE, probe, refusalOf } from '../../models/index.mjs';
+import { connectRemote, endpointOf, dropEndpoint, setEndpoint, pickHearthModel, DEFAULT_REMOTE, probe, refusalOf, HEARTH_CTX } from '../../models/index.mjs';
 import { watched, streamChat } from '../src/agent/client.mjs';
 import { Agent } from '../src/agent/agent.mjs';
 import { checkCall, ChecksPart } from '../src/agent/agent-checks.mjs';
@@ -122,10 +122,10 @@ test('on hearth the memory is cleaned up before the door would refuse it; your C
   const url = 'http://127.0.0.1:9/fit-room';
   const cap = (over) => Object.getOwnPropertyDescriptor(Agent.prototype, 'cleanCap').get.call({ url, ctx: 131072, workRoom: 0, model: { remote: { model: 'hearth' } }, ...over });
   setEndpoint(url, { kind: 'openai', ollama: true, hearth: true, model: 'hearth' });
-  expect(HEARTH_CLEAN_AT).toBe(102400);
-  // the door's line: a prompt and 4,096 of reply over 131,072 is refused, and a whole reply needs 16,384
-  expect(cap()).toBe(102400);
-  expect(HEARTH_CLEAN_AT + 16384).toBeLessThan(131072);
+  expect(HEARTH_CLEAN_AT).toBe(45056);
+  // the door's line (7 Dec 2026: a 65,536 window): a prompt and 4,096 of reply over 65,536 is refused, and a whole reply needs 16,384
+  expect(cap()).toBe(45056);
+  expect(HEARTH_CLEAN_AT + 16384 + 4096).toBeLessThanOrEqual(HEARTH_CTX);
   expect(cap({ workRoom: 65536 })).toBe(65536);
   setEndpoint(url, { kind: 'openai', ollama: true, model: 'qwen' });
   expect(cap()).toBe(131072);

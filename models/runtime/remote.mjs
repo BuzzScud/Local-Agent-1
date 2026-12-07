@@ -46,7 +46,10 @@ export const HEARTH_MODEL = 'hearth';
 // - a side job or a helper's step says so (X-Hearth-Job: side) and runs beside the conversation's step instead of in its
 //   place (one job at a time a key, the newest winning, took the conversation's steps twice in one evening);
 // - the window is HEARTH_CTX, so a conversation the 27b no longer holds is read again in about 4 minutes at worst, not 6.
-export const HEARTH_CTX = 131_072;
+// 7 Dec 2026 (the owner: "its still at 131 and needs to be at 64k"): hearth's 27b is loaded with a 65,536 window and the
+// door refuses past it (keys at 65,536, the owner's word that morning: "the cap is correct"); at 131,072 the window
+// showed "of 128k" and planned for room hearth does not have.
+export const HEARTH_CTX = 65_536;
 export const HEARTH_SIZES = ['hearth-2b', 'hearth-4b', 'hearth-9b'];
 // hearth's agents as a tool asks for them (hearth's API page: hearth Lite, hearth, hearth Code). A key made for them
 // lists the `ask` names; a key without agents lists hearth/<mode> and the GPU tags. Connect maps both, and never asks

@@ -56,8 +56,9 @@ import { AnswerPart } from './agent-answer.mjs';
 import { NotesPart } from './agent-notes.mjs';
 import { StartPart } from './agent-start.mjs';
 
-// Where the cleanup starts on hearth's API (cleanCap): its 131,072 less a whole reply (16,384) and room for the door's count.
-export const HEARTH_CLEAN_AT = 102_400;
+// Where the cleanup starts on hearth's API (cleanCap): its window (HEARTH_CTX, 65,536 since 7 Dec 2026; 131,072 before,
+// with 102,400 here) less a whole reply (16,384) and the door's own reply room (4,096): 45,056, the door's refusal line.
+export const HEARTH_CLEAN_AT = 45_056;
 
 export class Agent extends EventEmitter {
   // whenFull: what happens when the conversation fills the model's memory.
@@ -465,7 +466,7 @@ export class Agent extends EventEmitter {
   // model keeps its whole memory, so one big file still fits. 0: its whole memory, as before.
   workRoom = 0;
   // On hearth with no Clean up at of yours: HEARTH_CLEAN_AT (21 Nov 2026, the hearth fit audit). hearth's door refuses a
-  // job whose prompt and 4,096 tokens of reply pass 131,072 by its own count (characters a token, often more than the
+  // job whose prompt and 4,096 tokens of reply pass its window (65,536 since 7 Dec 2026) by its own count (characters a token, often more than the
   // model's), and gives the room for a whole reply (16,384) only below that; the cleanup started at 95% of 131,072 by ours,
   // so a long run met the door's 413 first (Cline on Neptune did, twice that morning).
   get cleanCap() {

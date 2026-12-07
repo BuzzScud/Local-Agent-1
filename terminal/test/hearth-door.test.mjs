@@ -62,7 +62,7 @@ test('a size goes as its list, first choice first, with only the sizes this door
   expect(HEARTH_JOBS).toEqual({ side: 'hearth-2b', btw: 'hearth-2b', review: 'hearth-9b', helpers: 'hearth-4b', worker: 'hearth-9b', lookup: 'hearth-2b' });
 });
 
-test('on the door as it is: hearth thinks and takes tools whatever it says, works in 128k, and takes one call at a time', async () => {
+test('on the door as it is: hearth thinks and takes tools whatever it says, works in 64k, and takes one call at a time', async () => {
   const d = await door({ slowMs: 400 });
   open.push(d);
   const c = await connectRemote(hearthRemote(d.base), { key: KEY });
@@ -151,8 +151,8 @@ test('on the door with sizes: side jobs and helpers go to their size with the si
   } finally { c.stop(); }
 });
 
-test('hearth works in 128k, its levels are its four, and a model elsewhere is as before', () => {
-  expect(HEARTH_CTX).toBe(131072);
+test('hearth works in 64k (7 Dec 2026; 128k before), its levels are its four, and a model elsewhere is as before', () => {
+  expect(HEARTH_CTX).toBe(65536);
   expect(remoteLevels({ known: true, thinking: true, id: 'hearth', family: '' }).map((l) => [l.id, l.effort])).toEqual([['off', null], ['low', 'low'], ['medium', 'medium'], ['high', 'high']]);
   expect(remoteLevels({ known: true, thinking: true, id: 'qwen3.5:9b', family: 'qwen35' }).map((l) => l.label)).toEqual(['Off', 'On']);
   expect(GENERIC_REMOTE.thinkingEffort).toBe('high');
