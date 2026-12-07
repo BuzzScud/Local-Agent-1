@@ -3,7 +3,7 @@
 import { join } from 'node:path';
 import { existsSync, statSync } from 'node:fs';
 import { HOOKS } from '../agent/way.mjs';
-import { MODELS, modelPath, withVision, readRecord, battleCounts, battleHold, availableBytes, getVision } from '../../../models/index.mjs';
+import { MODELS, modelPath, withVision, readRecord, battleCounts, battleHold, availableBytes, getVision, sourceOf } from '../../../models/index.mjs';
 import { copyDiff } from './copies.mjs';
 import { webSettings } from './web-form.mjs';
 import { PROVIDER_NAMES } from '../tools/web.mjs';
@@ -152,7 +152,9 @@ export function panelsSettings(self, own) {
     if (id === 'remote-down') {
       if (value === 'retry') self.useRemote(windowRemote(self, { tried: true }) ?? self.settings.remote);
       else if (value === 'local') self.useLocal({ note: 'This window uses the model on this Mac for now; /remote is still on for the next start.', load: true });
-      else self.openRemoteForm();
+      // 7 Dec 2026: a refused key is put right on /connections' card for it; the board otherwise.
+      else if (value === 'newkey') self.openConnections({ keyFor: sourceOf(windowRemote(self, { tried: true }) ?? self.settings.remote) });
+      else self.openConnections();
       return;
     }
     if (id === 'mode') {

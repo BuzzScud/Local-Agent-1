@@ -46,7 +46,8 @@ test('the panels put together give the App every name it had, each a function', 
   const { panelsPart } = await import(join(app, 'app-panels.mjs'));
   const p = panelsPart({});
   // 35: connectHearthTools (20 Nov 2026, hearth's tools with hearth's key: hearth-tools.mjs)
-  expect(Object.keys(p).length).toBe(35);
+  // 41: /connections' six (7 Dec 2026: openConnections, connectionsKeys, connectionsPaste, connectionsAct, boardNow, checkConnections)
+  expect(Object.keys(p).length).toBe(41);
   expect(Object.entries(p).filter(([, v]) => typeof v !== 'function').map(([k]) => k)).toEqual([]);
 });
 

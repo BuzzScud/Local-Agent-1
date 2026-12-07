@@ -114,14 +114,17 @@ test('a remote that does not answer at the start: nothing loads here; it says wh
   writeFileSync(join(base, 'home', 'settings.json'), JSON.stringify({ remote: { use: true, address: '127.0.0.1', port, connect: 'http', kind: 'llama', model: '', context: 0, key: false, keyEnd: '' } }));
   const r = await runInPty({ cwd, env: { ...env, AGENTIC_REMOTE_KEYSTORE: 'file' }, args: ['--no-flows'], steps: [
     { wait: 'The remote model is not answering', ms: 20_000 }, { sleep: 200 }, { snapshot: 'asked' },
-    { key: '3' }, { wait: 'Remote model' }, { sleep: 150 }, { snapshot: 'form' }, { key: 'esc' }, { wait: 'Remote kept as it was.' },
+    // 7 Dec 2026: the last choice opens /connections (its card opens this service's /remote form).
+    { key: '3' }, { wait: 'Who does what' }, { sleep: 300 }, { snapshot: 'board' }, { key: 'enter' }, { wait: 'Remote model' }, { sleep: 150 }, { snapshot: 'form' }, { key: 'esc' }, { wait: 'Remote kept as it was.' },
     ...quit,
   ] });
   const asked = r.snapshots.asked;
   expect(asked).toContain('Nothing is listening at that address and port. Nothing loads on this Mac unless you pick it.');
   expect(asked).toContain('Try again');
   expect(asked).toMatch(new RegExp(`Use ${DN} on this Mac for now`)); // the model on this Mac: the default
-  expect(asked).toContain('Open /remote');
+  expect(asked).toContain('Open /connections');
+  expect(r.snapshots.board).toContain('Connections');
+  expect(r.snapshots.board).toMatch(/Not answering|Checking/); // its card, the cursor on it (it needs you)
   expect(r.snapshots.form).toMatch(/Run on\s+◀ My other computer\s+▶/);
   expect(r.snapshots.form).toMatch(/Address\s+127\.0\.0\.1/);
   expect(r.snapshots.form).toMatch(new RegExp(`More\\s+▸\\s+port ${port}`)); // behind More, named on it

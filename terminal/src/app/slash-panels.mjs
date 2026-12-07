@@ -8,7 +8,7 @@ import { readyRemote, remotesOf } from './remote-form.mjs';
 import { listSessions, saveUse } from './store.mjs';
 import { changePermissions } from './perms.mjs';
 
-export const PANELS_COMMANDS = ['settings', 'permissions', 'copy', 'rewind', 'resume', 'web', 'mcp', 'screen', 'remote'];
+export const PANELS_COMMANDS = ['settings', 'permissions', 'copy', 'rewind', 'resume', 'web', 'mcp', 'screen', 'remote', 'connections'];
 
 export function slashPanels(self) {
   return async (cmd, arg, busy, line) => {
@@ -57,6 +57,7 @@ export function slashPanels(self) {
       }
       case 'web': self.openWebPicker(); break;
       case 'mcp': self.openMcpPicker(); break;
+      case 'connections': self.openConnections(); break;
       case 'screen': {
         // /screen: whether the model can look (macOS's Screen Recording, a model that sees
         // pictures) and the apps it may; /screen setup asks macOS, then opens its Settings page.

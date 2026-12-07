@@ -18,6 +18,7 @@ import { HomePage, lookOf } from './home-looks.jsx';
 import { useBot, BotLayer, KEEP_ROWS, KEEP_FROM } from './bot-layer.jsx';
 import { AttachTray } from './tray.jsx';
 import { ProfileStep, ProfilesPanel } from './profiles-view.jsx';
+import { ConnectionsPanel } from './connections-view.jsx';
 import { Menu, PermissionPrompt } from './screen-ask.jsx';
 import { BtwPanel } from './screen-btw.jsx';
 import { Footer, PromptBox, UsagePanel } from './screen-footer.jsx';
@@ -172,6 +173,8 @@ export function PanelArea({ app }) {
       <LimitsPicker app={app} />
     ) : app.picker?.kind === 'remote' || app.picker?.kind === 'web' ? (
       <RemotePicker app={app} />
+    ) : app.picker?.kind === 'connections' ? (
+      <ConnectionsPanel app={app} />
     ) : app.picker?.kind === 'mcp' ? (
       <McpPicker app={app} />
     ) : app.picker?.kind === 'hooks' ? (

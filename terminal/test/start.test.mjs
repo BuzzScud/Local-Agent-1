@@ -79,6 +79,13 @@ test('a model still loading on the service: the page says so, with no context si
   expect(text).not.toContain('32k');
   const loaded = draw(h(StartPage, { start: { ...svc, svc: at('on'), ctx: 262144 }, width: 107 }), 107).join('\n');
   expect(loaded).toContain('● ready · effort on · 256k context');
+  // 7 Dec 2026: the owner's start said "● ready" while hearth refused its key. Connecting and not answering say so.
+  const connecting = draw(h(StartPage, { start: { ...svc, svc: at('connecting') }, width: 107 }), 107).join('\n');
+  expect(connecting).toContain('◐ connecting');
+  expect(connecting).not.toContain('● ready');
+  const down = draw(h(StartPage, { start: { ...svc, svc: at('down') }, width: 107 }), 107).join('\n');
+  expect(down).toContain('✗ not answering');
+  expect(down).not.toContain('● ready');
 });
 
 test('loading and ready take the same rows, so nothing moves when the page is printed', () => {

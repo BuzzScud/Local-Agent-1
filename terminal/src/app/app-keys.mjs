@@ -100,6 +100,8 @@ export function keysPart(self) {
     { const cur = self.S.current; if (cur.loopsOn && !cur.perm && !cur.picker && !cur.answerWait) { self.loopsPaste(text); return; } }
     // /remote: a paste goes into the row being edited (an API key, an address), or starts editing a text row.
     const rp = self.S.current.picker;
+    // /connections' key field: a pasted key goes in whole (never shown, only its length).
+    if (rp?.kind === 'connections') { self.connectionsPaste(rp, text); return; }
     // /mcp's form: a paste goes into the row being edited, or starts editing a text row (a key, a command, an address).
     if (rp?.kind === 'mcp') {
       if (rp.view !== 'form') return;
@@ -371,6 +373,8 @@ export function keysPart(self) {
     // row goes to the next row. While a row is being edited, its keys only. /web: the same form
     // keys, its own rows (web-form.mjs), Test and Save.
     // /mcp: the list of your MCP servers, one server's form, its tools (mcpKeys).
+    // /connections: the board's cards, or a card's key field (panels-connections.mjs).
+    if (cur.picker?.kind === 'connections') { self.connectionsKeys(cur.picker, ch, key); return; }
     if (cur.picker?.kind === 'mcp') { self.mcpKeys(cur.picker, ch, key); return; }
     if (cur.picker?.kind === 'hooks') { self.hooksKeys(cur.picker, ch, key); return; }
     if (cur.picker?.kind === 'remote' || cur.picker?.kind === 'web') { formKeys(cur, ch, key); return; }

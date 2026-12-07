@@ -80,6 +80,7 @@ export function App({ opts, win, onRestart }) {
     mouseRef: () => mouseRef, onRestart: () => onRestart, onService: () => onService,
     openAgentsTree: () => openAgentsTree, openChoice: () => openChoice, openEffortLimits: () => openEffortLimits,
     openHub: () => openHub, openJumpBox: () => openJumpBox, openLoops: () => openLoops,
+    openConnections: () => openConnections, connectionsKeys: () => connectionsKeys, connectionsPaste: () => connectionsPaste, connectionsAct: () => connectionsAct, boardNow: () => boardNow, checkConnections: () => checkConnections, connRef: () => connRef,
     openMcpPicker: () => openMcpPicker, connectHearthTools: () => connectHearthTools, openModelPicker: () => openModelPicker, openOwnSettings: () => openOwnSettings,
     openPermissions: () => openPermissions, openRemoteForm: () => openRemoteForm, openRewind: () => openRewind,
     openSettings: () => openSettings, askUsage: () => askUsage, saveUsageEdit: () => saveUsageEdit, keyCommand: () => keyCommand, keyChoice: () => keyChoice, applyKeyChoice: () => applyKeyChoice, addPasted: () => addPasted, followKey: () => followKey, keysNow: () => keysNow, openProfilesPanel: () => openProfilesPanel, profilesKey: () => profilesKey, openProfileStep: () => openProfileStep, profileStepKey: () => profileStepKey, saveProfileStep: () => saveProfileStep, applyProfiles: () => applyProfiles, onRoute: () => onRoute, lendConn: () => lendConn, closeProfiles: () => closeProfiles, mainToRemote: () => mainToRemote, rolesToRemote: () => rolesToRemote, windowToRemote: () => windowToRemote, mainMoves: () => mainMoves, mainNow: () => mainNow, ownLevel: () => ownLevel, openWebPicker: () => openWebPicker,
@@ -357,6 +358,8 @@ export function App({ opts, win, onRestart }) {
   // The remote in use (/remote): its connection ({ url, stop, … } from
   // connectRemote), why it last failed, and the model on this Mac to go back to.
   const remoteRef = useRef({ conn: null, why: null, on: remoteAtStart });
+  // /connections' last checks and the door (panels-connections.mjs).
+  const connRef = useRef(null);
   // This Mac's name while a window on another Mac shows this one (sharedOn below), else null.
   const sharedRef = useRef(null);
   // The service Save only just kept, for its "Connect now?" question: { source, label, again }.
@@ -489,7 +492,7 @@ export function App({ opts, win, onRestart }) {
     const one = (name) => [`url = ${q(`${conn.url.replace(/\/+$/, '')}/api/generate`)}`, `header = ${q('Content-Type: application/json')}`, ...Object.entries(head).map(([k, v]) => `header = ${q(`${k}: ${v}`)}`), `data = ${q(JSON.stringify({ model: name, keep_alive: 0 }))}`, 'output = "/dev/null"'].join('\n');
     try { spawnSync('curl', ['-s', '-Z', '--connect-timeout', '1', '-m', '2', '-K', '-'], { input: names.map(one).join('\nnext\n'), timeout: 2500, stdio: ['pipe', 'ignore', 'ignore'] }); } catch { /* the service lets them go by itself later */ }
   };
-  const { applyHelpers, serviceOf, serviceProps, pickHere, openWebPicker, runWebTest, saveWeb, offerList, openMcpPicker, mcpKeys, hooksList, hooksKeys, mcpNews, seeingModels, needVision, openSettings, openRewind, chooseRewind, applyRewind, openPermissions, memoryForRestart, openEffortLimits, openOwnSettings, fillSuggested, sharedValues, saveOwnSettings, keepOwnSettings, applyChoice, sayEffort, saveEffortLimits, setThinkingFn, readMacMemory, readServicePs, saveNowFn, connectHearthTools } = panelsPart(self);
+  const { applyHelpers, serviceOf, serviceProps, pickHere, openWebPicker, runWebTest, saveWeb, offerList, openMcpPicker, mcpKeys, hooksList, hooksKeys, mcpNews, seeingModels, needVision, openSettings, openRewind, chooseRewind, applyRewind, openPermissions, memoryForRestart, openEffortLimits, openOwnSettings, fillSuggested, sharedValues, saveOwnSettings, keepOwnSettings, applyChoice, sayEffort, saveEffortLimits, setThinkingFn, readMacMemory, readServicePs, saveNowFn, connectHearthTools, openConnections, connectionsKeys, connectionsPaste, connectionsAct, boardNow, checkConnections } = panelsPart(self);
   const { openProfilesPanel, profilesKey, openProfileStep, profileStepKey, saveProfileStep, followProfiles, applyProfiles, onRoute, lendConn, closeProfiles, mainToRemote, rolesToRemote, windowToRemote, mainMoves, mainNow } = profilesPart(self);
   followProfilesRef.current = followProfiles;
   useEffect(() => { applyHelpers(catalog); }, [catalog, model]);
@@ -846,13 +849,14 @@ export function App({ opts, win, onRestart }) {
     acct: (() => { try { return hearthAccount({ settings, source: model.remote?.source ?? null, hub: mcpHub }); } catch { return null; } })(),
     modelName: model.name, modelOff, modelState, gauges, gaugeList: settings.footer?.remote, server: model.remote ? server : null, now, spinner: spinStyle(process.env.AGENTIC_SPINNER), stats: { ...stats, ctxUsed: stats.ctxUsed ?? agent.ctxUsed }, ctx, ramGb, mac, meters, starting, startedAt, notice, queued, showShortcuts, placeholder,
     inputMode, menu: menu ? { ...menu, index: menuIdx } : null, waitingForYou: !!perm, thinking,
-    thinkingLabel: thinkingLevel(model, thinking, effort).label.toLowerCase(), thinkingLevels: model.thinkingLevels ?? [], ...(picker?.kind === 'model' ? { pickLevels: pickLevels(picker), pickLevelId: pickLevel(picker).id } : {}), ...(picker?.kind === 'service' ? serviceProps(picker) : {}), ...(picker?.kind === 'profiles' || picker?.kind === 'profile-step' || picker?.own?.profile ? { profilesCtx: { models: catalog?.models ?? [], busy: agent.busy, where: model.remote?.label ?? '' } } : {}), ...(picker?.kind === 'subagents' ? { subagents: { models: catalog?.models ?? [], main: model.remote?.model ?? null, where: model.remote?.label ?? '' } } : {}), startPhase, startLeft: startLeftNow, waiting, battle, remoteSource: model.remote?.source ?? null,
+    thinkingLabel: thinkingLevel(model, thinking, effort).label.toLowerCase(), thinkingLevels: model.thinkingLevels ?? [], board: picker?.kind === 'connections' ? (() => { try { return boardNow(); } catch (e) { return { error: e.message }; } })() : null, ...(picker?.kind === 'model' ? { pickLevels: pickLevels(picker), pickLevelId: pickLevel(picker).id } : {}), ...(picker?.kind === 'service' ? serviceProps(picker) : {}), ...(picker?.kind === 'profiles' || picker?.kind === 'profile-step' || picker?.own?.profile ? { profilesCtx: { models: catalog?.models ?? [], busy: agent.busy, where: model.remote?.label ?? '' } } : {}), ...(picker?.kind === 'subagents' ? { subagents: { models: catalog?.models ?? [], main: model.remote?.model ?? null, where: model.remote?.label ?? '' } } : {}), startPhase, startLeft: startLeftNow, waiting, battle, remoteSource: model.remote?.source ?? null,
     // The weights badge, lower right: edited weights saved and waiting, in
     // use, or newer ones saved than the copy loaded now.
     updateBadge: updateText(update),
     shareBadge: sharedOn ? `⇄ on ${sharedOn}` : null,
     // The /remote form's title, right side: where this window runs now.
-    remoteWhere: remoteRef.current.on && remoteRef.current.conn ? `this window runs on ${remoteLabel(settings.remote)} · ${model.remote?.model ?? model.name}` : `this window runs on ${sharedOn ?? 'this Mac'} · its own model is ${modelOff ? 'off' : 'on'}`,
+    // 7 Dec 2026: a window set to a service that is not answering said "this window runs on this Mac · its own model is on".
+    remoteWhere: remoteRef.current.on && remoteRef.current.conn ? `this window runs on ${remoteLabel(settings.remote)} · ${model.remote?.model ?? model.name}` : remoteRef.current.on && settings.remote ? `this window is set to ${remoteLabel(settings.remote)} · ${remoteState === 'down' ? 'not answering' : 'connecting…'}` : `this window runs on ${sharedOn ?? 'this Mac'} · its own model is ${modelOff ? 'off' : 'on'}`,
     // Loops made in this window (/loop): how many are open, and whether one waits for you.
     loopsBadge,
     // The sub agents switch (panels-settings.mjs applyChoice): the window's pill beside the mode shows it and flips it.

@@ -269,6 +269,10 @@ function stateLine(s, loading, room, k, wide) {
   if (loading) return stepsLine(loading, room, k);
   // off: the model is not loaded; it waits for /start
   if (s.off) return <Text wrap="truncate-end"><Text color={C.faint}>○ </Text><Text color={C.dim}>off · </Text><Text color={C.accent}>{room >= 26 ? '/start wakes it up' : '/start'}</Text></Text>;
+  // A model on a service that is not there yet, or did not answer: said so, not "● ready" (7 Dec 2026: the start
+  // said ready while hearth was refusing its key).
+  if (s?.svc?.remote && s.svc.state === 'down') return <Text wrap="truncate-end"><Text color={C.bad}>✗ not answering</Text><Text color={C.dim}>{room >= 40 ? ' · /connections shows why and fixes it' : room >= 30 ? ' · /connections' : ''}</Text></Text>;
+  if (s?.svc?.remote && s.svc.state === 'connecting') return <Text wrap="truncate-end"><Text color={C.accent}>◐ connecting</Text><Text color={C.dim}>{s.svc.where && room >= 16 + s.svc.where.length ? ` to ${s.svc.where}…` : '…'}</Text></Text>;
   const known = knownOf(s);
   if (known.loading) {
     const gb = known.loading.gb ? ` · ${known.loading.gb.toFixed(1)} GB` : '', wait = ' · what you type waits for it';
