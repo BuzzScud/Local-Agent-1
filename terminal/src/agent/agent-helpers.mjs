@@ -165,7 +165,7 @@ export class HelpersPart {
     // Its tools: the app's, and of the MCP tools those its file names (mcp__github__get_* names several).
     const toolFilter = own ? helperToolFilter(own.tools, [...this.tools().map((t) => t.function.name), ...this.mcpEntries().map((e) => e.name)]) : kind === 'explore' || kind === 'lookup' ? EXPLORE_TOOLS : null;
     // Sent back, it was set up already: only what it says this time is listened to.
-    if (kept) { helper.removeAllListeners('tool'); helper.removeAllListeners('assistant'); }
+    if (kept) for (const ev of ['tool', 'assistant', 'reasoning', 'text', 'tool-writing', 'stats']) helper.removeAllListeners(ev);
     if (!kept) Object.assign(helper, { jobs: this.jobs, userHooks: this.userHooks, isHelper: true, router: ownUse ? null : this.router, parentTurn: () => this.turn, look: 'off', toolFilter, ownUse, canSee: this.canSee, visionOn: this.visionOn, allowedPrefixes: this.allowedPrefixes, attachedPaths: this.attachedPaths, setMode: () => {} });
     // The same MCP servers and this conversation's list of their tools (worked out for its own room), and what you allowed.
     if (this.mcpFrozen && !kept) Object.assign(helper, { mcpFrozen: this.mcpFrozen, mcpPlans: new Map(), mcpPrints: this.mcpPrints });
@@ -175,10 +175,23 @@ export class HelpersPart {
     if (this.rewind && !wt && !kept) helper.rewind = { begin: async () => null, edited: (...a) => this.rewind.edited(...a), around: (fn) => this.rewind.around(fn), moved: () => {}, whenMoved: async () => {} };
     const steps = [];
     let report = '';
+    // The tokens it has written this time (8 Dec 2026, the owner, on the window's strip reading "running 0:00 · 0 tokens"
+    // while an explore helper took its 30th step: "or is it working?"): its finished replies (its stats; one sent back
+    // counts from where it was), and the reply under way by its pieces, as the app counts the conversation's own (app-run.mjs
+    // stream: a piece one, a tool call sent whole its size), said at most every half second.
+    const tok0 = helper.stats?.outTokens ?? 0;
+    let streamed = 0, callNow = null, saidAt = 0, stepAt = t0;
+    const tokens = () => Math.max(0, (helper.stats?.outTokens ?? 0) - tok0) + streamed;
     // The helpers panel (app/helpers-panel.mjs, 28 Oct 2026): which model it runs on, its steps and its last one, as it goes.
-    const panel = (more = {}) => this.emit('helper', { id, kind: own ? own.kind : kind === 'general' ? 'Agent' : kind === 'lookup' ? 'Lookup' : 'Explore', model: ownUse?.model ?? helper.modelName() ?? this.helpersAway?.model ?? this.modelName(), steps: steps.length, last: steps.at(-1)?.slice(2) ?? '', started: t0, ...more });
+    // background: one sent with background: true, which the conversation does not wait for (the window's strip leaves it out).
+    const panel = (more = {}) => this.emit('helper', { id, kind: own ? own.kind : kind === 'general' ? 'Agent' : kind === 'lookup' ? 'Lookup' : 'Explore', model: ownUse?.model ?? helper.modelName() ?? this.helpersAway?.model ?? this.modelName(), steps: steps.length, last: steps.at(-1)?.slice(2) ?? '', lastAt: stepAt, started: t0, tokens: tokens(), ...(bg ? { background: true } : {}), ...more });
+    const piece = (n) => { streamed += n; if (Date.now() - saidAt >= 500) { saidAt = Date.now(); panel(); } };
+    helper.on('reasoning', () => piece(1));
+    helper.on('text', () => piece(1));
+    helper.on('tool-writing', ({ name: call, tokens: n } = {}) => { piece(Math.max(1, (n ?? 0) - (callNow?.name === call ? callNow.tokens : 0))); callNow = { name: call, tokens: n ?? 0 }; });
+    helper.on('stats', () => { streamed = 0; callNow = null; });
     // In the background its steps go to its job (Jobs shows them), not to a tool line of a reply that has gone on.
-    const say = (last) => { panel(); if (bg) { if (last) bg(steps.at(-1)); return; } this.emit('tool-running', { id, name: 'Agent', label: shown.label, arg: `${shown.arg} · ${steps.length} step${steps.length === 1 ? '' : 's'}${last ? ` · ${last}` : ''}` }); };
+    const say = (last) => { if (last) stepAt = Date.now(); panel(); if (bg) { if (last) bg(steps.at(-1)); return; } this.emit('tool-running', { id, name: 'Agent', label: shown.label, arg: `${shown.arg} · ${steps.length} step${steps.length === 1 ? '' : 's'}${last ? ` · ${last}` : ''}` }); };
     // Its changes count as this message's, so "done" after them is not "nothing changed".
     const edited = new Set();
     helper.on('tool', (ev) => { if (!ev.error && ['Update', 'Write', 'Create'].includes(ev.label) && ev.arg) edited.add(String(ev.arg)); steps.push(`${ev.error ? '✗' : '⏺'} ${ev.label}(${String(ev.arg ?? '').slice(0, 80)})`); say(`${ev.label}(${String(ev.arg ?? '').slice(0, 50)})`); });

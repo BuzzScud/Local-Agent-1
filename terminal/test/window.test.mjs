@@ -11,7 +11,7 @@ import { VtScreen } from '../src/window/vt.mjs';
 import { viewItem, heldView, stepView, ansiRows, cellRows, xterm } from '../src/window/view.mjs';
 import { windowWanted, runWindow, dropText, openWindowFree, sameKey, urlFromEnv } from '../src/window/server.mjs';
 import { droppedFiles, pathsOnly } from '../src/agent/images.mjs';
-import { makeBridge, usageOf, meterOf, modelNowOf, effortWords } from '../src/window/bridge.mjs';
+import { makeBridge, usageOf, meterOf, modelNowOf, effortWords, helpersOf } from '../src/window/bridge.mjs';
 import { printedOf } from '../src/app/screen.jsx';
 import { HOME } from '../../models/index.mjs';
 
@@ -202,6 +202,21 @@ test("the app's side: each redraw as data, only what changed, and the window's c
   bridge.publish({ ...app, live: { phase: 'working', turnStart: 1, thinking: { text: 'First the config file.', startedAt: 1, tokens: 5 } } }, self);
   for (let i = 0; i < 40 && lines.length < 4; i++) await Bun.sleep(25);
   expect(lines[3].live.thinking).toBe('First the config file.');
+  expect(lines[3].live.helpers).toBeNull();
+  // the helpers the request waits for, while they work (8 Dec 2026, the owner: the strip said "running 0:00 · 0 tokens"
+  // while one took its 30th step): their kind, start, steps, tokens and last step; not one that ended, a side job, or one
+  // in the background, which the conversation does not wait for
+  const helpers = [
+    { id: 'a1', kind: 'Explore', model: 'hearth-4b', started: 5, steps: 30, tokens: 12400, last: 'Read(src/cart.mjs)', lastAt: 9 },
+    { id: 'a2', kind: 'Explore', model: 'hearth-4b', started: 6, steps: 12, tokens: 3000, last: 'Search(total)', done: true, secs: 40, reason: 'done' },
+    { id: 'memory-note', kind: 'Side job', what: 'memory note', model: 'hearth-2b', started: 7 },
+    { id: 'a3', kind: 'Agent', model: 'hearth-9b', started: 8, steps: 2, tokens: 900, last: 'Bash(ls)', background: true },
+  ];
+  bridge.publish({ ...app, live: { phase: 'working', turnStart: 1, running: { label: 'Explore', arg: 'its tests · 30 steps' }, helpers } }, self);
+  for (let i = 0; i < 40 && lines.length < 5; i++) await Bun.sleep(25);
+  expect(lines[4].live.helpers).toEqual([{ kind: 'Explore', started: 5, steps: 30, tokens: 12400, last: 'Read(src/cart.mjs)', lastAt: 9 }]);
+  expect(helpersOf(helpers.slice(1))).toBeNull();
+  expect(helpersOf([{ id: 'b', started: 3 }])).toEqual([{ kind: 'Helper', started: 3, steps: 0, tokens: 0, last: '', lastAt: 3 }]);
   bridge.close();
   srv.close();
 });

@@ -44,6 +44,14 @@ export function trayOf(tray) {
   return (tray ?? []).map((it) => ({ n: it.n, token: it.token, kind: it.kind, name: shortName(it.name), size: sizeLine(it), file: it.kind === 'image' ? it.file : null }));
 }
 
+// The helpers the request waits for (app-run.mjs live.helpers, from the agent's 'helper' events), as the strip at the chat
+// box and the bar over the steps show them: the ones still working, not a side job (what) nor one in the background, which
+// the conversation does not wait for. lastAt: when its last step came. null with none.
+export function helpersOf(list) {
+  const on = (list ?? []).filter((h) => !h.done && !h.what && !h.background);
+  return on.length ? on.map((h) => ({ kind: h.kind ?? 'Helper', started: h.started ?? null, steps: h.steps ?? 0, tokens: h.tokens ?? 0, last: String(h.last ?? '').slice(0, 120), lastAt: h.lastAt ?? h.started ?? null })) : null;
+}
+
 const SEND_MS = 33; // at most 30 states a second; a burst of redraws is sent as the last of them
 
 // key: the window server's word for its own app (AGENTIC_WINDOW_KEY), said first, so the window listens to this app only.
@@ -212,7 +220,10 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
         // a service that sends a tool call in one piece (steps-page.js 'whole'): since when it has been quiet, and the last reply's speed
         whole: Boolean(live.whole), lastTokenAt: live.lastTokenAt ?? null, wholeTps: live.wholeTps ?? null, readSecs: live.readSecs ?? null, queued: live.queued ?? null, room: live.room ?? null,
         // for the strip at the chat box (4 Dec 2026, the owner's pick): this step's tokens, its first word, what it reads first
-        stepTokens: live.streamTokens ?? 0, firstTokenAt: live.firstTokenAt ?? null, readTok: live.readTok ?? null },
+        stepTokens: live.streamTokens ?? 0, firstTokenAt: live.firstTokenAt ?? null, readTok: live.readTok ?? null,
+        // the helpers this request waits for, while they work (8 Dec 2026, the owner: the strip said "running 0:00 · 0
+        // tokens" while an explore helper took its 30th step): each one's kind, since when, its steps, tokens and last step
+        helpers: helpersOf(live.helpers) },
       // the model that answered last and its server (hearth's door names both), while it is still the one in use
       served,
       input: { value: app.input?.value ?? '', cursor: app.input?.cursor ?? 0 }, tray: trayOf(app.tray), placeholder: app.placeholder ?? '', inputMode: app.inputMode ?? 'prompt', argHint: app.argHint ?? null,

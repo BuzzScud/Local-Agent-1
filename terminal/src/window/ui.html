@@ -836,6 +836,7 @@ function statusHtml(L) {
   if (L.phase === 'working') {
     // the strip at the chat box: what it does now and how it goes, then who answers, the context and the to-do
     const ls = typeof tlLive === 'function' ? tlLive(L) : { k: 'wait', verb: ['Working', ''], since: L.stepStart };
+    const hp = typeof tlHelpers === 'function' ? tlHelpers(L) : null;
     const t = nowMs(), stream = ls.k === 'think' || ls.k === 'said' || ls.k === 'writing';
     const glyph = STILL.matches ? '✻' : STRIP_GLYPHS[Math.floor(t / 120) % STRIP_GLYPHS.length];
     let a = '<span class="g ac">' + glyph + ' ' + esc(ls.verb[0]) + '…</span>' + (L.turnStart ? '<span class="g">request <span class="v">' + mmssOf(t - L.turnStart) + '</span></span>' : '') + '<span class="sepv"></span>';
@@ -847,7 +848,13 @@ function statusHtml(L) {
       const { est, slow } = typeof tlEst === 'function' ? tlEst(ls) : { est: null, slow: false };
       a += '<span class="g">' + (est != null ? '<span class="est">~' + kTok(est) + '</span> this step · ' : '') + '<span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>'
         + (ls.tps > 0 ? '<span class="g">' + (slow ? 'slower than its last reply' : '<span class="est">~' + Math.round(ls.tps) + '</span> tok/s') + '</span>' : '');
-    } else if (ls.k === 'tool') a += '<span class="g">running <span class="v">' + mmssOf(t - (L.stepStart ?? t)) + '</span></span><span class="g"><span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>';
+    } else if (ls.k === 'tool' && hp) {
+      // helpers at work (8 Dec 2026, the owner, on "running 0:00 · 0 tokens" here while an explore helper took its 30th
+      // step: "i see no progress // or is it working?"): their time, steps and tokens, and the step that came last
+      const last = hp.last.length > 60 ? hp.last.slice(0, 59) + '…' : hp.last;
+      a += '<span class="g">' + (hp.n === 1 ? 'helper' : hp.n + ' helpers') + ' <span class="v">' + mmssOf(t - hp.since) + '</span></span><span class="g"><span class="v">' + hp.steps + '</span> step' + (hp.steps === 1 ? '' : 's') + '</span><span class="g"><span class="v">' + kTok(hp.tokens) + '</span> tokens</span>'
+        + (last ? '<span class="g">' + esc(last) + '</span>' : '');
+    } else if (ls.k === 'tool') a += '<span class="g">running <span class="v">' + mmssOf(t - (ls.since ?? t)) + '</span></span><span class="g"><span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>';
     else if (stream || L.firstTokenAt) {
       a += '<span class="g"><span class="v">' + kTok(L.stepTokens ?? 0) + '</span> this step · <span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>'
         + '<span class="g"><span class="v">' + (L.tps > 0 ? Math.round(L.tps) : '–') + '</span> tok/s ' + speedLine() + '</span>'

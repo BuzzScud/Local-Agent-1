@@ -116,6 +116,16 @@ test('a helper says how it goes: its model, each step, and how it ended', async 
     expect(seen.at(-1)).toMatchObject({ done: true, reason: 'done', steps: 1 });
     expect(new Set(seen.map((e) => e.id)).size).toBe(1);
     expect(typeof seen[0].model).toBe('string');
+    // its tokens as it goes, and when its last step came (8 Dec 2026: the window's strip shows them while the conversation
+    // waits for its report); none in the background
+    expect(seen[0].tokens).toBe(0);
+    const toks = seen.map((e) => e.tokens);
+    expect(toks.every((n, i) => i === 0 || n >= toks[i - 1])).toBe(true);
+    // its two replies as the stand-in counts them, in pieces of 6: the Read call's {"path":"a.mjs"} 3, its report 4
+    expect(seen.at(-1).tokens).toBe(7);
+    const read = seen.find((e) => e.steps === 1);
+    expect(read.lastAt).toBeGreaterThanOrEqual(seen[0].started);
+    expect(seen.some((e) => 'background' in e)).toBe(false);
   } finally { await fake.close(); }
 });
 

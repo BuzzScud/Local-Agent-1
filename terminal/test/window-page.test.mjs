@@ -917,6 +917,45 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the card shows a ca
   } finally { await p.close(); }
 }, 60_000);
 
+// 8 Dec 2026, the owner, with a screenshot of the strip reading "Explore… request 9:32 | running 0:00 0 tokens" and the bar
+// "0 steps · 9:32" while an explore helper (the app's search first, on hearth) took its 30th step: "i see no progress // or
+// is it working?". Their pick: while helpers work, the strip shows their time, steps and tokens; the bar counts their steps.
+test.skipIf(needs('chrome', findChrome))('in a real browser: while helpers work the strip shows their time, steps and tokens and the bar their steps; after them, as before', async () => {
+  const p = await openPage();
+  try {
+    const t0 = Date.now() - 572_000, ask = [{ key: 'u2', type: 'user', text: 'run its tests', cards: [] }];
+    const running = { label: 'Explore', arg: 'its tests, handed to a helper first · 30 steps · Read(~/project/src)' };
+    const helper = (n, more = {}) => ({ kind: 'Explore', started: t0 + 1000, steps: 30, tokens: 12400, last: 'Read(~/project/src)', lastAt: Date.now() - 4000, ...more, ...n });
+    // the screenshot's state: helpers sent before the conversation's first reply, so no step of its own has started
+    const at = (raw, live) => ({ ...base, ...turnState(raw, true), live: { phase: 'working', turnStart: t0, stepStart: null, tokens: 0, waiting: true, ...live } });
+    await p.say(at(ask, { running, helpers: [helper()] }));
+    let strip = await p.js(STRIP);
+    expect(strip[0]).toMatch(/^. Explore…request 9:3\d/);
+    expect(strip[0]).toMatch(/helper 9:3\d30 steps12\.4k tokensRead\(~\/project\/src\)esc to interrupt$/);
+    expect(strip[0]).not.toContain('running');
+    expect(await p.js(BAR)).toEqual([expect.stringMatching(/^0 steps·30 helper steps·9:3\dOpen all·Close all$/)]);
+    expect(await p.js(LIVE)).toEqual(['Explore…', running.arg, expect.stringMatching(/^9m 3\ds$/)]);
+    // three side by side, the first ended: between the others' steps the card and the strip name the step that came last,
+    // not "Waiting… for the model"; the ended one is a step of the reply's own
+    const ended = { key: 'x1', rail: true, type: 'tool', label: 'Explore', arg: 'where it is, handed to a helper first', view: { kind: 'agent', steps: 12, secs: 300, reason: 'done', content: 'found it' }, at: t0 + 2000, ms: 300_000 };
+    await p.say(at([...ask, ended], { running: null, helpers: [helper({ steps: 31, tokens: 13000, lastAt: Date.now() - 9000 }), helper({ steps: 14, tokens: 7100, last: 'Search(cart.test)', lastAt: Date.now() - 2000, started: t0 + 1500 })] }));
+    strip = await p.js(STRIP);
+    expect(strip[0]).toMatch(/^. Explore…request 9:3\d/);
+    expect(strip[0]).toMatch(/2 helpers 9:3\d45 steps20\.1k tokensSearch\(cart\.test\)esc to interrupt$/);
+    expect(await p.js(LIVE)).toEqual(['Explore…', 'Search(cart.test)', expect.stringMatching(/^9m 3\ds$/)]);
+    expect(await p.js(BAR)).toEqual([expect.stringMatching(/^1 step·45 helper steps·9:3\dOpen all·Close all$/)]);
+    // the helpers done (or one in the background, which the conversation does not wait for: bridge.mjs leaves it out): a
+    // command of the conversation's own shows as before, its time from when its step began
+    await p.say(at([...ask, ended], { running: { label: 'Bash', arg: 'bun test' }, stepStart: Date.now() - 5000, tokens: 420, helpers: null }));
+    strip = await p.js(STRIP);
+    expect(strip[0]).toMatch(/Testing…request 9:3\d.*running 0:0\d420 tokensesc to interrupt$/);
+    expect(strip[0]).not.toContain('helper');
+    expect(await p.js(BAR)).toEqual([expect.stringMatching(/^1 step·9:3\dOpen all·Close all$/)]);
+    expect(p.got()).toEqual([]);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
 // 7 Dec 2026, the owner's pick "B · Like phone widgets": /connections in the window is a page of real cards (bridge.mjs
 // sends the board as data), the one that needs you red with its fix; a click opens a card or its fix, and the key field
 // is a real field whose key goes once, with Enter or Check & save, never drawn back.

@@ -46,6 +46,15 @@
       default: return [d.label || d.k, d.arg ?? d.text ?? ''];
     }
   }
+  // The helpers the request waits for (bridge.mjs helpersOf) as one (8 Dec 2026, the owner, on "running 0:00 · 0 tokens"
+  // at the chat box while an explore helper took its 30th step: "i see no progress // or is it working?"): how many,
+  // since the first began, their steps and tokens together, and the step that came last (its helper's kind). null with none.
+  function helpersOf(L) {
+    const hs = L?.helpers ?? [];
+    if (!hs.length) return null;
+    const newest = hs.reduce((a, h) => ((h.lastAt ?? 0) >= (a.lastAt ?? 0) ? h : a));
+    return { n: hs.length, kind: newest.kind, last: newest.last ?? '', since: Math.min(...hs.map((h) => h.started ?? now())), steps: hs.reduce((x, h) => x + (h.steps ?? 0), 0), tokens: hs.reduce((x, h) => x + (h.tokens ?? 0), 0) };
+  }
   // the step under way, from the app's live state: what it does now and since when
   const LABEL_VERB = { Read: 'Reading', Search: 'Searching', Grep: 'Searching', List: 'Listing', Edit: 'Editing', Write: 'Writing', WebSearch: 'Searching the web', WebFetch: 'Fetching', TodoWrite: 'Planning', Ask: 'Asking you', Agent: 'Asking a helper' };
   function liveStepOf(L) {
@@ -72,6 +81,9 @@
     }
     if (L.running) { const lb = L.running.label ?? ''; return { key: 'live', k: 'tool', since, cmd: lb === 'Bash' ? L.running.arg ?? '' : null, verb: [lb === 'Bash' ? (TESTY.test(L.running.arg) ? 'Testing' : 'Running') : LABEL_VERB[lb] ?? lb, L.running.arg ?? ''] }; }
     if (L.task) return { key: 'live', k: 'tool', since, verb: ['Working', L.task] };
+    // helpers at work between their steps (one has ended, the others are not at their next yet): not "Waiting… for the model"
+    const hp = helpersOf(L);
+    if (hp) return { key: 'live', k: 'tool', since, verb: [hp.kind, hp.last || 'starting'] };
     // waiting in hearth's line, the service reading what is new (its time known), or only waiting
     if (L.waiting && L.queued) return { key: 'live', k: 'wait', since, verb: ['Waiting in line', L.queued] };
     if (L.waiting && L.readSecs != null && L.stepStart && now() - L.stepStart < L.readSecs * 1000) return { key: 'live', k: 'read', since, verb: ['Reading what is new', ''] };
@@ -231,6 +243,7 @@
   }
   window.tlLive = (L) => liveStepOf(L);
   window.tlEst = estOf;
+  window.tlHelpers = helpersOf;
   // the lines of a part: the model's line, each step (opened, its result under it), a web search's sources, the hidden
   // thoughts, the step under way
   function linesOf(p, t0, ls, turn) {
@@ -347,9 +360,10 @@
       if (v.t === 'taskrun' && v.parts) { for (const p of v.parts) blocks.push({ part: p }); continue; }
       blocks.push({ item: v });
     }
-    let ls = null;
+    let ls = null, hp = null;
     if (working) {
       ls = liveStepOf(st.live);
+      hp = helpersOf(st.live);
       if (held?.t === 'live' && held.parts) { let live = false; for (const p of held.parts) { blocks.push({ part: p, live: Boolean(p.now) }); live ||= Boolean(p.now); } if (!live) blocks.push({ part: { key: 'p:live', title: held.line ?? '', said: Boolean(held.line), keys: [] }, live: true }); }
       else if (held) blocks.push({ old: true });
       else blocks.push({ part: { key: 'p:live', title: '', said: false, keys: [] }, live: true });
@@ -394,7 +408,9 @@
         const ms = t.secs != null ? t.secs * 1000 : t.start ? now() - t.start : null;
         el = have.get(key) ?? made('th8w', key, fresh);
         have.delete(key);
-        write(el, '<div class="th8"><span>' + plural(calls, 'step') + '</span>' + (ms != null ? '<span>·</span><span class="v">' + mmss(ms) + '</span>' : '') + '<span class="sp"></span><button class="lk8" data-all7="open">Open all</button><span>·</span><button class="lk8" data-all7="close">Close all</button></div>');
+        // the reply under way: its helpers' steps too, while they work (its own count takes a helper in once it has ended)
+        const helping = hp && t.i === turns.length - 1 ? '<span>·</span><span>' + plural(hp.steps, 'helper step') + '</span>' : '';
+        write(el, '<div class="th8"><span>' + plural(calls, 'step') + '</span>' + helping + (ms != null ? '<span>·</span><span class="v">' + mmss(ms) + '</span>' : '') + '<span class="sp"></span><button class="lk8" data-all7="open">Open all</button><span>·</span><button class="lk8" data-all7="close">Close all</button></div>');
       } else if (b.item) {
         const key = 'i:' + b.item.key;
         el = have.get(key) ?? made('it7', key, fresh);
