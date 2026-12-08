@@ -18,7 +18,8 @@ export class McpPart {
     const late = await this.mcp.ready(MCP_WAIT_MS);
     const entries = this.mcp.catalog();
     const stamp = catalogStamp(entries);
-    const had = this.mcpFrozen?.stamp ?? catalogStamp([]);
+    const had = this.mcpFrozen?.stamp ?? this.mcpResumed ?? catalogStamp([]);
+    this.mcpResumed = null;
     // The top of the prompt as the last step sent it (agent-model.mjs lastSent, lastAsk), before the new list: on hearth a long
     // conversation writes its notes on it first (agent-room.mjs fitContext, topBefore), so the server reads only them with the
     // new list (5 Dec 2026: MCP servers joined mid-conversation, 16 tools to 87, and 99k tokens were read again in 282 s, then

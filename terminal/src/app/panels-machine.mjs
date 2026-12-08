@@ -57,7 +57,7 @@ export function panelsMachine(self, own) {
     const drawn = new Set(s.items.map((it) => it.key));
     s.pending = (s.pending ?? []).filter((p) => !drawn.has(p.it.key) && Date.now() - p.at < 5000);
     const items = [...s.items, ...s.pending.map((p) => p.it).filter((it) => it.type !== 'welcome')];
-    try { saveSession(self.cwd, s.id, { title: s.title, messages: self.agent.messages.map(slimImages), items: items.slice(-300), mode: self.agent.mode, lessons: self.agent.lessons, open: s.open ?? [] }); } catch (e) {
+    try { saveSession(self.cwd, s.id, { title: s.title, messages: self.agent.messages.map(slimImages), items: items.slice(-300), mode: self.agent.mode, lessons: self.agent.lessons, open: s.open ?? [], ...self.agent.toolsSaved() }); } catch (e) {
       // Said once a reason (it is tried again at every step), and kept for the line the window ends with (cli.jsx).
       const why = e?.message ?? String(e);
       if (lastSessionSave() !== why) self.push({ type: 'note', text: `This conversation could not be saved: ${why}. /resume will not have what came since.`, tone: 'warn' });

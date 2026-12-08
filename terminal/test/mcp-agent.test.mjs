@@ -468,3 +468,47 @@ test('on the Claude API a server handed to Anthropic\'s connector goes as mcp_se
   expect(tools.filter((t) => t.view?.kind === 'mcp').map((t) => [t.label, t.arg, t.view.content])).toEqual([['linear · list_issues', 'team: shop', 'Issue 7: Checkout rounds down']]);
   expect(agent.messages.at(-1).content).toBe('Issue 7 is about rounding.');
 });
+
+// 7 Dec 2026: after a restart of the Mac the conversation opened again said "The MCP tools changed (/mcp): the model reads
+// the conversation again" though nothing had. A saved conversation keeps its MCP stamp and the tool groups that joined it
+// (agent.mjs toolsSaved, toolsResumed); opened again, a change is said only when there is one.
+test('a conversation opened again keeps its tool list: an MCP change is said only when there is one', async () => {
+  const one = { name: 'mcp__desk__look', print: 'p1', on: true, server: 'desk' };
+  let now = [one];
+  const hub = { ready: async () => [], catalog: () => now, status: () => [], notes: () => ({}), connectors: () => [] };
+  const make = () => {
+    const a = new Agent({ url: 'http://127.0.0.1:1', model, cwd: realpathSync(tmpdir()), system: 'x', thinking: false, flows: false, mcp: hub });
+    a.messages.push({ role: 'user', content: 'look at the desk' }, { role: 'assistant', content: 'done' });
+    const notes = [];
+    a.on('note', (e) => notes.push(e.text));
+    return { a, changed: () => notes.some((t) => /^The MCP tools changed/.test(t)) };
+  };
+  const first = make();
+  await first.a.mcpTake();
+  first.a.toolsJoined = ['web'];
+  const saved = first.a.toolsSaved();
+  expect(saved).toEqual({ toolsJoined: ['web'], mcpStamp: mcp.catalogStamp([one]) });
+  // a new window, the same tools: nothing said, and the groups that had joined are back
+  const again = make();
+  again.a.toolsResumed(JSON.parse(JSON.stringify(saved)));
+  await again.a.mcpTake();
+  expect(again.changed()).toBe(false);
+  expect(again.a.toolsJoined).toEqual(['web']);
+  // the tools did change meanwhile: said
+  now = [one, { name: 'mcp__desk__more', print: 'p2', on: true, server: 'desk' }];
+  const changed = make();
+  changed.a.toolsResumed(saved);
+  await changed.a.mcpTake();
+  expect(changed.changed()).toBe(true);
+  // a conversation saved before this kept neither: said, as before; /clear forgets what a resume put back
+  const old = make();
+  old.a.toolsResumed({});
+  await old.a.mcpTake();
+  expect(old.changed()).toBe(true);
+  expect(old.a.toolsJoined).toEqual([]);
+  const cleared = make();
+  cleared.a.toolsResumed(saved);
+  cleared.a.reset();
+  expect(cleared.a.mcpResumed).toBe(null);
+  expect(cleared.a.toolsJoined).toEqual([]);
+});

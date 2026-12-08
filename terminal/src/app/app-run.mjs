@@ -613,6 +613,7 @@ export function runPart(self) {
       }
       self.agent.messages = s.messages;
       self.agent.messages[0] = { role: 'system', content: self.agent.messages[0].content };
+      self.agent.toolsResumed(s);
       self.sessionRef.current = { id: s.id, title: s.title, items: s.items ?? [], open: s.open ?? [] };
       self.setOpenGroups(new Set(s.open ?? []));
       self.rewindRef.current?.setSession(s.id);

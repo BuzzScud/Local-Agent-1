@@ -294,6 +294,16 @@ export class Agent extends EventEmitter {
   // run, a helper's own list) is off. Looked at each request, so a change counts at the next step.
   toolsOnDemand = null;
   toolsJoined = []; // the groups added in this conversation, in the order they joined
+  // What a saved conversation keeps of its tool list (panels-machine.mjs saveNowFn, app-run.mjs resumeSession): the
+  // groups that joined and the MCP tools' stamp. Opened again in a new window (7 Dec 2026: after a restart of the Mac every
+  // resumed conversation said "The MCP tools changed" though nothing had), the list is the one it had, and a change is said
+  // only when there is one (agent-mcp.mjs mcpTake, mcpResumed).
+  mcpResumed = null;
+  toolsSaved() { return { toolsJoined: [...this.toolsJoined], ...(this.mcpFrozen?.stamp ? { mcpStamp: this.mcpFrozen.stamp } : {}) }; }
+  toolsResumed(s) {
+    this.toolsJoined = Array.isArray(s?.toolsJoined) ? s.toolsJoined.filter((x) => typeof x === 'string') : [];
+    this.mcpResumed = typeof s?.mcpStamp === 'string' ? s.mcpStamp : null;
+  }
   onDemand() { return !this.isHelper && !this.toolFilter && onDemandOf(this.toolsOnDemand, endpointOf(this.url)); }
   // The groups there are: the app's that hold a tool it would offer, then each MCP server on.
   toolGroups(own) { return groupsOffered((own ?? this.ownTools()).map((t) => t.function.name), this.mcpEntries()); }
@@ -560,7 +570,7 @@ export class Agent extends EventEmitter {
   // and `coding -p` give one), so a move to another project switches the lists;
   // read at every call, so a rule saved in another window counts at once.
   savedRules() { return (typeof this.permissions === 'function' ? this.permissions(this.cwd) : this.permissions) ?? null; }
-  reset(system) { if (system == null) this.settleSystem(); this.systemNext = null; this.systemKnown = null; this.topBefore = null; for (const j of this.jobs.all) j.orphan = true; this.jobNews = []; this.conversation = newConversation(); this.messages = [{ role: 'system', content: system ?? this.messages[0].content }]; this.todos = null; this.readFiles = new SeenFiles(); this.mapGiven = false; this.keptWrite = null; this.desktopAsked = false; this.desktopMade = null; this.mcpFrozen = null; this.mcpPlans = null; this.toolPlace = null; this.toolsJoined = []; this.timedTo = 0; this.cardsGiven = new Set(); this.task = null; this.ctxUsed = tokensOf(this.messages[0].content) + 1200; }
+  reset(system) { if (system == null) this.settleSystem(); this.systemNext = null; this.systemKnown = null; this.topBefore = null; for (const j of this.jobs.all) j.orphan = true; this.jobNews = []; this.conversation = newConversation(); this.messages = [{ role: 'system', content: system ?? this.messages[0].content }]; this.todos = null; this.readFiles = new SeenFiles(); this.mapGiven = false; this.keptWrite = null; this.desktopAsked = false; this.desktopMade = null; this.mcpFrozen = null; this.mcpResumed = null; this.mcpPlans = null; this.toolPlace = null; this.toolsJoined = []; this.timedTo = 0; this.cardsGiven = new Set(); this.task = null; this.ctxUsed = tokensOf(this.messages[0].content) + 1200; }
   // A new conversation (/clear) starts in the folder Agentic Coder was started
   // in: a yes to "Work in <project>?" lasts for its conversation only, and each
   // project can be offered again. True when it moved back.
