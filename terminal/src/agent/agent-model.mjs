@@ -458,6 +458,8 @@ export class ModelPart {
       // already waited for and asked again (busy.mjs); summarizing would only lose the conversation.
       // Nor a model with no room on the service's GPU (its error ends "a smaller Context": 2 Oct 2026,
       // a CUDA out-of-memory summarized the conversation away and failed again).
+      } else if (retry && !e.busy && !isBusy(e) && !e.noRoom && CONTEXT_FULL.test(e.message) && await this.doorRefused(e.message, signal)) {
+        return this.generate(signal, { retry: false, textOnly, maxTokens: cap, focus });
       } else if (retry && !e.busy && !isBusy(e) && !e.noRoom && CONTEXT_FULL.test(e.message)) {
         this.emit('note', { text: 'The conversation outgrew the model’s memory; summarizing it and trying again…', tone: 'warn' });
         await this.compact(signal);

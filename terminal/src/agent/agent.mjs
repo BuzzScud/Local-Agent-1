@@ -57,8 +57,13 @@ import { NotesPart } from './agent-notes.mjs';
 import { StartPart } from './agent-start.mjs';
 
 // Where the cleanup starts on hearth's API (cleanCap): its window (HEARTH_CTX, 65,536 since 7 Dec 2026; 131,072 before,
-// with 102,400 here) less a whole reply (16,384) and the door's own reply room (4,096): 45,056, the door's refusal line.
-export const HEARTH_CLEAN_AT = 45_056;
+// with 102,400 here). 45,056 for one evening (the window less a whole reply of 16,384 and the door's reply room of 4,096).
+// Since 7 Dec 2026 night (the owner's pick "Keep 64k, smarter cleanup") the door's own line, its window less the 4,096 it
+// adds to every prompt: a step on hearth thinks 2,048 at most now (HEARTH_THINK), and the door's count of the conversation
+// (agent-room.mjs doorCap, by characters) is what holds each request under that line. Each cleanup costs about one read of
+// what it keeps, so the room it buys is the line less that: at 45,056 a restart from notes (about 21k) left some 15k to
+// work in, and one afternoon's task at 64k filled up 10 times and trimmed 5.
+export const HEARTH_CLEAN_AT = 61_440;
 
 export class Agent extends EventEmitter {
   // whenFull: what happens when the conversation fills the model's memory.
@@ -465,10 +470,14 @@ export class Agent extends EventEmitter {
   // memory is cleaned up (notes, then a fresh start from them) as if it held only this many tokens. The
   // model keeps its whole memory, so one big file still fits. 0: its whole memory, as before.
   workRoom = 0;
+  // hearth's door's characters a token, as learnt from its refusal of a request too long by its count (agent-room.mjs
+  // doorRefused); 0 until then (DOOR_PER). The door keeps one a key, so it outlasts the conversation.
+  doorPer = 0;
   // On hearth with no Clean up at of yours: HEARTH_CLEAN_AT (21 Nov 2026, the hearth fit audit). hearth's door refuses a
   // job whose prompt and 4,096 tokens of reply pass its window (65,536 since 7 Dec 2026) by its own count (characters a token, often more than the
   // model's), and gives the room for a whole reply (16,384) only below that; the cleanup started at 95% of 131,072 by ours,
-  // so a long run met the door's 413 first (Cline on Neptune did, twice that morning).
+  // so a long run met the door's 413 first (Cline on Neptune did, twice that morning). Since 7 Dec 2026 the door's own
+  // count is held too (agent-room.mjs doorOver).
   get cleanCap() {
     const room = this.workRoom > 0 ? this.workRoom : endpointOf(this.url)?.hearth ? HEARTH_CLEAN_AT : 0;
     return room > 0 && this.model?.remote ? Math.min(this.ctx, room) : this.ctx;

@@ -114,40 +114,42 @@ test('each request says what the top of its prompt was: the same tools and instr
 });
 
 // Between messages (agent-room.mjs tidyBetween): elsewhere from 60% of the memory, where a service reads the tidied
-// conversation while you read; on hearth only when nearly full, and then only older copies (no-rereads.test.mjs). A tidy
+// conversation while you read; on hearth from TIDY_EARLY under the request's line (7 Dec 2026 night; no-rereads.test.mjs). A tidy
 // that changed it is read ahead even after an answer that didn't think (3 Dec 2026: 42 older runs of one command, about
 // 28k tokens, were dropped between messages and nothing read it ahead, so the next message waited for the whole read).
 test('on hearth a tidy between messages that changed the conversation says so, and what it changed is read ahead', async () => {
-  const { BETWEEN_LATE, LATE_AT, tokensOf } = await import('../src/agent/agent-said.mjs');
+  const { BETWEEN_LATE, LATE_AT, TIDY_EARLY, tokensOf } = await import('../src/agent/agent-said.mjs');
   const url = 'http://127.0.0.1:9/kept-tidy';
   setEndpoint(url, { remote: true, kind: 'ollama', ollama: true, hearth: true, model: 'hearth' });
   const cmd = 'grep -rn "seats" web/src/employee';
+  // share: of the room hearth works in (cleanCap: HEARTH_CLEAN_AT under the model's 100k)
   const fill = (a, share) => {
     a.messages.push({ role: 'user', content: 'find the seats' });
-    const each = Math.floor((a.ctx * share * 3.6) / 6);
+    const each = Math.floor((a.cleanCap * share * 3.6) / 6);
     for (let i = 0; i < 6; i++) {
       a.messages.push({ role: 'assistant', content: '', tool_calls: [{ id: `c${i}`, type: 'function', function: { name: 'Bash', arguments: JSON.stringify({ command: cmd }) } }] });
       a.messages.push({ role: 'tool', content: `run ${i}: `.padEnd(each, 'x'), tool_call_id: `c${i}` });
     }
     a.messages.push({ role: 'assistant', content: 'Found them.' });
-    a.ctxUsed = Math.round(a.ctx * share) - a.messages.slice(-2).reduce((n, m) => n + tokensOf(m.content), 0);
+    a.ctxUsed = Math.round(a.cleanCap * share) - a.messages.slice(-2).reduce((n, m) => n + tokensOf(m.content), 0);
     a.turn = { requestMsg: a.messages[0] };
   };
   const make = () => new Agent({ url, model: { ...MODELS[DEFAULT_MODEL], remote: { model: 'hearth' } }, cwd: realpathSync(tmpdir()), system: 'x', ctx: 100000, thinking: false, memory: false });
   const dropped = (a) => a.messages.filter((m) => String(m.content).startsWith('[older output removed')).length;
-  // Not yet nearly full (66%, and at Trim at's 82%): nothing changes, nothing to read ahead.
-  for (const share of [0.66, 0.82]) {
+  // Not yet within TIDY_EARLY of the request's line, the reply's room counted (66%, and 70%): nothing changes, nothing to
+  // read ahead.
+  for (const share of [0.66, LATE_AT - TIDY_EARLY - 0.07]) {
     const early = make();
     fill(early, share);
     expect(await early.tidyBetween()).toBe(false);
     expect(dropped(early)).toBe(0);
   }
-  // Nearly full, with older runs of the same command to drop: since 5 Dec 2026 they stay too (agent-room.mjs notesFirst),
-  // so there is nothing new to read ahead; the read-ahead below still goes when forced.
+  // Nearly full, with older runs of the same command to drop: they go now (7 Dec 2026 night; from 5 Dec they stayed), and
+  // what changed is read ahead (agent-work.mjs forces it on hearth when the tidy changed the conversation).
   const late = make();
   fill(late, LATE_AT - BETWEEN_LATE + 0.02);
-  expect(await late.tidyBetween()).toBe(false);
-  expect(dropped(late)).toBe(0);
+  expect(await late.tidyBetween()).toBe(true);
+  expect(dropped(late)).toBeGreaterThan(0);
   // read ahead: forced, it goes though the answer didn't think; not forced, as before
   const was = process.env.AGENTIC_WARM_NEXT;
   process.env.AGENTIC_WARM_NEXT = 'on';

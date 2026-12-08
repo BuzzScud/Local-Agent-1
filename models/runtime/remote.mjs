@@ -133,6 +133,12 @@ const HEARTH_LEVELS = [
   { id: 'medium', label: 'Medium', effort: 'medium', note: "thinks for a while first · hearth's own default" },
   { id: 'high', label: 'High', effort: 'high', note: "thinks longest first · hearth's xhigh, the slowest" },
 ];
+// The most a step on hearth thinks before the app stops it, keeps the thought and has it act (agent-model.mjs overThought,
+// keepPlan). 7 Dec 2026, the owner's pick "Cut at 2k, keep the thought": at the generic 4,096 one afternoon's task had 12
+// steps cut at about 4,900 tokens each, about 3 minutes of thinking at hearth's ~25 tokens a second, 32 minutes in all; the
+// door's own cap on the key (thinkMax 2,048) does not hold on an Ollama copy such as Neptune's. At 2,048 a cut costs about
+// 80 s and the thought still carries into the next step.
+export const HEARTH_THINK = 2048;
 export const hearthAbilities = (o) => (o ? { ...o, known: true, chat: true, tools: true, thinking: true } : o);
 // A remote saved before the Run on row has no source: its kind says which.
 export const sourceOf = (r) => (REMOTE_SOURCES.includes(r?.source) ? r.source : r?.kind === 'claude' ? 'claude' : r?.kind === 'openai' ? 'openai' : 'machine');
@@ -768,7 +774,7 @@ export function remoteModel(r, info = {}) {
   // On, at the model's own level (gpt-oss: Medium, its maker's default; its High is slow and can loop),
   // unless the service says it cannot think.
   // hearth's 27b starts on Medium (the owner's pick, 20 Nov 2026: today's speed, now said on every call): its High is xhigh.
-  const levels = hearth ? { thinkingLevels: HEARTH_LEVELS, thinkingEffort: 'medium', thinkingDefault: true }
+  const levels = hearth ? { thinkingLevels: HEARTH_LEVELS, thinkingEffort: 'medium', thinkingDefault: true, thinkingBudget: HEARTH_THINK }
     : o?.known ? { thinkingLevels: remoteLevels(o), thinkingEffort: o.thinking ? (/gpt-?oss/i.test(`${o.family} ${o.id}`) ? 'medium' : 'high') : 'low', thinkingDefault: Boolean(o.thinking) } : {};
   // An Ollama model's longest context is its own (/effort's Context row goes up to it).
   // A big one carries big-model mode (bigHarness).

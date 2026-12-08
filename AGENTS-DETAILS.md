@@ -815,6 +815,22 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   already read, 302 s (older copies were dropped)", with why when the app knows (the tool list or the instructions
   changed, it changed old text itself, a note with the request changed, another server answered), and the request's
   end line counts them ("read again 2× (5 min)", `rereadWords`). `terminal/test/no-rereads.test.mjs`.
+- **hearth at 64k: the door's own line** (7 Dec 2026 night, the owner: "check on the agentic coder, its running very
+  slow?"; their picks "Keep 64k, smarter cleanup", "Cut at 2k, keep the thought", the fastest server). One task that
+  afternoon took 4.1 hours: 33 whole reads again (67 minutes; Neptune's copy lost the conversation to other work 29 times),
+  12 steps cut after thinking past 4,096 tokens (32 minutes), and from 1:53 PM a cleanup line of 45,056. Now: hearth's
+  thinking cap is `HEARTH_THINK` (2,048; remote.mjs), so a cut costs about 80 s and the thought is kept (`keepPlan`); the
+  cleanup line is the door's own (`HEARTH_CLEAN_AT` 61,440: its window less the 4,096 it adds), held by the door's count of
+  the request (agent-room.mjs `doorCap`, `doorCount`: characters at `DOOR_PER`, its own 3, or the rate learnt from a refusal
+  by `doorRefused`, which tidies and asks again instead of summarizing); on hearth older copies go first, then old output,
+  and notes only when those free too little, and between messages it tidies the same way from `TIDY_EARLY` under the line
+  (5 Dec to 7 Dec nothing was touched between messages and the notes came first). A saved conversation keeps its tool
+  groups and MCP stamp (agent.mjs `toolsSaved`, `toolsResumed`), so one opened again after a restart says "The MCP tools
+  changed" only when they did. The server side is hearth's (#2109: a pinned key stays where its conversation is). Measured
+  by the Arena's **hearth room check** (`models/evals/tools/hearth-room-check.mjs`): the app's own request record, no model
+  and no call to any server; today's conversation replayed through the old and new cleanup (875k tokens read again in 41
+  cleanups → 585k in 22), and your use since the install against before once there are 20 steps of it. Tests:
+  hearth-fit, no-rereads, hearth-tools-kept, mcp-agent, models/test/hearth-room-check.
 - **The same step again** (5 Oct 2026, the owner's picks; agent.mjs's loop, questions.mjs `sameStepNote`,
   `stuckQuestion`): the second time, the model is told why nothing changed in that step's own words (a write that
   changed nothing, a command with the same result, a search already answered; a Read answers for itself) and you are

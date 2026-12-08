@@ -1,14 +1,14 @@
 // The Agent's room in memory (agent.mjs): what the conversation takes, trimming it, dropping older
 // copies, notes when memory fills, and starting again from them.
 // Its methods are put on Agent.prototype by agent.mjs, so this is the Agent: every this.x() is the agent's own.
-import { endpointOf } from '../../../models/index.mjs';
+import { endpointOf, HEARTH_CTX } from '../../../models/index.mjs';
 import { streamChat } from './client.mjs';
 import { plainRead, resolvePath, toolNameOf } from './tools.mjs';
 import { basename, relative } from 'node:path';
 import { SeenFiles } from './seen.mjs';
 import { pairedResults } from './tool-ids.mjs';
 import { replyTiming, keptOf } from './timing.mjs';
-import { AUTO, BETWEEN_LATE, CALL_STOPS, CUT_MARK, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
+import { AUTO, CALL_STOPS, CUT_MARK, DOOR_MARGIN, DOOR_PER, DOOR_PER_MIN, DOOR_REPLY, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
 
 export class RoomPart {
   // How full a request may get before it tidies (agent-said.mjs LATE_AT): Trim at, or later.
@@ -16,20 +16,23 @@ export class RoomPart {
 
   // Between messages (agent-work.mjs, before the read-ahead): what tidying it needs, now, while you read; no
   // notes and no summary here (they cost a model call and start the conversation over).
-  // On hearth it waits until the conversation is nearly full (BETWEEN_LATE under the request's own line), and then
-  // only older copies go, and only when that frees enough (fitContext): a tidy at 60% had hearth read the
+  // On hearth (30 Nov - 5 Dec 2026) it waited until the conversation was nearly full (BETWEEN_LATE under the request's
+  // own line), and then only older copies went, and only when that frees enough (fitContext): a tidy at 60% had hearth read the
   // conversation again to free room nobody needed yet (26 Nov 2026: 3,748 tokens freed after an answer, then 55.8k
   // read again in 299 s). Behind its door the read-ahead may land on another server than the next message, and a
   // run that works alone has no one reading; one Ollama service still reads the tidied conversation while you read.
   // → true when it changed the conversation: on hearth agent-work.mjs then reads it ahead even after an answer that
   // didn't think (3 Dec 2026, the owner: "the agentic coder is waiting too long"; that day 42 older runs of one
   // command, about 28k tokens, were dropped between messages and the next message waited for the whole read).
-  // Since 5 Dec 2026 nothing is changed between messages on hearth at all (fitContext, notesFirst): when the room runs
-  // out during a request, the notes come first.
+  // From 5 Dec 2026 nothing was changed between messages on hearth at all: when the room ran out during a request, the
+  // notes came first. Since 7 Dec 2026 night (the owner's pick "Keep 64k, smarter cleanup": at 64k one afternoon's task
+  // filled up 10 times and trimmed 5, each a read of 35-60k tokens, and every set of notes lost what it had read) hearth
+  // tidies between messages again once the conversation is within TIDY_EARLY of the request's line, so the next request
+  // starts with room: older copies, then old output, never notes; agent-work.mjs reads it ahead while you read.
   lateTidy() { return Boolean(endpointOf(this.url)?.hearth); }
   async tidyBetween() {
     const before = this.estNow();
-    const at = this.lateTidy() ? this.roomAt - BETWEEN_LATE : Math.max(TRIM_TO + 0.05, this.trimAt - TIDY_EARLY);
+    const at = this.lateTidy() ? this.roomAt - TIDY_EARLY : Math.max(TRIM_TO + 0.05, this.trimAt - TIDY_EARLY);
     await this.fitContext(null, { at, between: true });
     return this.estNow() < before;
   }
@@ -88,8 +91,9 @@ export class RoomPart {
     // tight memory the thinking shrinks first, and nothing is cut while it fits.
     let est = this.estNow();
     const room = replyRoom(this.thinking, this.thinkRoom(est));
-    // Where the cleanup starts: the model's whole memory, or /remote's Clean up at (cleanCap).
-    const cap = this.cleanCap;
+    // Where the cleanup starts: the model's whole memory, or /remote's Clean up at (cleanCap), and on hearth no later than
+    // its door's own count allows (doorCap).
+    const cap = Math.min(this.cleanCap, this.doorCap(est, room, at));
     // The tool list changed on hearth mid-conversation (agent-mcp.mjs mcpTake, topBefore): the next step reads everything again
     // anyway. A conversation TOP_NOTES_GAIN longer than a restart writes its notes first, on the top the server still holds,
     // and starts over from them with the new list: one short read instead of the whole conversation.
@@ -137,18 +141,20 @@ export class RoomPart {
     // slow, i want to optimize that"; their pick "Notes once, early"). A dropped copy had the server read everything after
     // it again, up to 80k tokens at about 200 a second on Poseidon's seats, where the notes are written on the conversation
     // as it holds it and only the new start (about 25k) is read once. The copies still go when no notes can come, or none came.
-    const notesFirst = this.lateTidy();
-    if (between && notesFirst) return;
+    // On hearth since 7 Dec 2026 night (the owner's pick "Keep 64k, smarter cleanup"; tidyBetween): older copies, then old
+    // output, and the notes only when those free too little. At 64k a read of the whole conversation is under a minute and
+    // a half on the faster servers, where the notes cost a step, a read of the new start, and the files it had read.
+    const onHearth = this.lateTidy();
     if (this.model?.remote) {
       const would = this.dropSuperseded({ dry: true }).freed;
-      if (would && !(notesFirst && notesFit()) && est - would + room < cap * (at - 0.08)) { dropCopies(); return; }
-      if (would) { if (notesFit()) copies = true; else dropCopies(); }
+      if (would && est - would + room < cap * (at - 0.08)) { dropCopies(); return; }
+      if (would) { if (!onHearth && notesFit()) copies = true; else dropCopies(); }
     }
-    // Notes first. Emptying old output makes the model read again everything
+    // Notes first (but on hearth). Emptying old output makes the model read again everything
     // after it (measured: 186 to 261 s each time, up to half of a long try).
     // Its notes are written in the conversation it already holds, so only
     // the notes themselves are read afterwards.
-    if (notesFit() && await this.notesInPlace(signal)) return;
+    if (!onHearth && notesFit() && await this.notesInPlace(signal)) return;
     if (copies) dropCopies();
     let freed = 0;
     // Old thinking first: every step before the newest KEEP_THOUGHTS keeps
@@ -174,7 +180,55 @@ export class RoomPart {
     est -= freed;
     this.ctxUsed = Math.max(0, this.ctxUsed - freed);
     if (freed) { this.changedOld = 'old tool output was trimmed'; this.emit('note', { text: `Trimmed old tool output to save memory (about ${freed.toLocaleString()} tokens${between ? ', between messages' : ''}).`, tone: 'dim' }); }
+    // hearth: what the copies and the trim could not free, the notes do.
+    if (onHearth && est + room >= cap * at && notesFit() && await this.notesInPlace(signal)) return;
     if (!between && restartFits && est + room >= cap * this.fullAt) await this.compact(signal);
+  }
+
+  // hearth's door refuses a request whose prompt, by its own count, and DOOR_REPLY of reply pass its window (HEARTH_CTX).
+  // It counts characters (outsiderdoor.mjs promptParts: each message's words, the tools it called, the tools offered) at
+  // three a character or fewer, learnt from the key's own jobs: about 1.15-1.25 of the model's tokens on this app's
+  // conversations (7 Dec 2026: a step at 53,384 tokens was refused as 66,036 with its reply). The cleanup line it allows,
+  // by the model's tokens, at the share at: the room under the door's line at its count of now, the reply's room added.
+  // Infinity off hearth, with a Clean up at of yours, or with nothing sent yet.
+  doorCap(est, room, at) {
+    if (!this.lateTidy() || this.workRoom > 0 || !(est > 0) || !(at > 0)) return Infinity;
+    const count = this.doorCount();
+    if (!(count > 0)) return Infinity;
+    const line = HEARTH_CTX - DOOR_REPLY - DOOR_MARGIN;
+    const perToken = Math.max(1, count / est);
+    return Math.floor((line / perToken + room) / at);
+  }
+  // The door's count of the next request (doorCap): the characters it counts (doorChars), at its characters a token as last
+  // learnt from a refusal (doorPer, agent-model.mjs doorRefused), else DOOR_PER.
+  doorCount() { return Math.ceil(this.doorChars() / (this.doorPer || DOOR_PER)); }
+  doorChars() {
+    let chars = 0;
+    for (const m of this.withTurnNotes(this.messages)) {
+      chars += typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content ?? '').length;
+      if (Array.isArray(m.tool_calls)) chars += JSON.stringify(m.tool_calls).length;
+    }
+    try { chars += JSON.stringify(this.tools()).length; } catch { /* no tools to count */ }
+    return chars;
+  }
+  // hearth's door refused a request as too long by its own count ("That prompt is about 66,036 tokens with its reply"): its
+  // characters a token for this conversation, from what was sent (7 Dec 2026: one such refusal that afternoon ended in a
+  // summary that lost the conversation). → true when the app learnt a smaller one and tidied, so the request may go again.
+  async doorRefused(message, signal) {
+    if (!this.lateTidy()) return false;
+    const m = /about ([\d,]+) tokens with its reply/.exec(String(message ?? ''));
+    const counted = m ? Number(m[1].replace(/,/g, '')) - DOOR_REPLY : 0;
+    const chars = this.doorChars();
+    if (!(counted > 0) || !(chars > 0)) return false;
+    const per = Math.max(DOOR_PER_MIN, chars / counted);
+    if (per >= (this.doorPer || DOOR_PER)) return false;
+    this.doorPer = per;
+    const before = this.estNow();
+    const was = this.messages;
+    const kept = this.messages.length;
+    this.emit('note', { text: `hearth's door counts this conversation as about ${counted.toLocaleString('en-US')} tokens, more than the app did: tidying to its count and asking again.`, tone: 'dim' });
+    await this.fitContext(signal, { at: this.roomAt });
+    return this.messages !== was || this.messages.length !== kept || this.estNow() < before;
   }
 
   // Older copies of what the conversation holds a newer copy of (5 Oct 2026: in the hard task's runs a model

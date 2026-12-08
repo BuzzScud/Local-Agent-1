@@ -53,8 +53,8 @@ export const FULL = 0.85; // past this share (with the reply room counted) trimm
 // from TIDY_EARLY under Trim at (60% at the default), where an Ollama service reads it again while you read.
 export const LATE_AT = 0.95;
 export const TIDY_EARLY = 0.18;
-// On hearth the tidy between messages waits until this far under the request's own line (87% at the default), and
-// only drops older copies (agent-room.mjs tidyBetween, 30 Nov 2026): a tidy at 60% read 55.8k tokens again in 299 s
+// On hearth the tidy between messages waited until this far under the request's own line (87% at the default), and
+// only dropped older copies (agent-room.mjs tidyBetween, 30 Nov 2026; TIDY_EARLY there since 7 Dec 2026): a tidy at 60% read 55.8k tokens again in 299 s
 // to free 3,748, with the conversation at little more than half its room.
 export const BETWEEN_LATE = 0.08;
 // Instructions saved mid-conversation on hearth (agent.mjs holdSystem, 5 Dec 2026, the owner's pick "Note with next message"):
@@ -78,6 +78,14 @@ export function systemNews(was, now, max = SYSTEM_NEWS_MAX) {
     ...(gone.length ? ['They no longer hold these lines:', ...gone] : [])].join('\n');
   return text.length > max ? null : text;
 }
+// hearth's door and its count of a request (agent-room.mjs doorCap, doorCount; outsiderdoor.mjs REPLY_ROOM, promptTokens):
+// the reply room it adds to every prompt, the characters it counts a token (its own start is three; a key's jobs may lower
+// it, and a refusal tells the app the real one: agent-model.mjs doorRefused, agent.doorPer), the least it may come to, and
+// a margin for the request's own last words.
+export const DOOR_REPLY = 4096;
+export const DOOR_PER = 3;
+export const DOOR_PER_MIN = 1.5;
+export const DOOR_MARGIN = 1024;
 export const RESULT_MAX = 30_000; // the most characters one tool result keeps (Claude Code's own for a command)
 // Room kept free for one reply: thinking (up to the server's reasoning budget)
 // plus the answer. At 16k, a trim at 78% left too little, and a High reply

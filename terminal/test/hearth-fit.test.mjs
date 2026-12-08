@@ -4,7 +4,10 @@
 // their own and go to hearth's review size, and a run held on one server (hearth@poseidon) keeps every job there.
 import { test, expect, afterAll } from 'bun:test';
 import { createServer } from 'node:http';
-import { connectRemote, endpointOf, dropEndpoint, setEndpoint, pickHearthModel, DEFAULT_REMOTE, probe, refusalOf, HEARTH_CTX } from '../../models/index.mjs';
+import { realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { connectRemote, endpointOf, dropEndpoint, setEndpoint, pickHearthModel, DEFAULT_REMOTE, probe, refusalOf, HEARTH_CTX, HEARTH_THINK, remoteModel } from '../../models/index.mjs';
+import { LATE_AT, DOOR_PER, DOOR_REPLY, DOOR_MARGIN } from '../src/agent/agent-said.mjs';
 import { watched, streamChat } from '../src/agent/client.mjs';
 import { Agent } from '../src/agent/agent.mjs';
 import { checkCall, ChecksPart } from '../src/agent/agent-checks.mjs';
@@ -122,13 +125,83 @@ test('on hearth the memory is cleaned up before the door would refuse it; your C
   const url = 'http://127.0.0.1:9/fit-room';
   const cap = (over) => Object.getOwnPropertyDescriptor(Agent.prototype, 'cleanCap').get.call({ url, ctx: 131072, workRoom: 0, model: { remote: { model: 'hearth' } }, ...over });
   setEndpoint(url, { kind: 'openai', ollama: true, hearth: true, model: 'hearth' });
-  expect(HEARTH_CLEAN_AT).toBe(45056);
-  // the door's line (7 Dec 2026: a 65,536 window): a prompt and 4,096 of reply over 65,536 is refused, and a whole reply needs 16,384
-  expect(cap()).toBe(45056);
-  expect(HEARTH_CLEAN_AT + 16384 + 4096).toBeLessThanOrEqual(HEARTH_CTX);
+  // the door's line (7 Dec 2026: a 65,536 window): a prompt and 4,096 of reply over 65,536 by its count is refused, so the
+  // line by the model's tokens is the window less those 4,096; the door's count holds each request under it (doorCap, below)
+  expect(HEARTH_CLEAN_AT).toBe(61440);
+  expect(HEARTH_CLEAN_AT + DOOR_REPLY).toBe(HEARTH_CTX);
+  expect(cap()).toBe(61440);
+  expect(HEARTH_THINK).toBe(2048);
   expect(cap({ workRoom: 65536 })).toBe(65536);
   setEndpoint(url, { kind: 'openai', ollama: true, model: 'qwen' });
   expect(cap()).toBe(131072);
+  dropEndpoint(url);
+});
+
+// 7 Dec 2026: a step at 53,384 of the model's tokens was refused as 66,036 with its reply: the door counts characters, three a
+// token or fewer. A conversation of long words to the door (doorCount) is cleaned up before the door's line by its count,
+// though by the model's tokens it is well under the app's own line; one of the usual words is held at HEARTH_CLEAN_AT.
+test("on hearth the door's own count holds the cleanup line too (doorCap); elsewhere it holds nothing", async () => {
+  const { HEARTH_CLEAN_AT } = await import('../src/agent/agent.mjs');
+  const url = 'http://127.0.0.1:9/door-count';
+  setEndpoint(url, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'hearth' });
+  const make = (chars) => {
+    const a = new Agent({ url, model: { ...remoteModel({ source: 'hearth', kind: 'openai', model: 'hearth' }, { model: 'hearth' }), remote: { model: 'hearth' } }, cwd: realpathSync(tmpdir()), system: 'x', ctx: 65536, thinking: true, memory: false, way: 'model', hooks: [] });
+    a.tools = () => [];
+    a.messages.push({ role: 'user', content: 'go' }, { role: 'tool', tool_call_id: 'x', content: 'y'.repeat(chars) });
+    return a;
+  };
+  // 180,000 characters the model reads as 44,000 tokens: the door's count is 60,000, about 1.36 a token, so its line (60,416)
+  // is some 44,300 of the model's tokens
+  const dense = make(180_000);
+  dense.ctxUsed = 44_000;
+  const room = 4096;
+  const line = HEARTH_CTX - DOOR_REPLY - DOOR_MARGIN;
+  // every message's words as sent (the instructions the app built too) and the tools offered ('[]' here), at DOOR_PER a token
+  expect(dense.doorCount()).toBe(Math.ceil((dense.withTurnNotes(dense.messages).reduce((n, m) => n + m.content.length, 0) + 2) / DOOR_PER));
+  const capDense = dense.doorCap(44_000, room, LATE_AT);
+  expect(capDense).toBeLessThan(HEARTH_CLEAN_AT);
+  expect(capDense * LATE_AT - room).toBeCloseTo(line * 44_000 / dense.doorCount(), -1);
+  // the same 44,000 tokens in short words (a token a character to the door): its count is under the model's, so its line holds
+  const plain = make(30_000);
+  plain.ctxUsed = 44_000;
+  expect(plain.doorCap(44_000, room, LATE_AT)).toBeGreaterThan(HEARTH_CLEAN_AT);
+  // a Clean up at of yours, and another service: the door holds nothing
+  plain.workRoom = 32768;
+  expect(plain.doorCap(44_000, room, LATE_AT)).toBe(Infinity);
+  setEndpoint(url, { remote: true, kind: 'openai', ollama: true, model: 'qwen' });
+  expect(make(180_000).doorCap(44_000, room, LATE_AT)).toBe(Infinity);
+  dropEndpoint(url);
+});
+
+// 7 Dec 2026: a step was refused "That prompt is about 66,036 tokens with its reply" and the app summarized the conversation
+// away. Now a refusal by the door's count teaches the app its characters a token for the key (doorPer), the conversation is
+// tidied to that count, and the request goes again; a refusal that teaches nothing new falls to the summary, as before.
+test("a refusal by hearth's door's count teaches the app its count; the conversation is tidied and the request goes again", async () => {
+  const url = 'http://127.0.0.1:9/door-refused';
+  setEndpoint(url, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'hearth' });
+  const a = new Agent({ url, model: { ...remoteModel({ source: 'hearth', kind: 'openai', model: 'hearth' }, { model: 'hearth' }), remote: { model: 'hearth' } }, cwd: realpathSync(tmpdir()), system: 'x', ctx: 65536, thinking: true, memory: false, way: 'model', hooks: [] });
+  a.tools = () => [];
+  a.messages.push({ role: 'user', content: 'go' });
+  for (let i = 0; i < 6; i++) {
+    a.messages.push({ role: 'assistant', content: '', tool_calls: [{ id: `r${i}`, type: 'function', function: { name: 'Bash', arguments: JSON.stringify({ command: `cat part${i}.txt` }) } }] });
+    a.messages.push({ role: 'tool', tool_call_id: `r${i}`, content: `part ${i}\n`.padEnd(28_000, 'z') });
+  }
+  a.ctxUsed = 50_000;
+  a.notesInPlace = async () => { throw new Error('no notes: old output frees enough'); };
+  const said = [];
+  a.on('note', (e) => said.push(e.text));
+  const chars = a.doorChars();
+  // the door counted 61,940 of prompt: fewer characters a token than the app's 3
+  expect(await a.doorRefused('remote model server (employee.hearth.monster) 413: {"error":"Over the model\'s context window (context_length_exceeded): That prompt is about 66,036 tokens with its reply; this key\'s longest is 65,536."}', null)).toBe(true);
+  expect(a.doorPer).toBeCloseTo(chars / 61_940, 5);
+  expect(said[0]).toBe("hearth's door counts this conversation as about 61,940 tokens, more than the app did: tidying to its count and asking again.");
+  expect(said.some((t) => /^Trimmed old tool output/.test(t))).toBe(true);
+  // the same count again teaches nothing new: the summary, as before; elsewhere, or a refusal of another kind, the same
+  expect(await a.doorRefused('That prompt is about 66,036 tokens with its reply', null)).toBe(false);
+  expect(await a.doorRefused('context length exceeded', null)).toBe(false);
+  setEndpoint(url, { remote: true, kind: 'openai', ollama: true, model: 'qwen' });
+  a.doorPer = 0;
+  expect(await a.doorRefused('That prompt is about 66,036 tokens with its reply', null)).toBe(false);
   dropEndpoint(url);
 });
 
