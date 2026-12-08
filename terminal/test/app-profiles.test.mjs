@@ -67,7 +67,7 @@ test('/profiles is in the / menu on a service, /subagents opens it; a profile ch
   expect(footer).not.toMatch(/coder:30b/);
   // /profiles afterwards: Main on thinker:35b, with today's requests on its meter
   expect(s.panel).toMatch(/Main\s+◀ thinker:35b\s+▶/);
-  expect(s.panel).toMatch(/Main\s+◀ thinker:35b\s+▶\s+service\s+none\s+\d+ today/);
+  expect(s.panel).toMatch(/Main\s+◀ thinker:35b\s+▶\s+127\.0\.0\.1\s+none\s+\d+ today/); // its host since ac6aada (7 Dec 2026)
   await svc.close();
 }, T * 3);
 

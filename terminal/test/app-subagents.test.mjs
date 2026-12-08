@@ -48,7 +48,7 @@ test.skipIf(needs('pictures', mediaTool))('on an Ollama service: the try-out on 
   expect(Object.values(JSON.parse(readFileSync(join(base, 'home', 'tryouts.json'), 'utf8')))[0]['coder:30b']).toMatchObject({ ok: true });
   // /profiles: a profile for each helper model, each job on its row; UI design · checks moved to none of its own, saved
   expect(s.panel).toMatch(/\[ AIs \]/);
-  expect(s.panel).toMatch(/Vision\s+llava:latest\s+service/);
+  expect(s.panel).toMatch(/Vision\s+llava:latest\s+127\.0\.0\.1/); // its host since ac6aada (7 Dec 2026: servers named by what they are)
   expect(s.panel).toMatch(/Pictures\s+◀ Vision\s+▶/);
   expect(s.panel).toMatch(/Side jobs\s+◀ Fast\s+▶/);
   expect(s.panel).toMatch(/Second opinion\s+◀ Review\s+▶/);
