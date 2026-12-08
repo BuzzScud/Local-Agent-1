@@ -508,7 +508,7 @@ test('"Just this window": every job of the window follows its service, the file 
 test('a server is named by what it is, and a model named for embedding is not called wrong', () => {
   expect(serverWord({ kind: 'openai', source: 'hearth', address: 'https://employee.hearth.monster/door/v1' })).toBe('hearth');
   expect(serverWord({ kind: 'openai', source: 'openai', address: 'https://employee.hearth.monster/door/v1' })).toBe('hearth');
-  expect(serverWord({ kind: 'openai', source: 'openai', address: 'http://134.199.192.90:60009' })).toBe('134.199.19…');
+  expect(serverWord({ kind: 'openai', source: 'openai', address: 'http://203.0.113.200:60009' })).toBe('203.0.113.…');
   expect(serverWord({ kind: 'openai', source: 'openai', address: 'http://gpu.lan:60009' })).toBe('gpu.lan');
   expect(serverWord({ kind: 'claude' })).toBe('Claude API');
   const search = GROUPS[0].rows.find((r) => r.id === 'search');

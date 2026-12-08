@@ -10,11 +10,11 @@ const settings = {
   remotes: {
     hearth: { source: 'hearth', kind: 'openai', address: 'https://employee.hearth.monster/door/v1', model: 'hearth', connect: 'https', key: true, keyEnd: '8CfY', keyId: 'hearth' },
     claude: { source: 'claude', kind: 'claude', address: '', model: 'claude-opus-5-5', connect: 'https', key: true, keyEnd: 'FwAA', keyId: 'claude' },
-    openai: { source: 'openai', kind: 'openai', address: 'http://134.199.192.90:60009', model: 'Qwen3.6:35B-A3B', connect: 'http' },
+    openai: { source: 'openai', kind: 'openai', address: 'http://203.0.113.200:60009', model: 'Qwen3.6:35B-A3B', connect: 'http' },
   },
 };
 const hearth = { kind: 'openai', source: 'hearth', address: 'https://employee.hearth.monster/door/v1', port: null, connect: 'https', keyId: 'hearth' };
-const gpu = { kind: 'openai', source: 'openai', address: 'http://134.199.192.90:60009', port: null, connect: 'http', keyId: 'openai' };
+const gpu = { kind: 'openai', source: 'openai', address: 'http://203.0.113.200:60009', port: null, connect: 'http', keyId: 'openai' };
 const profiles = {
   profiles: { Main: { server: hearth, model: 'hearth' }, Vision: { server: hearth, model: 'hearth-lite' }, Fast: { server: hearth, model: 'hearth-2b' }, Search: { server: gpu, model: 'embeddinggemma:latest' }, Claude: { server: { kind: 'claude', source: 'claude' }, model: 'claude-opus-5-5' } },
   uses: { 'ai:main': 'Main', 'ai:pictures': 'Vision', 'ai:btw': 'Fast', 'ai:side': 'Fast', 'ai:search': 'Search', 'ai:designWrite': 'Main', 'ai:designCheck': 'Vision' },
