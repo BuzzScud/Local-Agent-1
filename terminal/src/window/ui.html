@@ -789,7 +789,10 @@ function modelNow(st) {
 // The model that is connected (4 Dec 2026, the owner: "ensure the model is always shown as what is connected"): the one that
 // answered last (bridge.mjs served: hearth's door names it and its server; the Claude API and a service of models name it
 // too) while it is still the one in use, else the one asked for.
-function connectedName(st, none = 'Agentic Coder') { return st?.served?.model || st?.modelName || none; }
+// hearth's door names the model under hearth 3.0 by its file name (bonsai-2.5:27b); the window calls it hearth 3.0 (8 Dec
+// 2026, the owner: "change the name to hearth 3.0 here"). Any other model keeps its own name.
+const shownModel = (m) => (/^bonsai-2\.5:27b\b/i.test(String(m ?? '')) ? 'hearth 3.0' : m);
+function connectedName(st, none = 'Agentic Coder') { return shownModel(st?.served?.model) || st?.modelName || none; }
 const doorName = (d) => String(d ?? '').replace(/^./, (c) => c.toUpperCase());
 function whereHtml(st) {
   const sv = st?.served;
@@ -1295,7 +1298,7 @@ function render() {
   if (S.alone) return frameOf('alone', '<div class="alone"><div class="card"><h1>Start Agentic Coder to use this window</h1><p>This is the page of Agentic Coder’s own window. It fills in when the app runs behind it, so opened on its own it stays empty.</p><div class="cmd"><span class="gt">$</span><span>coding</span><button type="button" data-act="copycmd">Copy</button></div><p class="small">Type it in Terminal in any project folder: the window opens with your conversation.</p></div></div>');
   const st = S.last;
   const pn = document.getElementById('pillname'), name = connectedName(st);
-  if (pn.textContent !== name) { pn.textContent = name; pn.parentElement.title = st?.served && st.served.model !== st.modelName ? 'Asked for ' + st.modelName + ' · answered by ' + st.served.model + (st.served.door ? ' on ' + doorName(st.served.door) : '') : name; fitBar(); }
+  if (pn.textContent !== name) { pn.textContent = name; pn.parentElement.title = st?.served && shownModel(st.served.model) !== st.modelName ? 'Asked for ' + st.modelName + ' · answered by ' + shownModel(st.served.model) + (st.served.door ? ' on ' + doorName(st.served.door) : '') : name; fitBar(); }
   const dot = modelNow(st).dot;
   document.getElementById('pilldot').className = 'dot' + (dot ? ' ' + dot : '');
   document.getElementById('folderbtn').title = S.folder;

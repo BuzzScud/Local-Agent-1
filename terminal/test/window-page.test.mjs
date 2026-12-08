@@ -876,7 +876,8 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the card shows a ca
   const p = await openPage();
   try {
     const t0 = Date.now() - 60_000, raw = turnRaw(t0);
-    const served = { model: 'hearth 3.0', door: 'poseidon', at: Date.now() };
+    // what hearth's door really sends: the model's file name, which the window shows as hearth 3.0
+    const served = { model: 'bonsai-2.5:27b', door: 'poseidon', at: Date.now() };
     const edit = { kind: 'edit', name: 'Edit', path: 'cart.mjs', old: { lines: 1, text: '  Math.floor(x * 100) / 100;' }, new: { lines: 2, text: '  // round, not floor\n  Math.round(x * 100' } };
     const at = (writing, more = {}) => ({ ...base, ...turnState(raw.slice(0, 7), true), served, stats: { ctx: 131072, ctxUsed: 58982 }, todos: [{ text: 'Find the bug', status: 'done' }, { text: 'Fix and test it', status: 'in_progress' }], live: { phase: 'working', turnStart: t0, stepStart: Date.now() - 3000, firstTokenAt: Date.now() - 2300, tokens: 418, stepTokens: 30, tps: 41, writing }, ...more });
     await p.say(at({ name: 'Edit', path: 'cart.mjs', tokens: 30, words: edit }));
