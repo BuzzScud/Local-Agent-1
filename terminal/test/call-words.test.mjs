@@ -56,7 +56,7 @@ test('the bridge sends the call\'s words, this step\'s tokens and first word, wh
   const app = { items: [], input: { value: '', cursor: 0 }, mode: 'auto', modelName: 'hearth', width: 100, columns: 100, rows: 30, stepsView: { steps: 'grouped', open: new Set() } };
   const next = async (a) => { const n = lines.length; bridge.publish(a, self); const got = () => lines.slice(n).find((l) => l.t === 'state'); for (let i = 0; i < 80 && !got(); i++) await Bun.sleep(25); return got(); };
   try {
-    const served = { model: 'bonsai-2.5:27b', door: 'poseidon', at: 1 };
+    const served = { model: 'hearth 3.0', door: 'poseidon', at: 1 };
     const live = { phase: 'working', turnStart: 1, stepStart: 1000, firstTokenAt: 1700, tokens: 418, streamTokens: 95, readTok: 5100, served, writing: { name: 'Edit', args: '{"path": "models/runtime/remote.mjs", "old_text": "a", "new_text": "b\\nc', tokens: 20 } };
     let s = await next({ ...app, live });
     expect(s.live).toMatchObject({ stepTokens: 95, firstTokenAt: 1700, readTok: 5100, writing: { path: 'models/runtime/remote.mjs', name: 'Edit', tokens: 20, words: { kind: 'edit', old: { text: 'a' }, new: { lines: 2, text: 'b\nc' } } } });
@@ -77,21 +77,21 @@ test('on hearth: a call\'s pieces as it is written go to onWriting, the whole ca
   const { streamChat } = await import('../src/agent/client.mjs');
   const { setEndpoint, dropEndpoint } = await import('../../models/index.mjs');
   const args = JSON.stringify({ path: 'src/cart.mjs', old_text: 'Math.floor', new_text: 'Math.round' });
-  const line = (o) => JSON.stringify({ model: 'bonsai-2.5:27b', created_at: '2026-12-04T20:00:00Z', done: false, message: { role: 'assistant', content: '' }, ...o }) + '\n';
+  const line = (o) => JSON.stringify({ model: 'hearth 3.0', created_at: '2026-12-04T20:00:00Z', done: false, message: { role: 'assistant', content: '' }, ...o }) + '\n';
   const body = [
     line({ message: { role: 'assistant', content: 'Fixing it.' } }),
     line({ hearth_call: { index: 0, name: 'Edit', more: args.slice(0, 20) } }),
     line({ hearth_call: { index: 0, name: 'Edit', more: args.slice(20, 62) } }),
     line({ message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'Edit', arguments: JSON.parse(args) } }] } }),
-    JSON.stringify({ model: 'bonsai-2.5:27b', done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 30 }) + '\n',
+    JSON.stringify({ model: 'hearth 3.0', done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 30 }) + '\n',
   ].join('');
-  const svc = Bun.serve({ port: 0, fetch: () => new Response(body, { headers: { 'content-type': 'application/x-ndjson', 'x-hearth-model': 'bonsai-2.5:27b', 'x-hearth-door': 'poseidon' } }) });
+  const svc = Bun.serve({ port: 0, fetch: () => new Response(body, { headers: { 'content-type': 'application/x-ndjson', 'x-hearth-model': 'hearth 3.0', 'x-hearth-door': 'poseidon' } }) });
   const url = `http://127.0.0.1:${svc.port}`;
   setEndpoint(url, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'hearth', numCtx: 65536, free: true });
   try {
     const seen = [], wrote = [], served = [];
     for await (const ev of streamChat({ url, conversation: 'c1', messages: [{ role: 'user', content: 'fix it' }], tools: [], onWriting: (c) => wrote.push(c), onServed: (s) => served.push({ ...s, before: seen.length }) })) seen.push(ev);
-    expect(served).toEqual([{ model: 'bonsai-2.5:27b', door: 'poseidon', before: 0 }]);
+    expect(served).toEqual([{ model: 'hearth 3.0', door: 'poseidon', before: 0 }]);
     expect(wrote).toEqual([{ name: 'Edit', args: args.slice(0, 20) }, { name: 'Edit', args: args.slice(0, 62) }]);
     expect(seen.filter((e) => e.type === 'tool')).toEqual([expect.objectContaining({ name: 'Edit', args })]);
     expect(seen.filter((e) => e.type === 'text').map((e) => e.text).join('')).toBe('Fixing it.');

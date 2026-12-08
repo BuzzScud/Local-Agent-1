@@ -876,7 +876,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the card shows a ca
   const p = await openPage();
   try {
     const t0 = Date.now() - 60_000, raw = turnRaw(t0);
-    const served = { model: 'bonsai-2.5:27b', door: 'poseidon', at: Date.now() };
+    const served = { model: 'hearth 3.0', door: 'poseidon', at: Date.now() };
     const edit = { kind: 'edit', name: 'Edit', path: 'cart.mjs', old: { lines: 1, text: '  Math.floor(x * 100) / 100;' }, new: { lines: 2, text: '  // round, not floor\n  Math.round(x * 100' } };
     const at = (writing, more = {}) => ({ ...base, ...turnState(raw.slice(0, 7), true), served, stats: { ctx: 131072, ctxUsed: 58982 }, todos: [{ text: 'Find the bug', status: 'done' }, { text: 'Fix and test it', status: 'in_progress' }], live: { phase: 'working', turnStart: t0, stepStart: Date.now() - 3000, firstTokenAt: Date.now() - 2300, tokens: 418, stepTokens: 30, tps: 41, writing }, ...more });
     await p.say(at({ name: 'Edit', path: 'cart.mjs', tokens: 30, words: edit }));
@@ -888,10 +888,10 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the card shows a ca
     // server, how full the context is, the to-do under way
     const strip = await p.js(STRIP);
     expect(strip[0]).toMatch(/Editing…request 1:0\d30 this step · 418 tokens41 tok\/s first word 0\.7 sesc to interrupt$/);
-    expect(strip[1]).toBe('bonsai-2.5:27b on Poseidoncontext 45% of 128k ☒☐Fix and test it2 of 2');
+    expect(strip[1]).toBe('hearth 3.0 on Poseidoncontext 45% of 128k ☒☐Fix and test it2 of 2');
     expect(await p.js(`document.querySelector('#pframe.on > #bottom > #prompt') !== null`)).toBe(true);
     // the model that is connected, where the window names it, and what was asked for in the pill's tip
-    expect(await p.js(`[document.getElementById('pillname').textContent, document.getElementById('pill').title, document.querySelector('.modes .mn').textContent]`)).toEqual(['bonsai-2.5:27b', 'Asked for Stand-in · answered by bonsai-2.5:27b on Poseidon', 'bonsai-2.5:27b']);
+    expect(await p.js(`[document.getElementById('pillname').textContent, document.getElementById('pill').title, document.querySelector('.modes .mn').textContent]`)).toEqual(['hearth 3.0', 'Asked for Stand-in · answered by hearth 3.0 on Poseidon', 'hearth 3.0']);
     // a new file: its newest lines with their numbers
     const file = Array.from({ length: 14 }, (_, i) => `line ${27 + i}`).join('\n');
     await p.say(at({ name: 'Write', path: 'test/cart.test.mjs', tokens: 300, words: { kind: 'write', name: 'Write', path: 'test/cart.test.mjs', text: { lines: 40, text: file } } }));
@@ -908,7 +908,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the card shows a ca
     await p.click('[data-all7="close"]');
     expect((await open()).slice(1)).toEqual([0, 0]);
     // the reply over, the strip is the line it was, with who answered; another model picked: its own name again
-    expect((await p.js(STRIP))[0]).toContain('· bonsai-2.5:27b on Poseidon');
+    expect((await p.js(STRIP))[0]).toContain('· hearth 3.0 on Poseidon');
     await p.say({ ...base, ...turnState(raw, false), served: null, modelName: 'claude-opus-5-5' });
     expect(await p.js(`document.getElementById('pillname').textContent`)).toBe('claude-opus-5-5');
     expect(p.got()).toEqual([]);
