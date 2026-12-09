@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentic Coder on hearth: slow steps and the frozen question box</title>
+<style>
+:root{color-scheme:light;--bg:#fafafa;--card:#fff;--t:#191919;--t2:#666;--line:#e4e4e4;--s1:#257de0;--s2:#f47230;--ok:#008a17;--warn:#b26b00;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121212;--card:#191919;--t:#efefef;--t2:#9c9c9c;--line:#2c2c2c;--s1:#338ced;--s2:#e76624;--ok:#0aac23;--warn:#e0a030;--bad:#ef5350}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{max-width:1400px;margin:0 auto;padding:16px 24px 6px}h1{font-size:21px;margin:0}.dl{color:var(--t2);font-size:13px}
+nav{max-width:1400px;margin:8px auto 0;padding:0 24px;display:flex;gap:8px;flex-wrap:wrap}nav button{border:1px solid var(--line);background:var(--card);color:var(--t);border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer}nav button.on{background:var(--t);color:var(--bg);border-color:var(--t)}
+main{max-width:1400px;margin:0 auto;padding:12px 24px 24px}section{display:none}section.on{display:block}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 14px}.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:200px;flex:1}.c .n{font-size:26px;font-weight:650}.c .k{font-size:12px;color:var(--t2);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 8px;margin-right:6px}.tg{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.ta{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}.tr{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}.cols>*{min-width:0}.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}h2{font-size:16px;margin:0 0 6px}p{margin:4px 0 8px}.mut{color:var(--t2);font-size:13px}
+.leg{display:flex;gap:16px;font-size:13px;color:var(--t2);margin:2px 0 6px}.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.br{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center;padding:0;border-radius:4px}.br:hover{background:color-mix(in srgb,var(--t) 6%,transparent)}.bt{font-size:12px;color:var(--t2);text-align:right}
+.bw{display:flex;flex-direction:column}.ln{display:flex;align-items:center;gap:6px;height:14px}.ln .b{flex:none;min-width:2px}.bw .b{height:8px;border-radius:0 4px 4px 0}.b1{background:var(--s2)}.b2{background:var(--s1)}.bl{font-size:11.5px;color:var(--t2);white-space:nowrap}
+#tip{position:fixed;pointer-events:none;background:var(--t);color:var(--bg);font-size:12.5px;padding:6px 9px;border-radius:6px;max-width:380px;display:none;z-index:9}
+table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}th{color:var(--t2);font-weight:500;font-size:12.5px}
+ol,ul{margin:4px 0 8px;padding-left:20px}li{margin:3px 0}code{font:12px ui-monospace,Menlo,monospace;color:var(--t2)}
+.flow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin:8px 0}.fs{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}.fs b{display:block;margin-bottom:3px}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Agentic Coder on hearth: why it's slow, and why the question box froze</h1><div class="dl">9 Dec 2026 · from last night's real steps (10:09 PM – 12:34 AM) and hearth's job log · nothing has been changed yet</div></header>
+<nav id="tabs"><button data-t="after">1 · After: with the 15-s switch</button><button data-t="before">2 · Before: last night</button><button data-t="box">3 · The frozen box</button><button data-t="how">4 · How the switch works</button><button data-t="build">5 · What gets built</button></nav>
+<main>
+<section id="after">
+<div class="cards">
+<div class="c"><div class="k">AC's Poseidon steps</div><div class="n">137 → 43 min</div><span class="tag tg">After · with the switch</span></div>
+<div class="c"><div class="k">AC's whole night on hearth</div><div class="n">162 → 68 min</div><span class="mut">47 steps in all</span></div>
+<div class="c"><div class="k">Steps moved</div><div class="n">9 of 15</div><span class="mut">the other 6 stay: short, or no fast seat free</span></div>
+<div class="c"><div class="k">Words lost by moving</div><div class="n">0</div><span class="mut">what's written carries over</span></div>
+</div>
+<div class="box"><h2>Each step that ran on Poseidon: how long it took, and how long it takes with the switch</h2>
+<div class="leg"><span><span class="sw" style="background:var(--s2)"></span>Before: on Poseidon (~4–7 words/s)</span><span><span class="sw" style="background:var(--s1)"></span>After: moved at a 15-s check when Oceanus or Neptune was free and it finishes sooner</span></div>
+<div class="br" data-tip="10:09 PM · read 43,645 · wrote 529 words · Poseidon 5:22 → moved to Neptune at 15 s, done in 2:18"><div class="bt">10:09 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:11.3%"></div><span class="bl">5:22</span></div><div class="ln"><div class="b b2" style="width:4.9%"></div><span class="bl">2:18 · Neptune</span></div></div></div><div class="br" data-tip="10:18 PM · read 45,051 · wrote 145 words · Poseidon 40 s · no faster seat free at any 15-s check, stays"><div class="bt">10:18 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:1.4%"></div><span class="bl">40 s</span></div><div class="ln"><div class="b b2" style="width:1.4%"></div><span class="bl">40 s · stays</span></div></div></div><div class="br" data-tip="10:18 PM · read 45,837 · wrote 110 words · Poseidon 29 s · no faster seat free at any 15-s check, stays"><div class="bt">10:18 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:1.0%"></div><span class="bl">29 s</span></div><div class="ln"><div class="b b2" style="width:1.0%"></div><span class="bl">29 s · stays</span></div></div></div><div class="br" data-tip="10:19 PM · read 46,633 · wrote 519 words · Poseidon 1:50 · no faster seat free at any 15-s check, stays"><div class="bt">10:19 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:3.9%"></div><span class="bl">1:50</span></div><div class="ln"><div class="b b2" style="width:3.9%"></div><span class="bl">1:50 · stays</span></div></div></div><div class="br" data-tip="10:21 PM · read 47,184 · wrote 547 words · Poseidon 3:42 · no faster seat free at any 15-s check, stays"><div class="bt">10:21 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:7.8%"></div><span class="bl">3:42</span></div><div class="ln"><div class="b b2" style="width:7.8%"></div><span class="bl">3:42 · stays</span></div></div></div><div class="br" data-tip="10:24 PM · read 45,058 · wrote 1,080 words · Poseidon 9:48 → moved to Neptune at 15 s, done in 2:44"><div class="bt">10:24 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:20.7%"></div><span class="bl">9:48</span></div><div class="ln"><div class="b b2" style="width:5.8%"></div><span class="bl">2:44 · Neptune</span></div></div></div><div class="br" data-tip="10:34 PM · read 50,497 · wrote 2,249 words · Poseidon 19:26 → moved to Neptune at 15 s, done in 3:46"><div class="bt">10:34 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:41.1%"></div><span class="bl">19:26</span></div><div class="ln"><div class="b b2" style="width:8.0%"></div><span class="bl">3:46 · Neptune</span></div></div></div><div class="br" data-tip="10:54 PM · read 30,412 · wrote 2,157 words · Poseidon 41:38 → moved to Oceanus at 30 s, done in 2:36"><div class="bt">10:54 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:88.0%"></div><span class="bl">41:38</span></div><div class="ln"><div class="b b2" style="width:5.5%"></div><span class="bl">2:36 · Oceanus</span></div></div></div><div class="br" data-tip="11:38 PM · read 32,926 · wrote 704 words · Poseidon 2:57 → moved to Oceanus at 30 s, done in 1:51"><div class="bt">11:38 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:6.2%"></div><span class="bl">2:57</span></div><div class="ln"><div class="b b2" style="width:3.9%"></div><span class="bl">1:51 · Oceanus</span></div></div></div><div class="br" data-tip="11:41 PM · read 33,742 · wrote 2,163 words · Poseidon 9:51 → moved to Oceanus at 270 s, done in 6:12"><div class="bt">11:41 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:20.8%"></div><span class="bl">9:51</span></div><div class="ln"><div class="b b2" style="width:13.1%"></div><span class="bl">6:12 · Oceanus</span></div></div></div><div class="br" data-tip="11:51 PM · read 37,421 · wrote 2,286 words · Poseidon 15:21 → moved to Oceanus at 15 s, done in 2:38"><div class="bt">11:51 PM</div><div class="bw"><div class="ln"><div class="b b1" style="width:32.4%"></div><span class="bl">15:21</span></div><div class="ln"><div class="b b2" style="width:5.6%"></div><span class="bl">2:38 · Oceanus</span></div></div></div><div class="br" data-tip="12:06 AM · read 39,711 · wrote 678 words · Poseidon 8:37 → moved to Oceanus at 15 s, done in 1:50"><div class="bt">12:06 AM</div><div class="bw"><div class="ln"><div class="b b1" style="width:18.2%"></div><span class="bl">8:37</span></div><div class="ln"><div class="b b2" style="width:3.9%"></div><span class="bl">1:50 · Oceanus</span></div></div></div><div class="br" data-tip="12:15 AM · read 41,320 · wrote 2,303 words · Poseidon 3:51 · no faster seat free at any 15-s check, stays"><div class="bt">12:15 AM</div><div class="bw"><div class="ln"><div class="b b1" style="width:8.1%"></div><span class="bl">3:51</span></div><div class="ln"><div class="b b2" style="width:8.1%"></div><span class="bl">3:51 · stays</span></div></div></div><div class="br" data-tip="12:19 AM · read 43,766 · wrote 2,380 words · Poseidon 2:24 · no faster seat free at any 15-s check, stays"><div class="bt">12:19 AM</div><div class="bw"><div class="ln"><div class="b b1" style="width:5.1%"></div><span class="bl">2:24</span></div><div class="ln"><div class="b b2" style="width:5.1%"></div><span class="bl">2:24 · stays</span></div></div></div><div class="br" data-tip="12:22 AM · read 46,595 · wrote 2,626 words · Poseidon 10:43 → moved to Oceanus at 210 s, done in 5:55"><div class="bt">12:22 AM</div><div class="bw"><div class="ln"><div class="b b1" style="width:22.7%"></div><span class="bl">10:43</span></div><div class="ln"><div class="b b2" style="width:12.5%"></div><span class="bl">5:55 · Oceanus</span></div></div></div>
+<p class="mut">Hover a row for the details. The longest step: 2,157 words took 41:38 on Poseidon; moved to Oceanus at the 30-s check it would finish in about 2:36.</p></div>
+</section>
+<section id="before">
+<div class="cards">
+<div class="c"><div class="k">Writing speed, Poseidon seats</div><div class="n">7.4 /s</div><span class="tag tr">Before · the problem</span></div>
+<div class="c"><div class="k">Oceanus seat</div><div class="n">30.8 /s</div><span class="mut">reads 544 /s</span></div>
+<div class="c"><div class="k">Neptune</div><div class="n">23.9 /s</div><span class="mut">reads 432 /s</span></div>
+<div class="c"><div class="k">Time AC spent on Poseidon</div><div class="n">137 of 162 min</div><span class="mut">15 of 47 steps</span></div>
+</div>
+<div class="cols"><div class="box"><h2>AC's steps on Poseidon last night</h2>
+<div style="overflow-x:auto"><table><tr><th>Ended</th><th>Read</th><th>Wrote</th><th>Waited</th><th>Took</th><th>Words/s</th></tr><tr><td>10:09 PM</td><td>43,645</td><td>529</td><td>179 s</td><td><b>5:22</b></td><td>1.6</td></tr><tr><td>10:18 PM</td><td>45,051</td><td>145</td><td>0 s</td><td><b>40 s</b></td><td>3.6</td></tr><tr><td>10:18 PM</td><td>45,837</td><td>110</td><td>0 s</td><td><b>29 s</b></td><td>3.8</td></tr><tr><td>10:19 PM</td><td>46,633</td><td>519</td><td>0 s</td><td><b>1:50</b></td><td>4.7</td></tr><tr><td>10:21 PM</td><td>47,184</td><td>547</td><td>0 s</td><td><b>3:42</b></td><td>2.5</td></tr><tr><td>10:24 PM</td><td>45,058</td><td>1,080</td><td>0 s</td><td><b>9:48</b></td><td>1.8</td></tr><tr><td>10:34 PM</td><td>50,497</td><td>2,249</td><td>0 s</td><td><b>19:26</b></td><td>1.9</td></tr><tr><td>10:54 PM</td><td>30,412</td><td>2,157</td><td>167 s</td><td><b>41:38</b></td><td>0.9</td></tr><tr><td>11:38 PM</td><td>32,926</td><td>704</td><td>0 s</td><td><b>2:57</b></td><td>4.0</td></tr><tr><td>11:41 PM</td><td>33,742</td><td>2,163</td><td>0 s</td><td><b>9:51</b></td><td>3.7</td></tr><tr><td>11:51 PM</td><td>37,421</td><td>2,286</td><td>0 s</td><td><b>15:21</b></td><td>2.5</td></tr><tr><td>12:06 AM</td><td>39,711</td><td>678</td><td>0 s</td><td><b>8:37</b></td><td>1.3</td></tr><tr><td>12:15 AM</td><td>41,320</td><td>2,303</td><td>0 s</td><td><b>3:51</b></td><td>10.0</td></tr><tr><td>12:19 AM</td><td>43,766</td><td>2,380</td><td>61 s</td><td><b>2:24</b></td><td>16.5</td></tr><tr><td>12:22 AM</td><td>46,595</td><td>2,626</td><td>0 s</td><td><b>10:43</b></td><td>4.1</td></tr></table></div></div>
+<div class="box"><h2>What happened</h2><ul>
+<li>The door picks a server when a step <b>starts</b>. When Oceanus and Neptune were busy at that moment, the step went to Poseidon's seats.</li>
+<li>Poseidon's seats share one graphics card. With others writing too, each seat gets about 4–7 words a second.</li>
+<li>Once a step is on Poseidon, it stays there to the end, even when Oceanus frees up 15 seconds later.</li>
+<li>So one step of 2,000 words takes 10–40 minutes instead of about 2.</li>
+<li>One step also ran 9 minutes and then died ("socket connection closed"), and was done again from scratch.</li></ul>
+<p class="mut">Speeds are averages over hearth's last 4,000 jobs (every client, not only AC).</p></div></div>
+</section>
+<section id="box">
+<div class="cols"><div class="box"><h2>You said: clicks did nothing</h2>
+<p>That points to two places in the window, where a click is lost on its way to the app:</p>
+<p><span class="tag tr">2</span><b>The click is dropped without a word.</b> If the window's link to the app blinks (the Mac slept, the window sat in the background), a click made in that moment goes nowhere. Nothing says so.</p>
+<p><span class="tag tr">4</span><b>The click is worked out from an old screen.</b> A click is turned into "press ↓ N times, then Enter", counted from the last screen the window got. If that screen is old, the count is wrong: it picks the wrong row or nothing.</p>
+<h2 style="margin-top:12px">Two more found in the code</h2>
+<p><span class="tag ta">1</span><b>The window's link never comes back.</b> If the app's link to the window drops, it is never reopened. The window keeps showing an old picture, so everything looks frozen.</p>
+<p><span class="tag ta">3</span><b>A second question can replace the first.</b> The box holds one question. If a background helper or an MCP login asks something while hearth's question is open, the first is lost and AC waits for it forever.</p></div>
+<div class="box"><h2>The fix for each (Tier A)</h2><table>
+<tr><th></th><th>Fix</th></tr>
+<tr><td>2</td><td>A "Reconnecting…" bar shows. Your click is held and sent the moment the window is back (your pick).</td></tr>
+<tr><td>4</td><td>A click sends the answer itself ("Question 1 → option 2"), not key presses, so an old screen can't misdirect it.</td></tr>
+<tr><td>1</td><td>The app reopens its link to the window by itself and sends the current screen again.</td></tr>
+<tr><td>3</td><td>Questions wait in line: a second one opens after the first is answered, never over it.</td></tr>
+<tr><td>+</td><td>The strip at the chat box shows which server is answering and its speed.</td></tr></table>
+<p class="mut">Each gets a test that breaks it on purpose (drop the link, click during the blink, two questions at once) and checks the answer still arrives.</p></div></div>
+</section>
+<section id="how">
+<div class="box"><h2>Your idea: every 15 seconds, look for a faster server and move there without losing anything</h2>
+<div class="flow">
+<div class="fs"><b>1 · Every 15 s</b>The door looks at each running step: which server, how fast it's writing right now.</div>
+<div class="fs"><b>2 · Is a fast seat free?</b>Oceanus or Neptune with nobody on it (and nobody waiting in line for it).</div>
+<div class="fs"><b>3 · Does it finish sooner?</b>Time left here &gt; time to read the conversation there + time to write the rest there. Only then.</div>
+<div class="fs"><b>4 · Hand over</b>The new server reads the conversation plus the words already written, and carries on from the last word.</div>
+<div class="fs"><b>5 · AC sees one answer</b>No words lost, no restart. The strip says "moved to Oceanus".</div></div>
+<div class="cols"><div><h2>The cost of a move</h2><p>The new server has to read the whole conversation first: about 40,000 words, which takes Oceanus about 75 seconds. That's why it only moves when the sums say it finishes sooner. A short step, or one nearly done, stays put.</p>
+<h2>Why in hearth's door, not in AC</h2><p>Only the door knows which seats are free and how fast they are right now. It stays automatic (no pins, your rule), and Logan and every other app get the same speed-up.</p></div>
+<div><h2>What this replay assumes</h2><ul>
+<li>A fast seat counts as free when hearth's log shows no job on it at that moment.</li>
+<li>The freed seat goes to AC. On a busy night someone else waiting might get it first, so the real saving can be smaller.</li>
+<li>Speeds are hearth's averages: Oceanus reads 544/s and writes 30.8/s; Neptune 432/s and 23.9/s.</li>
+<li>Writing goes at an even pace through a step.</li></ul></div></div></div>
+</section>
+<section id="build">
+<div class="cols"><div class="box"><h2>Agentic Coder (the frozen box)</h2><ol>
+<li>Window ↔ app link reopens by itself; the screen is sent again.</li>
+<li>"Reconnecting…" bar; clicks held, then sent.</li>
+<li>Clicks send the answer itself, not key presses.</li>
+<li>Questions wait in line, never replace each other.</li>
+<li>Strip shows the server and its speed, and "moved to …" when the door moves a step.</li>
+<li>AC keeps the words it already has when the door hands a step over.</li>
+<li>Tests for each, the full suite, then you look before anything is committed.</li></ol></div>
+<div class="box"><h2>hearth's door (the 15-s switch)</h2><ol>
+<li>A check every 15 s on running steps: speed now, free fast seats, the "finishes sooner" sums.</li>
+<li>The hand-over: start the step on the new seat with the words so far, stop the old one, and stitch the two into one answer.</li>
+<li>Write "moved, from where, why" into hearth's job log, so it can be checked the next day.</li>
+<li>A replay test on last night's log (this page's numbers) and a live trial off Poseidon's customers first.</li>
+<li>Sent as a factory-ready PR, not a ship. A ship stays your word.</li></ol>
+<p class="mut">Your call next: build both · build AC first, door after · change something here first.</p></div></div>
+</section>
+</main><div id="tip"></div>
+<script>
+const ids=[...document.querySelectorAll('#tabs button')].map(b=>b.dataset.t);
+function show(t){if(!ids.includes(t))t=ids[0];document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));history.replaceState(null,'','#'+t);}
+document.getElementById('tabs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t);};
+addEventListener('keydown',e=>{const i=ids.indexOf(location.hash.slice(1));if(/^[1-5]$/.test(e.key))show(ids[e.key-1]);if(e.key==='ArrowRight')show(ids[Math.min(ids.length-1,i+1)]);if(e.key==='ArrowLeft')show(ids[Math.max(0,i-1)]);});
+show(location.hash.slice(1));
+const tip=document.getElementById('tip');
+document.addEventListener('mousemove',e=>{const r=e.target.closest('[data-tip]');if(!r){tip.style.display='none';return;}tip.textContent=r.dataset.tip;tip.style.display='block';tip.style.left=Math.min(innerWidth-390,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';});
+</script></body></html>

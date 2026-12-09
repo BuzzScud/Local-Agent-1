@@ -8,7 +8,8 @@ files with nothing loaded from outside; download one and open it in a browser to
 
 | File | Kind | Title | Size | Saved |
 |---|---|---|---|---|
-| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 864 KB | 2026-12-08 |
+| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 871 KB | 2026-12-09 |
+| [tests/agentic-coder-slow-and-frozen-box-2026-12-09.html](tests/agentic-coder-slow-and-frozen-box-2026-12-09.html) | page | Agentic Coder on hearth: slow steps and the frozen question box | 21 KB | 2026-12-09 |
 | [tests/agentic-coder-hearth-room-2026-12-07-2145.html](tests/agentic-coder-hearth-room-2026-12-07-2145.html) | page | hearth room check | 11 KB | 2026-12-08 |
 | [design rounds/agentic-coder-window-redesign-2026-12-05.html](design%20rounds/agentic-coder-window-redesign-2026-12-05.html) | page | Agentic Coder window: every step clickable, each thing shown once | 30 KB | 2026-12-05 |
 | [design rounds/agentic-coder-activity-bar-2026-11-30.html](design%20rounds/agentic-coder-activity-bar-2026-11-30.html) | page | Agentic Coder · the workbench's button bar, new design | 281 KB | 2026-11-30 |
