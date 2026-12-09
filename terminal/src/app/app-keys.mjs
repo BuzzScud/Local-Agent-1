@@ -437,7 +437,13 @@ export function keysPart(self) {
       if (key.upArrow) self.setPicker({ ...pk, index: (pk.index + n - 1) % n });
       else if (key.downArrow) self.setPicker({ ...pk, index: (pk.index + 1) % n });
       else if (key.escape || (key.ctrl && ch === 'c')) self.setPicker(null);
-      else if (key.return) { const id = pk.items[pk.index].key; self.setPicker(null); self.resumeSession(id); }
+      else if (key.return) {
+        const id = pk.items[pk.index].key;
+        // A line about another Mac (still looking, or not reached) opens nothing; a conversation there moves here first.
+        if (String(id).startsWith('note:')) return;
+        self.setPicker(null);
+        if (String(id).startsWith('mac:')) self.resumeFromMac(id); else self.resumeSession(id);
+      }
       return;
     }
     // Keys that work everywhere

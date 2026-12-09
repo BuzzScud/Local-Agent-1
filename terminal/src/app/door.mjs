@@ -22,6 +22,7 @@ import { HOME, lanAddresses, readKey, saveKey, removeKey } from '../../../models
 import { F, PROTO, BG_DIR, DETACH_LABEL, HELLO_MAX, frame, frameReader, json, listBackground, readRecord, startHost, selfCommand, validName, describe, viewSession, sessionsOn, canHost, OLD_BUN } from './sessions.mjs';
 import { recentFolders, saveSettings, loadSettings } from './store.mjs';
 import { MAC_NAME } from './jump-box.mjs';
+import { convsHere, takeHere, keepHere } from './conv-move.mjs';
 import { versionText } from './update.mjs';
 
 const home = () => process.env.AGENTIC_HOME ?? HOME;
@@ -247,6 +248,22 @@ export function openDoor({ host, port = DOOR_PORT, key = null, startEnv = proces
       known();
       if (h.op === 'list') {
         recentHere().then((recent) => { if (!sock.destroyed) sock.end(frame(F.LIST, { v: PROTO, mac, sessions: listBackground().map(shown), folders: recent, last: recent[0] ?? null, app: version() })); });
+        return;
+      }
+      // /resume on the other Mac (conv-move.mjs): the conversations of a folder here, and one of them moved there
+      // whole (its copy here is marked with the Mac that took it, by its Tailscale name, never by what it says).
+      if (h.op === 'convs') {
+        let convs = [];
+        try { convs = convsHere(String(h.folder ?? '')); } catch (e) { log(`listing conversations failed: ${e.message}`); }
+        sock.end(frame(F.LIST, { v: PROTO, mac, convs }));
+        return;
+      }
+      if (h.op === 'take') {
+        Promise.resolve(peerName(from)).catch(() => from).then((who) => {
+          const r = takeHere(String(h.id ?? ''), who);
+          if (r.session) log(`${who} took the conversation ${h.id}`);
+          if (!sock.destroyed) sock.end(r.session ? frame(F.LIST, { v: PROTO, mac, session: r.session, typed: r.typed }) : frame(F.NOTE, { text: r.why }));
+        });
         return;
       }
       // A window that checks in (PROTO 2) and then says nothing for staleMs has lost its link (its
@@ -559,6 +576,29 @@ export async function macVersion(host, { port = DOOR_PORT, timeoutMs = 4000 } = 
   if (r.kind !== F.LIST) return { why: r.body?.text === 'wrong key' ? `its door did not take the key kept here (coding sessions ${host} asks again)` : String(r.body?.text ?? 'it answered something odd') };
   const c = r.body.app?.commit;
   return { commit: typeof c === 'string' && /^[0-9a-f]{40}$/.test(c) ? c : null };
+}
+
+// /resume's rows from the other Macs (conv-move.mjs): each saved Mac's conversations of this folder, asked with the
+// key kept here and never asked for, so /resume waits on nobody. [{ host, convs, why? }]
+export async function macConvs(folder, { macs = savedMacs(), port = DOOR_PORT, timeoutMs = 4000 } = {}) {
+  return Promise.all(macs.map(async (host) => {
+    const key = readKey(keyIdFor(host));
+    if (!key) return { host, convs: [], why: `no key for ${host}'s door kept here yet (coding sessions ${host} asks for it once)` };
+    try {
+      const r = await ask({ host, port, hello: { key, op: 'convs', v: PROTO, folder: tilde(folder) }, timeoutMs });
+      if (r.kind === F.LIST) return { host, convs: Array.isArray(r.body.convs) ? r.body.convs : [] };
+      return { host, convs: [], why: r.body?.text === 'the door does not know that' ? `${host} runs an older Agentic Coder (it updates at its next start)` : String(r.body?.text ?? `${host} answered something odd`) };
+    } catch (e) { return { host, convs: [], why: reachProblem(e, host) }; }
+  }));
+}
+// One conversation moved here from that Mac into `folder`: the id it is opened by here. Throws with words for you.
+export async function takeFromMac(host, id, folder, { port = DOOR_PORT, timeoutMs = 30_000 } = {}) {
+  const key = readKey(keyIdFor(host));
+  if (!key) throw new Error(`No key for ${host}'s door is kept here yet: coding sessions ${host} asks for it once.`);
+  let r;
+  try { r = await ask({ host, port, hello: { key, op: 'take', v: PROTO, id }, timeoutMs }); } catch (e) { throw new Error(reachProblem(e, host)); }
+  if (r.kind !== F.LIST) throw new Error(String(r.body?.text ?? `${host} answered something odd`));
+  return keepHere(r.body, folder, { from: host });
 }
 
 // A Mac that takes the connection and then says nothing (3 Oct 2026, the first try between two

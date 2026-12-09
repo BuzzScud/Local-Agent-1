@@ -6,6 +6,8 @@ import { remoteLabel, DEFAULT_REMOTE, sourceOf } from '../../../models/index.mjs
 import { othersIn, projectOf } from './copies.mjs';
 import { readyRemote, remotesOf } from './remote-form.mjs';
 import { listSessions, saveUse } from './store.mjs';
+import { savedMacs, macConvs } from './door.mjs';
+import { resumeRows } from './conv-move.mjs';
 import { changePermissions } from './perms.mjs';
 
 export const PANELS_COMMANDS = ['settings', 'permissions', 'copy', 'rewind', 'resume', 'web', 'mcp', 'screen', 'remote', 'connections', 'context'];
@@ -42,7 +44,11 @@ export function slashPanels(self) {
         // Not while anything runs (app-run.mjs canStartTurn): the conversation would be swapped under it.
         if (!self.canStartTurn()) break;
         const list = listSessions(self.cwd);
-        if (!list.length) { self.push({ type: 'note', text: 'No earlier conversations in this folder.', tone: 'dim' }); break; }
+        // Your other Macs (the ones /jumptomac keeps), asked through their doors like Claude Code's /resume shows
+        // your other machines' sessions; this Mac's list shows at once, theirs joins it as it comes (conv-move.mjs).
+        let macs = [];
+        try { macs = /^\d+$/.test(arg.trim()) || process.env.AGENTIC_OTHER_MACS === 'off' ? [] : savedMacs(); } catch {}
+        if (!list.length && !macs.length) { self.push({ type: 'note', text: 'No earlier conversations in this folder.', tone: 'dim' }); break; }
         // /resume <n>: the conversation the start page numbers n (start.jsx, the same repeats left out).
         if (/^\d+$/.test(arg.trim())) {
           const numbered = recentOf(list, 99);
@@ -52,7 +58,16 @@ export function slashPanels(self) {
           self.resumeSession(pick.id);
           break;
         }
-        self.setPicker({ title: 'Resume a conversation', index: 0, items: list.map((s) => ({ key: s.id, label: s.title, desc: `${new Date(s.updated).toLocaleString()} · ${s.turns} prompt${s.turns === 1 ? '' : 's'}` })) });
+        const waitRows = macs.map((host) => ({ key: `note:${host}`, label: `Looking on ${host}…`, desc: '' }));
+        self.setPicker({ title: 'Resume a conversation', kind: 'resume', index: 0, items: [...resumeRows(list), ...waitRows] });
+        if (!macs.length) break;
+        const folder = self.cwd;
+        macConvs(folder, { macs }).then((found) => {
+          const items = resumeRows(list, found);
+          for (const f of found) if (f.why) items.push({ key: `note:${f.host}`, label: `${f.host}: not reached`, desc: f.why });
+          if (!items.length) { self.setPicker((cur) => (cur?.kind === 'resume' ? null : cur)); self.push({ type: 'note', text: `No earlier conversations in this folder, here or on ${macs.join(', ')}.`, tone: 'dim' }); return; }
+          self.setPicker((cur) => (cur?.kind === 'resume' ? { ...cur, items, index: Math.min(cur.index, items.length - 1) } : cur));
+        }).catch(() => {});
         break;
       }
       case 'web': self.openWebPicker(); break;

@@ -2666,3 +2666,23 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   that scrolls sideways, the split button kept at its end, the shown tab scrolled into view.
 - **Tests**: `call-words.test.mjs` (a path is whole once its closing quote has come); `window-workbench.test.mjs` "a path
   still being typed opens nothing…" (fails on the old code at its first check).
+
+## Your other Mac's conversations in /resume (9 Dec 2026)
+
+- **What and why.** The owner: "can the agentic coder from the m2 and m4 be connected for history?", then, offered
+  two-way sync, "do it like claude code ?". Claude Code keeps each machine's sessions on that machine; its /resume
+  shows your other machines' sessions too, and /teleport moves one to the machine you are on. Their pick: that, not a
+  background sync (two Macs never write the same file).
+- **How** (`terminal/src/app/conv-move.mjs`; door.mjs ops `convs` and `take`, `macConvs`, `takeFromMac`): /resume
+  shows this Mac's list at once and asks each saved Mac's door (the ones /jumptomac keeps, with the key kept here,
+  never asked for) for the conversations of the same folder: the same path with `~` for the home, else, away from
+  home, a folder of the same last name (~/Desktop/PROJECTS/agentic-coder here is ~/Desktop/agentic-coder there).
+  Their rows join the list as they come ("on server-1 · … · enter moves it here"); a Mac not reached says why in a
+  row. Enter on one moves it: the door sends it whole (7 MB at most) with the lines typed in it (history.jsonl, its
+  folder, from its start to its last save), marks its own copy `movedTo` (by the Tailscale name of the Mac that took
+  it, never by what that Mac says) and leaves it out of later lists; this Mac saves it under the folder /resume was
+  opened in (`movedFrom`, this Mac's path), adds the lines to ↑, and opens it. The source's /resume still lists its
+  older copy, "moved to …". The folder, id and time stay last in the file (store.mjs `recentFolders` reads them
+  there). `AGENTIC_OTHER_MACS=off` asks no other Mac. A door from before this answers "the door does not know that",
+  said as "runs an older Agentic Coder". Tests: `terminal/test/conv-move.test.mjs` (the folders, the move, the rows,
+  a real door on this Mac).

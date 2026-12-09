@@ -231,7 +231,7 @@ export function listSessions(cwd) {
   return readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => {
     try {
       const s = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-      return { id: s.id, title: s.title ?? '(untitled)', updated: s.updated, turns: (s.messages ?? []).filter((m) => m.role === 'user').length };
+      return { id: s.id, title: s.title ?? '(untitled)', updated: s.updated, turns: (s.messages ?? []).filter((m) => m.role === 'user').length, ...(s.movedTo ? { movedTo: s.movedTo } : {}) };
     } catch { return null; }
   }).filter(Boolean).sort((a, b) => b.updated.localeCompare(a.updated));
 }

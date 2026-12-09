@@ -17,6 +17,8 @@ import { updateWindow } from './copies.mjs';
 import { kindWord } from './remote-form.mjs';
 import { runCommand } from '../tools/run.mjs';
 import { listSessions, loadSession, findSession } from './store.mjs';
+import { takeFromMac } from './door.mjs';
+import { macKey } from './conv-move.mjs';
 import { pruneRewind } from './rewind.mjs';
 import { newUi as newLoopsUi, openFromChat as openLoopsFrom, showReply as loopsReply, handleKey as loopsHandleKey, handlePaste as loopsHandlePaste } from './loops-board.mjs';
 import { saveTrust } from './trust.mjs';
@@ -639,6 +641,17 @@ export function runPart(self) {
     } catch (e) { self.push({ type: 'note', text: `Could not open that conversation: ${e.message}`, tone: 'error' }); return false; }
   };
 
+  // A conversation on another Mac, picked in /resume ("mac:<host>:<id>"): moved here through its door (conv-move.mjs),
+  // saved under this folder, then opened as any other. Like Claude Code's /teleport: one copy goes on from here.
+  const resumeFromMac = (key) => {
+    const m = macKey(key);
+    if (!m || !canStartTurnFn()) return;
+    self.push({ type: 'note', text: `Moving that conversation here from ${m.host}…`, tone: 'dim' });
+    takeFromMac(m.host, m.id, self.cwd).then((id) => {
+      if (self.resumeSession(id)) self.push({ type: 'note', text: `Moved from ${m.host}: it goes on here now, and ${m.host}'s /resume says it moved to this Mac.`, tone: 'dim' });
+    }, (e) => self.push({ type: 'note', text: `Could not move it from ${m.host}: ${e.message}`, tone: 'error' }));
+  };
+
   // Continue or resume a saved session given on the command line.
   const resumeAtStart = () => {
     const id = self.opts.resumeId ?? (self.opts.continueLast ? listSessions(self.cwd)[0]?.id : null);
@@ -997,5 +1010,5 @@ export function runPart(self) {
     if (ch && !key.ctrl && !key.meta && !key.return && !key.tab) { self.setAgentsView('chat'); return false; }
     return true;
   };
-  return { busyNoteFn, canStartTurnFn, sendPromptFn, agentEvents, arenaTick, loadModel, windowOpens, stopModel, startModel, toggleModel, resumeSession, resumeAtStart, jobWake, cleanUpAtStart, quitFn, updateNowFn, interruptFn, closeBtwFn, askBtwFn, runShellFn, doctorFn, openAgentsTree, openLoops, loopsKey, loopsPaste, startAgents, agentsKey };
+  return { busyNoteFn, canStartTurnFn, sendPromptFn, agentEvents, arenaTick, loadModel, windowOpens, stopModel, startModel, toggleModel, resumeSession, resumeFromMac, resumeAtStart, jobWake, cleanUpAtStart, quitFn, updateNowFn, interruptFn, closeBtwFn, askBtwFn, runShellFn, doctorFn, openAgentsTree, openLoops, loopsKey, loopsPaste, startAgents, agentsKey };
 }

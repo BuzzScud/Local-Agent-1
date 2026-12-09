@@ -94,7 +94,7 @@ export function App({ opts, win, onRestart }) {
     redrawPs: () => redrawPs, refreshCatalog: () => refreshCatalog, relimit: () => relimit,
     remoteAtStart: () => remoteAtStart, remoteFnRef: () => remoteFnRef, remoteRef: () => remoteRef,
     remoteTo: () => remoteTo, remoteWord: () => remoteWord, renewRef: () => renewRef, restartRef: () => restartRef,
-    resumeSession: () => resumeSession, rewindArmed: () => rewindArmed, rewindRef: () => rewindRef, rows: () => rows,
+    resumeSession: () => resumeSession, resumeFromMac: () => resumeFromMac, rewindArmed: () => rewindArmed, rewindRef: () => rewindRef, rows: () => rows,
     runShell: () => runShell, runSlash: () => runSlash, runWebTest: () => runWebTest,
     saveEffortLimits: () => saveEffortLimits, saveNow: () => saveNow, saveOnlyForm: () => saveOnlyForm,
     saveOwnLevel: () => saveOwnLevel, saveOwnSettings: () => saveOwnSettings, keepOwnSettings: () => keepOwnSettings,
@@ -600,7 +600,7 @@ export function App({ opts, win, onRestart }) {
   useEffect(() => { sessionRef.current.items = items.filter((it) => it.type !== 'welcome'); }, [items]);
   // Leaving (quit, /update's restart): once, and no keys meanwhile (app-run.mjs quitFn, app-keys.mjs onKey).
   const quittingRef = useRef(false);
-  const { busyNoteFn: busyNote, canStartTurnFn: canStartTurn, sendPromptFn, agentEvents, arenaTick, loadModel, windowOpens, stopModel, startModel, toggleModel, resumeSession, resumeAtStart, jobWake, cleanUpAtStart, quitFn, updateNowFn, interruptFn, closeBtwFn, askBtwFn, runShellFn, doctorFn, openAgentsTree, openLoops, loopsKey, loopsPaste, startAgents, agentsKey } = runPart(self);
+  const { busyNoteFn: busyNote, canStartTurnFn: canStartTurn, sendPromptFn, agentEvents, arenaTick, loadModel, windowOpens, stopModel, startModel, toggleModel, resumeSession, resumeFromMac, resumeAtStart, jobWake, cleanUpAtStart, quitFn, updateNowFn, interruptFn, closeBtwFn, askBtwFn, runShellFn, doctorFn, openAgentsTree, openLoops, loopsKey, loopsPaste, startAgents, agentsKey } = runPart(self);
   const sendPrompt = useCallback(sendPromptFn, [agent, cwd, push]);
 
   hookNoteRef.current = (text, tone) => push({ type: 'note', text, tone: tone ?? 'dim' });
