@@ -446,6 +446,7 @@ async function* streamOllama({ url, ep, side = false, subagents, messages, tools
   const ms = (ns) => (Number.isFinite(ns) ? ns / 1e6 : undefined);
   // One line of the stream as events (the last one also says how it ended and what it cost).
   const pieces = {}; // a call's arguments so far, by its index (hearth_call)
+  let movedTo = null; // the server hearth's door last said it moved this reply to (j.hearth.moving)
   const read = (line) => {
     if (!line.trim()) return [];
     let j;
@@ -454,6 +455,10 @@ async function* streamOllama({ url, ep, side = false, subagents, messages, tools
     const evs = [];
     // hearth's door, while the request waits in its line: why (the API page's own words).
     if (ep.hearth && typeof j.hearth?.waiting === 'string') evs.push({ type: 'queued', why: j.hearth.waiting.slice(0, 300), ahead: Number(j.hearth.ahead) || 0 });
+    // hearth's door moved the reply to a faster server mid-answer (hearth's doormove.mjs, 9 Dec 2026): said once a move, and the
+    // server it is on now, so the window names the right one (onServed).
+    const mv = ep.hearth ? j.hearth?.moving : null;
+    if (mv && typeof mv.to === 'string' && mv.to !== movedTo) { movedTo = mv.to; onServed?.({ ...(served ?? {}), model: served?.model ?? null, door: mv.to, moved: { from: String(mv.from ?? ''), to: mv.to, name: String(mv.name ?? mv.to) } }); }
     const hc = ep.hearth ? j.hearth_call : null;
     if (hc && typeof hc.more === 'string') { const i = Number(hc.index) || 0; pieces[i] = (pieces[i] ?? '') + hc.more; onWriting?.({ name: String(hc.name ?? ''), args: pieces[i] }); }
     const m = j.message ?? {};

@@ -248,7 +248,11 @@ export function runPart(self) {
       on('waiting', ({ room, thinkCap, whole, tps, readSecs, readTok } = {}) => { stepSave(); self.setLive((l) => ({ ...l, waiting: true, thinking: null, text: null, writing: null, firstTokenAt: null, streamTokens: 0, liveTps: null, stepStart: Date.now(), room, thinkCap, whole, wholeTps: tps ?? l.wholeTps ?? null, readSecs: readSecs ?? null, readTok: readTok ?? null, task: null, queued: null })); }),
       // Who answers this step, once its reply has begun (client.mjs onServed): the model, and on hearth its server. The
       // window names the model that is connected by it, not only the one asked for (4 Dec 2026, the owner).
-      on('served', ({ model, door } = {}) => self.setLive((l) => (l.phase ? { ...l, served: { model: model ?? null, door: door ?? null, at: Date.now() } } : l))),
+      on('served', ({ model, door, moved } = {}) => {
+        self.setLive((l) => (l.phase ? { ...l, served: { model: model ?? l.served?.model ?? null, door: door ?? null, at: Date.now() } } : l));
+        // hearth moved this step to a faster server mid-answer (client.mjs, hearth's doormove.mjs): one line says so
+        if (moved) self.push({ type: 'note', text: `hearth moved this step to ${moved.name.replace(/^./, (c) => c.toUpperCase())}, a faster server that came free; it carries on from the words so far.`, tone: 'dim' });
+      }),
       // A reply that will not run as it was (cut off, repeating itself): its live lines go.
       on('reply-dropped', () => self.setLive((l) => ({ ...l, thinking: null, text: null, writing: null }))),
       // The app working between replies (notes, a summary): the working line says so.

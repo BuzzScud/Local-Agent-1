@@ -100,6 +100,31 @@ test('on hearth: a call\'s pieces as it is written go to onWriting, the whole ca
   } finally { dropEndpoint(url); svc.stop(); }
 });
 
+// 9 Dec 2026 (hearth's doormove.mjs): hearth's door moved the reply to a faster server mid-answer; its line says where, once, and
+// the words go on as one answer.
+test("a reply hearth moved to a faster server mid-answer: the server it is on now is said once, and the words go on", async () => {
+  const { streamChat } = await import('../src/agent/client.mjs');
+  const { setEndpoint, dropEndpoint } = await import('../../models/index.mjs');
+  const line = (o) => JSON.stringify({ model: 'hearth 3.0', done: false, ...o }) + '\n';
+  const moving = { from: 'poseidon-seats', to: 'oceanus-seats', name: 'Oceanus-seats' };
+  const body = [
+    line({ message: { role: 'assistant', content: 'The fix ' } }),
+    line({ message: { role: 'assistant', content: '' }, hearth: { moving } }),
+    line({ message: { role: 'assistant', content: '' }, hearth: { moving } }),
+    line({ message: { role: 'assistant', content: 'is here.' } }),
+    JSON.stringify({ model: 'hearth 3.0', done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 3 }) + '\n',
+  ].join('');
+  const svc = Bun.serve({ port: 0, fetch: () => new Response(body, { headers: { 'content-type': 'application/x-ndjson', 'x-hearth-model': 'hearth 3.0', 'x-hearth-door': 'poseidon-seats' } }) });
+  const url = `http://127.0.0.1:${svc.port}`;
+  setEndpoint(url, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'hearth', numCtx: 65536, free: true });
+  try {
+    const seen = [], served = [];
+    for await (const ev of streamChat({ url, conversation: 'c1', messages: [{ role: 'user', content: 'fix it' }], tools: [], onServed: (s) => served.push(s) })) seen.push(ev);
+    expect(served).toEqual([{ model: 'hearth 3.0', door: 'poseidon-seats' }, { model: 'hearth 3.0', door: 'oceanus-seats', moved: moving }]);
+    expect(seen.filter((e) => e.type === 'text').map((e) => e.text).join('')).toBe('The fix is here.');
+  } finally { dropEndpoint(url); svc.stop(); }
+});
+
 // 5 Dec 2026 (the owner's screenshot): the window's editor opened "termin", "workbench-" and "window-workbench.test" as the model
 // typed them, each a tab saying "is not there". A path is whole only once its closing quote has come.
 test('a path is whole only once its closing quote has come, under every name a tool gives it', () => {
