@@ -108,9 +108,10 @@ test('safety check: typing 2 picks No at once and nothing is read; 1 still says 
   expect(existsSync(join(b.base, 'home', 'trust.json'))).toBe(true);
 }, T * 2);
 
-// Where to start (start-folder.mjs): typed in the home folder (a stand-in one, HOME), it asks
-// first; 2 is Agentic Coder's folder (AGENTIC_REPO, a stand-in with the file findRepo looks for).
-test('typed in the home folder: where to start comes first; 2 starts in Agentic Coder\'s folder, esc starts nothing', async () => {
+// Where to start (start-folder.mjs): typed in the home folder (a stand-in one, HOME), it no longer asks
+// (9 Dec 2026, "make it automatic"): it starts in the folder last worked in (last-folder), else the home folder,
+// and one line says which. The folder it started in is the next start's last folder.
+test('typed in the home folder: no question; it starts in the last folder worked in, else the home folder, and says so', async () => {
   const mk = () => {
     const base = mkdtempSync(join(tmpdir(), 'agentic-e2e-'));
     const home = join(base, 'home-folder');
@@ -119,36 +120,40 @@ test('typed in the home folder: where to start comes first; 2 starts in Agentic 
     mkdirSync(join(repo, 'terminal', 'src'), { recursive: true });
     writeFileSync(join(repo, 'terminal', 'src', 'cli.jsx'), '');
     seedTrust(base, home); // the home folder trusted, and with it everything inside it
-    return { base, home, env: { HOME: home, AGENTIC_HOME: join(base, 'home'), AGENTIC_REPO: repo, AGENTIC_MODEL_AT_START: 'on' } };
+    return { base, home, repo, env: { HOME: home, AGENTIC_HOME: join(base, 'home'), AGENTIC_REPO: repo, AGENTIC_MODEL_AT_START: 'on' } };
   };
   const a = mk();
+  writeFileSync(join(a.base, 'home', 'last-folder'), `${a.repo}/`); // as the Dock app writes it
   const fake = await startFakeServer([]);
   const r = await runInPty({ cwd: a.home, env: a.env, args: ['--url', fake.url, '--no-flows'], steps: [
-    { wait: 'Where should it work?' }, { sleep: 200 }, { snapshot: 'menu' }, { type: '2' }, { wait: '? for shortcuts' }, { sleep: 300 }, { snapshot: 'start' },
-    { type: 'hello there' }, { wait: '> hello there' }, ...quitTyped, // typing reaches the prompt box after the menu
+    { wait: '? for shortcuts' }, { sleep: 300 }, { snapshot: 'start' },
+    { type: 'hello there' }, { wait: '> hello there' }, ...quitTyped,
   ] });
   await fake.close();
-  // the window cleared, the doors side by side in its middle (folder-page.jsx, "2 · Doors")
-  const menu = r.snapshots.menu.split('\n');
-  expect(menu.findIndex((l) => l.includes('Where should it work?'))).toBeGreaterThan(3);
-  expect(menu.find((l) => /❯ 1/.test(l))).toMatch(/❯ 1 .* 2 /);
-  expect(r.snapshots.menu).toContain('your home folder');
-  expect(r.snapshots.menu).toContain('~/agentic-coder');
-  expect(r.snapshots.menu.match(/✓ trusted/g)).toHaveLength(2); // the home folder's yes covers both
+  expect(r.text).not.toContain('Where should it work?');
+  expect(r.text.replace(/\s+/g, ' ')).toContain('Working in ~/agentic-coder (the folder you last worked in). coding --folder <path> starts somewhere else.');
   expect(r.text).not.toContain('Quick safety check'); // the home folder's yes covers the folder inside it
   expect(r.snapshots.start).toMatch(/● ready[^\n]*~\/agentic-coder/); // the start page: working in the folder picked
+  expect(readFileSync(join(a.base, 'home', 'last-folder'), 'utf8')).toBe(a.repo);
+  // No last folder (or one that is gone): the home folder, the question's own first answer.
   const b = mk();
-  const esc = await runInPty({ cwd: b.home, env: b.env, args: ['--no-flows'], steps: [{ wait: 'Where should it work?' }, { sleep: 200 }, { key: 'esc' }, { sleep: 800 }] });
-  expect(esc.code).toBe(0);
-  expect(esc.text).not.toContain('Pick up where you left off');
+  writeFileSync(join(b.base, 'home', 'last-folder'), join(b.home, 'gone'));
+  const fake2 = await startFakeServer([]);
+  const r2 = await runInPty({ cwd: b.home, env: b.env, args: ['--url', fake2.url, '--no-flows'], steps: [
+    { wait: '? for shortcuts' }, { sleep: 300 }, { snapshot: 'start' }, ...quit,
+  ] });
+  await fake2.close();
+  expect(r2.text).not.toContain('Where should it work?');
+  expect(r2.text.replace(/\s+/g, ' ')).toContain('Working in ~ (your home folder).');
+  expect(readFileSync(join(b.base, 'home', 'last-folder'), 'utf8')).toBe(b.home);
 }, T * 2);
 
 // The last menu comes after a typed line (readline, which pauses the terminal's input as it closes):
 // its keys still arrive. Under Bun 1.4.2 a reader that starts right on that pause gets none (2 Oct 2026).
 // The way a new Terminal window starts (2 Oct 2026, "it won't let me type"): coding typed in the
-// home folder, enter on Where to start, enter on the safety check, then typing. Under Bun 1.4.2
+// home folder, (Where to start, asked until 9 Dec 2026,) enter on the safety check, then typing. Under Bun 1.4.2
 // nothing typed reached the prompt box on one Mac (a race; never on the other).
-test('typed in the home folder, enter through where to start and the safety check: typing reaches the prompt box', async () => {
+test('typed in the home folder, enter through the safety check: typing reaches the prompt box', async () => {
   const base = mkdtempSync(join(tmpdir(), 'agentic-e2e-'));
   const home = join(base, 'home-folder');
   const repo = join(home, 'agentic-coder');
@@ -157,11 +162,11 @@ test('typed in the home folder, enter through where to start and the safety chec
   writeFileSync(join(repo, 'terminal', 'src', 'cli.jsx'), '');
   const env = { HOME: home, AGENTIC_HOME: join(base, 'home'), AGENTIC_REPO: repo }; // no trust seeded, no model
   const r = await runInPty({ cwd: home, env, args: ['--no-flows'], steps: [
-    { wait: 'Where should it work?' }, { sleep: 200 }, { key: 'enter' },
     { wait: 'Quick safety check' }, { sleep: 200 }, { key: 'enter' },
     { wait: '? for shortcuts' }, { sleep: 1000 }, { type: 'hello there' }, { wait: '> hello there' }, { snapshot: 'typed' }, ...quitTyped,
   ] });
-  expect(r.snapshots.typed).toContain('~ · your home folder');
+  expect(r.text).not.toContain('Where should it work?'); // picked by itself: the home folder (9 Dec 2026)
+  expect(r.snapshots.typed).toContain('> hello there');
   expect(Object.keys(JSON.parse(readFileSync(join(base, 'home', 'trust.json'), 'utf8')))).toHaveLength(1);
 }, T);
 

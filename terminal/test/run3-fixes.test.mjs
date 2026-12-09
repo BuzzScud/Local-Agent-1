@@ -115,7 +115,7 @@ test('a new file goes to the Desktop unless the request says where; a new code f
   for (const [p, request] of [['src/new.mjs', 'x'], ['README.md', 'x'], ['notes.txt', 'x'], ['report.html', 'save report.html in this folder'], [join(dir, 'abs.html'), 'x'], ['~/x.html', 'x']]) expect(at(p, request)).toBeNull();
 });
 
-test('in a conversation: a page lands on the Desktop; a code file asks where, and "this project" keeps it here', async () => {
+test('in a conversation: a page lands on the Desktop; a code file is not asked about: it stays in the project, and one line says so', async () => {
   const was = process.env.AGENTIC_DESKTOP_DEFAULT;
   process.env.AGENTIC_DESKTOP_DEFAULT = 'on';
   const home = mkdtempSync(join(tmpdir(), 'agentic-run3-home3-'));
@@ -126,14 +126,18 @@ test('in a conversation: a page lands on the Desktop; a code file asks where, an
     { text: 'Done.' },
   ]);
   const asked = [];
+  const notes = [];
   try {
-    // Accept edits: Bypass never asks where (below).
-    const a = agentOn(fake.url, { home, mode: 'edits', ask: async (req) => { asked.push(req.args?.question); return { choice: 'answer', text: req.kind === 'where' ? `This project (x)` : 'yes' }; } });
+    // Accept edits: nothing is asked where (9 Dec 2026, "make it automatic"); Bypass sends it to the Desktop (below).
+    const a = agentOn(fake.url, { home, mode: 'edits', ask: async (req) => { asked.push(req.args?.question ?? req.name); return { choice: 'yes', text: 'yes' }; } });
+    a.on('note', (n) => notes.push(n.text));
     await a.send('make a report page and a helper');
     expect(readFileSync(join(home, 'Desktop', 'report.html'), 'utf8')).toBe('<p>the formulas</p>\n');
     expect(existsSync(join(dir, 'report.html'))).toBe(false);
-    expect(asked).toContain('Where should helper.mjs go?');
+    expect(asked.filter((q) => /Where should/.test(String(q)))).toEqual([]);
     expect(existsSync(join(dir, 'helper.mjs'))).toBe(true);
+    expect(existsSync(join(home, 'Desktop', 'helper.mjs'))).toBe(false);
+    expect(notes).toContain('New file in this project: helper.mjs (beside its code). Say "on my Desktop" to put it there.');
   } finally { process.env.AGENTIC_DESKTOP_DEFAULT = was; await fake.close(); }
 });
 

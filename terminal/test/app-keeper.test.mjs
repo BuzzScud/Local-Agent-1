@@ -119,7 +119,7 @@ test.skipIf(!S.canHost())('through the keeper: /clear wipes the screen and shows
 // The way a new Terminal window starts: coding typed in the home folder, enter on Where to start, enter
 // on the safety check, then typing (2 Oct 2026, "it won't let me type": the menus and the prompt box
 // read the same keys, here with the keeper between them and the window).
-test.skipIf(!S.canHost())('through the keeper: enter through where to start and the safety check, then typing reaches the prompt box', async () => {
+test.skipIf(!S.canHost())('through the keeper: enter through the safety check, then typing reaches the prompt box', async () => {
   const base = mkdtempSync(join(tmpdir(), 'agentic-e2e-'));
   const home = join(base, 'home-folder');
   const repo = join(home, 'agentic-coder');
@@ -131,12 +131,12 @@ test.skipIf(!S.canHost())('through the keeper: enter through where to start and 
   const env = { ...QUIET, HOME: home, AGENTIC_HOME: appHome, AGENTIC_REPO: repo }; // no trust seeded, no model
   const seen = {};
   const r = await runInPty({ cwd: home, env, args: ['--no-flows'], steps: [
-    { wait: 'Where should it work?', ms: 30_000 }, { sleep: 200 }, { key: 'enter' },
-    { wait: 'Quick safety check' }, { sleep: 200 }, { key: 'enter' },
+    { wait: 'Quick safety check', ms: 30_000 }, { sleep: 200 }, { key: 'enter' },
     { wait: '? for shortcuts', ms: 30_000 }, { fn: () => { seen.record = records(appHome); } }, { sleep: 1000 },
     { type: 'hello there' }, { wait: '> hello there' }, { snapshot: 'typed' }, ...quitTyped,
   ] });
-  expect(r.snapshots.typed).toContain('~ · your home folder');
+  expect(r.text).not.toContain('Where should it work?'); // picked by itself: the home folder (9 Dec 2026)
+  expect(r.snapshots.typed).toContain('> hello there');
   expect(seen.record).toHaveLength(1); // the app, its menus too, ran in a keeper (named after the folder)
   expect(r.code).toBe(0);
   expect(await until(() => records(appHome).length === 0)).toBe(true);

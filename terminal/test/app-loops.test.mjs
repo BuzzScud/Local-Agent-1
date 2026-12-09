@@ -236,7 +236,7 @@ test('/loop in the app: the Library with no loop yet, + New loop is the wizard, 
     expect(r.snapshots.library).toMatch(/Running 0 {3}Library 16/);
     expect(r.snapshots.library).toMatch(/Yours[\s\S]*\+ New loop[\s\S]*Ready-made[\s\S]*TEST {2}Watch the tests/);
     expect(r.snapshots.setup).toMatch(/esc {2}chat › ↻ New loop/);
-    expect(r.snapshots.setup).toMatch(/◉ 1 What {2}── {2}○ 2 Where {2}── {2}○ 3 How often {2}── {2}○ 4 Until {2}── {2}○ 5 Start/);
+    expect(r.snapshots.setup).toMatch(/◉ 1 What {2}── {2}○ 2 How often {2}── {2}○ 3 Until {2}── {2}○ 4 Start/); // Where is not asked (9 Dec 2026)
     expect(r.snapshots.unclear).toMatch(/"test5m" looks like two things typed together:[\s\S]{0,200}"test" and "5m"\./); // wrapped in its box
     expect(r.snapshots.unclear).toMatch(/▸ 1 {2}Run the tests, every 5m/);
     // The sentence, read into the wizard's last step; then what the board said, the footer's count, the line above the prompt.

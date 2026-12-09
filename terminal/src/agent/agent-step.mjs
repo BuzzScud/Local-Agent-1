@@ -294,15 +294,12 @@ export class StepPart {
       // Bypass permissions never asks: a new code file the request gives no place for goes to the Desktop,
       // as pages and documents do (the owner's pick, 18 Oct 2026).
       if (where?.ask && !t.whereChoice && this.mode === 'bypass') t.whereChoice = 'desktop';
+      // Not asked any more (9 Dec 2026, the owner: "when it asks where to work, can we make it automatic?"): a new
+      // code file at the top of a code project goes beside the project's own files, where its code is, and one line
+      // says so. Pages and documents still go to the Desktop (desktopDefault); a request that names a place wins.
       if (where?.ask && !t.whereChoice) {
-        const question = `Where should ${where.name} go?`;
-        const qid = `where_${Date.now()}`;
-        const q = { question, options: ['Your Desktop', `This project (${basename(this.cwd)})`], about: ['A new file on the Desktop, where your pages and documents go.', 'Beside the project\'s own files.'], typeLabel: 'Somewhere else…', typeAbout: 'Name the folder.' };
-        this.emit('tool-ask', { id: qid, name: 'Ask', label: 'Ask', arg: question });
-        const a = await this.ask({ id: qid, name: 'Ask', kind: 'where', args: q, prepared: {}, label: 'Ask', arg: question });
-        const said = String(a.text ?? a.feedback ?? '').trim();
-        t.whereChoice = /desktop/i.test(said) ? 'desktop' : said ? 'project' : 'project';
-        if (said) this.emit('tool', { id: qid, name: 'Ask', label: 'Ask', arg: question, view: { kind: 'answer', question, text: said } });
+        t.whereChoice = 'project';
+        this.emit('note', { text: `New file in this project: ${where.name} (beside its code). Say "on my Desktop" to put it there.`, tone: 'dim', fold: true });
       }
       if (where?.ask && t.whereChoice === 'desktop') where = { to: join(this.desktopDir, args.path) };
       if (where?.to) {

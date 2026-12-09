@@ -4,7 +4,7 @@ import React from 'react';
 import { render, renderToString } from 'ink';
 import { App } from './app/App.jsx';
 import { primeRows } from './app/screen.jsx';
-import { TerminalWindow, MIN_COLS, CLEAR } from './app/window.mjs';
+import { TerminalWindow, MIN_COLS } from './app/window.mjs';
 import { HOME, MODELS, DEFAULT_MODEL, macMemory, ModelServer, chooseContext, contextCheck, otherCopies, hasDraft, setup, stopIdleServers, scanServers, LINGER_SECS, modelPath, modelById, serve, SERVE_PORT, connectRemote, remoteRisk, remoteLabel, withVision, visionPath, thinkingLevel, localAuth } from '../../models/index.mjs';
 import { readLimits, modelWithLimits, OWN_ROWS, ownOf } from './app/limits.mjs';
 import { runHeadless } from './headless.mjs';
@@ -12,8 +12,7 @@ import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
 import { pickOnTerminal } from './app/pick.mjs';
 import { TrustPage, TRUST_OPTIONS } from './app/start.jsx';
-import { FolderPage } from './app/folder-page.jsx';
-import { startFolders, folderOption, folderFacts, startFolderOf } from './app/start-folder.mjs';
+import { startFolders, startFolderOf, autoStartFolder, readLastFolder, saveLastFolder } from './app/start-folder.mjs';
 
 // coding -p: a question from Agentic Coder is printed and answered on the same
 // terminal. Its choices are a menu like the app's (arrows, enter, or the
@@ -67,24 +66,6 @@ async function ensureTrusted(cwd) {
   if (pick === 0) { if (saveTrust(cwd) === false) process.stderr.write('\x1b[2mtrust.json cannot be read, so this yes holds for this start only.\x1b[0m\n'); return true; }
   process.stderr.write('\x1b[2mNothing was read here. Start coding in a folder you trust.\x1b[0m\n');
   return false;
-}
-
-// Typed in the home folder: which folder to work in, before the safety check (app/start-folder.mjs).
-// The folder picked, or null (esc: nothing started). The window is cleared first, so the page starts
-// on its top line, not under the "Last login" and prompt lines a new Terminal window opens with.
-async function pickStartFolder(folders) {
-  const width = Math.max(MIN_COLS, process.stdout.columns || 100);
-  const options = folders.map(folderOption);
-  const cards = folders.map((f) => folderFacts(f));
-  // In the middle of the window, less the two lines under it: a page as tall as the window would scroll, and
-  // each redraw (pick.mjs: up its own rows, then again) would leave a copy above.
-  const rows = Math.max(12, (process.stderr.rows || process.stdout.rows || 24) - 2);
-  const page = (i) => `${renderToString(<FolderPage width={width} rows={rows} folders={cards} selected={i} />, { columns: width })}\n\n`;
-  if (process.stderr.isTTY) process.stderr.write(CLEAR);
-  const pick = await pickOnTerminal(options, { page });
-  // The safety check, when one follows, starts on a clear window too.
-  if (pick !== null && process.stderr.isTTY) process.stderr.write(CLEAR);
-  return pick === null ? null : folders[pick].path;
 }
 
 const HELP = cliHelpText({ version: VERSION, modelName: MODELS[DEFAULT_MODEL].name, lingerMins: LINGER_SECS / 60, models: setupModels(MODELS, DEFAULT_MODEL) });
@@ -640,11 +621,14 @@ if (opts.print) {
       if (code !== null) process.exit(code);
     }
   }
-  // Typed in the home folder: which folder to work in; the safety check is then about that one.
+  // Typed in the home folder: the folder to work in, picked without asking (9 Dec 2026, the owner: "make it
+  // automatic"): the last one worked in, else the home folder. The safety check is then about that one.
   const folders = startFolders(opts);
   if (folders) {
-    const at = await pickStartFolder(folders);
-    if (at === null) process.exit(0);
+    const { path: at, why } = autoStartFolder(folders, { last: readLastFolder(HOME) });
+    const { homedir } = await import('node:os');
+    const shown = at === homedir() ? '~' : at.startsWith(`${homedir()}/`) ? `~${at.slice(homedir().length)}` : at;
+    process.stderr.write(`\x1b[2mWorking in ${shown} (${why === 'last' ? 'the folder you last worked in' : 'your home folder'}). coding --folder <path> starts somewhere else.\x1b[0m\n`);
     opts.cwd = at;
     opts.picked = true;
     process.chdir(at);
@@ -653,6 +637,8 @@ if (opts.print) {
   }
   // Step 1, before anything in the folder is read: the safety check.
   if (!(await ensureTrusted(opts.cwd))) process.exit(0);
+  // The next start from the home folder (and the Dock app's double-click) comes back here.
+  saveLastFolder(HOME, opts.cwd);
   // What the start loaded, for the start page: the notes read into the model, settings a folder
   // file set, the git state, and the conversations had here (start.jsx).
   try {

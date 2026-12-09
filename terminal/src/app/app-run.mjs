@@ -519,8 +519,17 @@ export function runPart(self) {
         return;
       }
       // /remote on: the model on another machine; nothing loads here.
-      // Its saved set-up is not where Main is (the last connect was "Just this window"): it asks where to start.
-      if (self.remoteAtStart && self.mainMoves(self.settings.remote) && self.mainNow()?.r) { self.remoteRef.current.pendingStart = true; self.setStarting(false); self.openChoice('start-where'); return; }
+      // Its saved set-up is not where Main is (the last connect was "Just this window"): it starts on Main.
+      // 9 Dec 2026, the owner: "when it asks where to work, can we make it automatic?": no question any more
+      // (Main first was its recommended answer); one line says where, and /remote moves this window alone.
+      if (self.remoteAtStart && self.mainMoves(self.settings.remote) && self.mainNow()?.r) {
+        const r = self.settings.remote ?? {};
+        self.remoteRef.current.pendingStart = true;
+        self.setStarting(false);
+        self.push({ type: 'note', text: `Started on Main (${self.mainNow()?.label ?? 'Main'}), where the other windows are, without asking. /remote → Just this window puts it on ${r.model || 'the model'} · ${remoteLabel(r)} again.`, tone: 'dim' });
+        self.applyChoice('start-where', 'main');
+        return;
+      }
       if (self.remoteAtStart) { await self.remoteFnRef.current.useRemote(self.settings.remote, { atStart: true }); return; }
       if (self.wantRef.current) { await self.loadFnRef.current(); return; }
       // The model is off: what the last window's second look would save is still asked about (no model needed).

@@ -14,7 +14,7 @@ import { HUE } from '../src/ui/theme.mjs';
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { startFolders, folderOption, folderFacts, startFolderOf } from '../src/app/start-folder.mjs';
+import { startFolders, folderOption, folderFacts, startFolderOf, autoStartFolder, readLastFolder, saveLastFolder } from '../src/app/start-folder.mjs';
 import { FolderPage } from '../src/app/folder-page.jsx';
 
 const strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
@@ -320,6 +320,20 @@ test('where to start is asked only in the home folder, with Agentic Coder\'s fol
   expect(startFolders({ cwd: home }, { home, repo: null })).toBe(null); // no repo found: nothing to pick between
   expect(startFolders({ cwd: home }, { home, repo: home })).toBe(null);
   expect(startFolders({ cwd: home }, { home, repo: '/opt/agentic-coder' }).map(folderOption)[1]).toBe('/opt/agentic-coder · Agentic Coder');
+});
+
+test('where to start is picked by itself: the last folder worked in when it is still a folder, else the first offered (home)', () => {
+  const base = mkdtempSync(join(tmpdir(), 'agentic-start-auto-'));
+  const home = join(base, 'home'), repo = join(home, 'agentic-coder'), app = join(base, 'app');
+  mkdirSync(repo, { recursive: true });
+  writeFileSync(join(home, 'notes.txt'), '');
+  const offered = startFolders({ cwd: home }, { home, repo });
+  expect(autoStartFolder(offered, { last: repo })).toEqual({ path: repo, why: 'last' });
+  expect(autoStartFolder(offered, { last: `${repo}/\n` })).toEqual({ path: repo, why: 'last' }); // as the Dock app writes it
+  for (const last of [null, '', join(home, 'gone'), join(home, 'notes.txt'), 3]) expect(autoStartFolder(offered, { last })).toEqual({ path: home, why: 'home' });
+  expect(readLastFolder(app)).toBe(null);
+  saveLastFolder(app, repo);
+  expect(readLastFolder(app)).toBe(repo);
 });
 
 test('settings.json "startFolder" (~/Desktop) is where coding starts, wherever it was typed; unset or not a folder, where it was typed', () => {

@@ -1000,14 +1000,14 @@ test('the wizard: a step at a time with the picture beside it, test5m caught, a 
   expect(frame()).toMatch(/! "test5m" looks like two things typed together:[\s\S]{0,140}"test" and "5m"\./); // wrapped in its box
   expect(frame(96, 30)).toMatch(/▸ 1 {2}Run the tests, every 5m/);
   press('1');
-  expect(D.stepOf(bd.ui.setup)).toBe('where');
+  // Where is not asked: the loop works in this window's folder (the last step's Where row changes it).
+  expect(D.stepOf(bd.ui.setup)).toBe('often');
   expect(bd.ui.setup).toMatchObject({ text: L.PRESET.test, f: { kind: 'test', every: '5m' } });
   let f = frame();
-  expect(f).toMatch(/✓ 1 What {2}── {2}◉ 2 Where {2}── {2}○ 3 How often/);
-  expect(f).toMatch(/Where should it work\?/);
+  expect(f).toMatch(/✓ 1 What {2}── {2}◉ 2 How often {2}── {2}○ 3 Until/);
+  expect(f).not.toMatch(/Where should it work\?/);
   expect(f).toMatch(/Your loop[\s\S]*“Run the tests\. Say which fail and why/);
   expect(f).toMatch(/1 RUN[\s\S]*2 READ[\s\S]*3 FIND[\s\S]*4 TELL/);
-  press('enter');
   expect(frame()).toMatch(/How often should it run\?/);
   expect(frame()).toMatch(/▸ every 5 minutes/);
   press('enter');
@@ -1052,7 +1052,7 @@ test('the wizard: a step at a time with the picture beside it, test5m caught, a 
   press(...'/loop check', 'enter');
   expect(bd.ui.setup.unclear.why).toMatch(/"check" is one word/);
   press('2');
-  expect(D.stepOf(bd.ui.setup)).toBe('where');
+  expect(D.stepOf(bd.ui.setup)).toBe('often');
   expect(bd.ui.setup.text).toBe('check');
   press('esc');
   expect(bd.ui.view).toBe('main');
@@ -1089,7 +1089,7 @@ test.skipIf(needs('pictures', media.mediaTool))('the wizard: a screenshot droppe
   expect(su.text).toBe('monitor the session ');
   B.handlePaste(bd, `${copy}`);
   expect(su.text).toBe('monitor the session [Image #2]');
-  press('enter', 'enter', 'enter', 'enter');
+  press('enter', 'enter', 'enter'); // What, How often, Until (Where is not asked)
   expect(D.stepOf(bd.ui.setup)).toBe('start');
   press('enter');
   const add = sent.pop();
@@ -1134,7 +1134,7 @@ test('the wizard: a web loop has its own address box at step 1, asked for before
   expect(D.kindOfSetup(su)).toBe('web');
   expect(D.setupFields(su, bd.state).message).toBe('tell me what is new — the page to watch: https://bun.sh/blog');
   expect(frame()).toMatch(/“tell me what is new — the page to watch:[\s\S]{0,140}bun\.sh\/blog”/);
-  press('enter', 'enter', 'enter', 'enter');
+  press('enter', 'enter', 'enter'); // What, How often, Until (Where is not asked)
   expect(D.stepOf(su)).toBe('start');
   press('enter');
   const add = sent.pop();

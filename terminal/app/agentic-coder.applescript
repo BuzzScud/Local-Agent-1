@@ -4,17 +4,11 @@
 -- Built by app/make-app.sh.
 
 on run
+	-- No folder dialog (9 Dec 2026, the owner: "make it automatic"): the folder last worked in, else the Desktop.
+	-- Another folder: drop it on the icon, or "Open another folder…" in the window.
 	if not installed() then return
-	set startAt to path to desktop folder
-	try
-		if startAt is missing value then
-			set f to choose folder with prompt "Open Agentic Coder in which project folder?"
-		else
-			set f to choose folder with prompt "Open Agentic Coder in which project folder?" default location startAt
-		end if
-	on error number -128
-		return -- cancelled
-	end try
+	set f to lastFolder()
+	if f is missing value then set f to path to desktop folder
 	launchIn(POSIX path of f)
 end run
 

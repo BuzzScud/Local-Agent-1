@@ -372,7 +372,10 @@ export function remotePart(self) {
     followSaved(self.settings);
     const r = remotesOf(self.settings)[source];
     if (!readyRemote(r)) { openRemoteForm({ source, ask: source === 'claude' || source === 'hearth' ? 'key' : 'address' }); return; }
-    if (self.remoteRef.current.on && self.remoteRef.current.conn && sourceOf(self.settings.remote) === source) { self.push({ type: 'note', text: `Already on ${sourceWord(source)} (${remoteLabel(self.settings.remote)}).`, tone: 'dim' }); return; }
+    // "Already on" is about this window's own service (windowRemote), not the saved one: a window that started on Main
+    // while the saved set-up points elsewhere (9 Dec 2026: the start no longer asks) still moves there.
+    const here = windowRemote(self);
+    if (self.remoteRef.current.on && self.remoteRef.current.conn && sourceOf(here) === source) { self.push({ type: 'note', text: `Already on ${sourceWord(source)} (${remoteLabel(here)}).`, tone: 'dim' }); return; }
     self.settings.remote = saveUse(r, true).remote;
     useRemote(self.settings.remote);
   };

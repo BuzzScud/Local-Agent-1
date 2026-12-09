@@ -432,7 +432,9 @@ export const TEMPLATES = [
 ];
 const MODE_NOTE = { ask: 'asks before each change', edits: 'edits without asking, asks before commands', auto: 'Auto decides what to ask', plan: 'plans only, changes nothing', bypass: 'never asks' };
 const STEP_NAME = { what: 'What', where: 'Where', often: 'How often', stop: 'Until', start: 'Start' };
-export const wizardSteps = (su) => ['what', ...(su.id ? [] : ['where']), 'often', 'stop', 'start'];
+// Where is not asked (9 Dec 2026, the owner: "when it asks where to work, can we make it automatic?"): a new
+// loop works in this window's folder (places[0]); the last step's Where row still changes it.
+export const wizardSteps = () => ['what', 'often', 'stop', 'start'];
 export const stepOf = (su) => wizardSteps(su)[Math.min(su.step ?? 0, wizardSteps(su).length - 1)];
 export const MORE_ROWS = ['mode', 'cap', 'steps', 'ask'];
 // The page a web loop watches (10 Oct 2026, the owner: "add a seperate adress for the web page it

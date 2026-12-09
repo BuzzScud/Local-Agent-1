@@ -1,12 +1,12 @@
 // Where to start (2 Oct 2026, the owner's ask). `coding` typed in the home folder, where a new
-// Terminal window opens, first asks which folder to work in: the home folder or Agentic
-// Coder's own (the repo the launcher passes). From the home folder a run once guessed a
+// Terminal window opens, first asked which folder to work in: the home folder or Agentic
+// Coder's own (the repo the launcher passes); since 9 Dec 2026 it picks by itself (autoStartFolder). From the home folder a run once guessed a
 // notes.txt, and Read found one seven folders down in a test project. Typed anywhere else,
 // or with -c, --resume or --folder, nothing is asked. The safety check then asks about the
 // folder picked (cli.jsx), and a restart after /update comes back to it (--folder).
-import { realpathSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { findRepo } from './update.mjs';
 import { listSessions } from './store.mjs';
 import { isTrusted } from './trust.mjs';
@@ -48,3 +48,17 @@ export function folderFacts(f, { sessions = listSessions, trusted = isTrusted } 
 
 // A row of the menu: the folder as you would type it, then what it is.
 export const folderOption = (f) => `${f.shown} · ${f.what}`;
+
+// Not asked any more (9 Dec 2026, the owner: "when it asks where to work, can we make it automatic?"): it starts in
+// the folder you last worked in (last-folder in the app's folder: written at each start, and by the Dock app), when
+// that is still a folder; else the first one offered, your home folder (the question's own first answer).
+// { path, why }: why is 'last' or 'home', for the line that says where it started.
+export function autoStartFolder(folders, { last = null } = {}) {
+  const at = typeof last === 'string' ? last.trim().replace(/(.)\/+$/, '$1') : '';
+  try { if (at && statSync(at).isDirectory()) return { path: at, why: 'last' }; } catch {}
+  return { path: folders[0].path, why: 'home' };
+}
+// The last folder worked in: the Dock app's double-click opens it too (app/agentic-coder.applescript).
+export const lastFolderFile = (appHome) => join(appHome, 'last-folder');
+export function readLastFolder(appHome) { try { return readFileSync(lastFolderFile(appHome), 'utf8').trim() || null; } catch { return null; } }
+export function saveLastFolder(appHome, at) { try { mkdirSync(appHome, { recursive: true }); writeFileSync(lastFolderFile(appHome), at); } catch {} }

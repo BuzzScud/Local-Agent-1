@@ -136,7 +136,7 @@ test('/remote in a second window, "Just this window": that window moves, the fir
   const settingsNow = JSON.parse(readFileSync(join(base, 'home', 'settings.json'), 'utf8'));
   const profilesNow = JSON.parse(readFileSync(join(base, 'home', 'profiles.json'), 'utf8'));
   const third = await runInPty({ cwd, env: e, args: ['--no-flows', '--mode', 'bypass'], timeoutMs: 60_000, steps: [
-    { wait: /Where should this window start\?|(on the Claude API|on \S+), \d+ ms|answered in \d+ ms/, ms: 25_000 }, { sleep: 600 }, { snapshot: 'three' },
+    { wait: /Where should this window start\?|(on the Claude API|on \S+), \d+ ms|answered in \d+ ms/, ms: 25_000 }, { sleep: 1500 }, { snapshot: 'three' },
     ...quit,
   ] });
   const toService = svc.chats().filter((b) => JSON.stringify(b.messages ?? '').includes('hello from')).map((b) => JSON.stringify(b.messages).includes('hello from one') ? 'one' : 'two');
@@ -149,8 +149,9 @@ test('/remote in a second window, "Just this window": that window moves, the fir
   expect(footer(second.snapshots.two)).toMatch(/● this window · coder:30b on /);
   expect(Object.keys(settingsNow.remotes).sort()).toEqual(['claude', 'openai']);
   expect(profilesNow.profiles.Main.model).toBe('claude-opus-5-5');
-  // The second window's pick is the saved set-up for the next start, not Main: a new window asks, Main first.
-  expect(third.snapshots.three).toContain('Where should this window start?');
-  expect(third.snapshots.three).toMatch(/❯ 1\. On Main: claude-opus-5-5 · Claude API\s+\(recommended\)/);
-  expect(third.snapshots.three).toContain('2. Just this window on coder:30b');
+  // The second window's pick is the saved set-up for the next start, not Main: a new window starts on Main
+  // without asking (9 Dec 2026, "make it automatic") and says so in one line.
+  expect(third.snapshots.three).not.toContain('Where should this window start?');
+  expect(third.snapshots.three.replace(/\s+/g, ' ')).toMatch(/Started on Main \(claude-opus-5-5 · Claude API\), where the other windows are, without asking\. \/remote → Just this window puts it on coder:30b/);
+  expect(footer(third.snapshots.three)).toContain('● Main · claude-opus-5-5');
 }, T * 3);
