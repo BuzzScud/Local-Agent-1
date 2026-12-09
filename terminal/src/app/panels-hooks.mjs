@@ -1,5 +1,6 @@
 // The window's panels, /hooks: your own hooks and the app's checks (app-panels.mjs puts the parts together).
 // Moved from app-panels.mjs word for word; a name from another part is read through own.
+import { askLineFor } from './app-agent.mjs';
 import { permissionOptions } from './permission-options.mjs';
 import { hooksEnv, changeHooks } from '../agent/way.mjs';
 import { writeUserHooks, eventOf, answerProjectHooks } from '../agent/user-hooks.mjs';
@@ -95,7 +96,12 @@ export function panelsHooks(self, own) {
     const p = self.agent.userHooks?.project;
     if (!p?.list.length || self.S.current.perm) return;
     const req = { name: 'HooksProject', args: {}, changed: p.changed, running: p.answer === 'yes', hooks: p.list.map((h) => ({ when: eventOf(h.event)?.label ?? h.event, for: eventOf(h.event)?.tool ? h.matcher || 'every step' : '', command: h.command })) };
-    self.setPerm({ req, selected: 0, options: permissionOptions(req, null), offer: null, resolve: ({ choice }) => {
+    // through the one line of questions (app-agent.mjs askLineFor), so a question of the model's never takes its place
+    const line = askLineFor(self.setPerm);
+    const entry = { req, selected: 0, options: permissionOptions(req, null), offer: null };
+    entry.resolve = (answer) => { if (line.open === entry) line.open = null; answered(answer); line.next(); };
+    line.push(entry);
+    function answered({ choice }) {
       if (choice === 'yes') answerProjectHooks(self.agent.cwd, p.print, 'yes');
       else if (choice === 'never') answerProjectHooks(self.agent.cwd, p.print, 'never');
       else if (choice === 'stop') answerProjectHooks(self.agent.cwd, p.print, null);
@@ -103,7 +109,7 @@ export function panelsHooks(self, own) {
       const said = { yes: "This project's hooks run from the next step on. /hooks lists them.", never: "This project's hooks will not run. /hooks can change that.", stop: "This project's hooks stopped; asked again next time." }[choice];
       if (said) self.push({ type: 'note', text: said, tone: 'dim' });
       self.setPicker((x) => (x?.kind === 'hooks' ? hooksList({ index: x.index }) : x));
-    } });
+    }
   };
   return { hooksList, keepHooks, runHookTest, saveHookForm, hooksKeys, askHooksProject };
 }

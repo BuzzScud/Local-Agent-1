@@ -53,6 +53,7 @@ export function helpersOf(list) {
 }
 
 const SEND_MS = 33; // at most 30 states a second; a burst of redraws is sent as the last of them
+const REDIAL_MS = Number(process.env.AGENTIC_WINDOW_REDIAL_MS) || 250, REDIAL_MAX_MS = 5000, PENDING_MAX = 200;
 
 // key: the window server's word for its own app (AGENTIC_WINDOW_KEY), said first, so the window listens to this app only.
 export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process.env.AGENTIC_WINDOW_KEY) {
@@ -77,12 +78,30 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
   let sideOf = { items: null, files: [], todos: [] };
   let sentOrder = '';
   const pendingWrites = [];
-  const send = (msg) => { const line = `${JSON.stringify(msg)}\n`; if (open) sock.write(line); else pendingWrites.push(line); };
-  try {
-    sock = connect(path);
-    sock.setEncoding('utf8');
-    sock.on('connect', () => { open = true; sock.write(`${JSON.stringify({ t: 'hi', key: key ?? '' })}\n`); for (const l of pendingWrites.splice(0)) sock.write(l); });
-    sock.on('data', (d) => {
+  // While the link is down only the newest state is worth sending when it is back (each state carries what changed
+  // since the one before, so the caches are emptied then and the whole screen goes again): what waits is kept short.
+  const send = (msg) => { const line = `${JSON.stringify(msg)}\n`; if (open) sock.write(line); else if (msg?.t !== 'state') { pendingWrites.push(line); if (pendingWrites.length > PENDING_MAX) pendingWrites.shift(); } };
+  // The link to the window comes back by itself (9 Dec 2026, the owner: the question box "looks frozen" after a while
+  // away). Before, a link that closed stayed closed: every redraw after it waited in pendingWrites for ever and the
+  // window kept showing its last picture, a question box that took no answer among it. Now it is dialled again
+  // (REDIAL_MS, longer each time up to REDIAL_MAX_MS), says hi again, and the whole screen is sent anew.
+  let tries = 0, redial = null, closed = false;
+  function fresh() { sentItems.clear(); sentSteps.clear(); sentOrder = ''; lastPrinted = null; }
+  function dial() {
+    redial = null;
+    let s;
+    try { s = connect(path); } catch { again(); return; }
+    sock = s;
+    s.setEncoding('utf8');
+    s.on('connect', () => {
+      if (s !== sock) return;
+      open = true; tries = 0; inbox = '';
+      s.write(`${JSON.stringify({ t: 'hi', key: key ?? '' })}\n`);
+      for (const l of pendingWrites.splice(0)) s.write(l);
+      if (last) { fresh(); publish(last, self); }
+    });
+    s.on('data', (d) => {
+      if (s !== sock) return;
       inbox += d;
       let i;
       while ((i = inbox.indexOf('\n')) >= 0) {
@@ -90,9 +109,17 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
         try { act(JSON.parse(line)); } catch { /* a line the app cannot read */ }
       }
     });
-    sock.on('error', () => { open = false; });
-    sock.on('close', () => { open = false; });
-  } catch { return null; }
+    s.on('error', () => { if (s === sock) open = false; });
+    s.on('close', () => { if (s !== sock) return; open = false; again(); });
+  }
+  function again() {
+    if (closed || redial) return;
+    const ms = Math.min(REDIAL_MAX_MS, REDIAL_MS * 2 ** Math.min(tries++, 6));
+    redial = setTimeout(dial, ms);
+    redial.unref?.();
+  }
+  dial();
+  if (!sock) return null;
 
   // The window's clicks that are not keys: a task row or one of its rows opened, the mode picked, a conversation
   // resumed. Everything else the window does goes as keys.
@@ -115,6 +142,9 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
     else if (typeof m.do === 'string' && m.do.startsWith('conn-')) self.connectionsAct?.(m);
     // the ctx pop-up's sizes (panels-context.mjs setContextWindow)
     else if (m.do === 'ctx-set' && Number(m.n) > 0) self.setContextWindow?.(Number(m.n));
+    // A click on a question's row or tab (9 Dec 2026): what was clicked, worked out against the question as it is now
+    // (keys-pickers.mjs permPick), never ↑/↓ counted from the window's last screen.
+    else if (m.do === 'pick') self.permPick?.(m);
     // the workbench's review, undo and commit message (bridge-wb.mjs), answered as { t: 'wbx-ai', id }
     else if (typeof m.do === 'string' && m.do.startsWith('wb-')) wbAct(self, m, send);
   }
@@ -170,7 +200,7 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
     if (live.served && live.served !== servedLast.s) servedLast = { s: live.served, name: app.modelName };
     const served = servedLast.s && servedLast.name === app.modelName && !app.modelOff ? servedLast.s : null;
     const perm = app.perm ? {
-      name: app.perm.req?.name, kind: app.perm.req?.kind, title: app.perm.req?.title, helper: app.perm.req?.helper ?? null,
+      id: app.perm.req?.id ?? null, name: app.perm.req?.name, kind: app.perm.req?.kind, title: app.perm.req?.title, helper: app.perm.req?.helper ?? null,
       command: app.perm.req?.args?.command ?? null, path: app.perm.req?.prepared?.rel ?? null, created: Boolean(app.perm.req?.prepared?.created),
       hunk: (app.perm.req?.prepared?.hunk ?? []).slice(0, 80), rule: app.perm.req?.rule ?? null, autoReason: app.perm.req?.autoReason ?? null, outside: app.perm.req?.outside ?? null,
       options: (app.perm.options ?? []).map((o) => o?.label ?? String(o)), selected: app.perm.selected ?? 0, ask: Boolean(app.perm.ask),
@@ -262,7 +292,7 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       } catch (e) { send({ t: 'error', text: String(e?.stack ?? e).slice(0, 2000) }); }
     }, SEND_MS);
   }
-  return { publish, close: () => { try { sock.end(); } catch {} } };
+  return { publish, close: () => { closed = true; clearTimeout(redial); try { sock.end(); } catch {} }, get open() { return open; } };
 }
 
 // The Claude API's usage for the title bar's pill beside the model (12 Oct 2026): the footer's words ("$43.16 left",

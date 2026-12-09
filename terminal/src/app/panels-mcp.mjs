@@ -1,5 +1,6 @@
 // The window's panels, /mcp: the servers, their keys, and their news (app-panels.mjs puts the parts together).
 // Moved from app-panels.mjs word for word; a name from another part is read through own.
+import { askLineFor } from './app-agent.mjs';
 import { join } from 'node:path';
 import { permissionOptions } from './permission-options.mjs';
 import { pasteField, editField } from './remote-form.mjs';
@@ -173,12 +174,17 @@ export function panelsMcp(self, own) {
   const askMcpProject = (project) => {
     if (!project?.servers.length || self.S.current.perm) return;
     const req = { name: 'McpProject', args: {}, changed: project.changed, servers: project.servers.map((s) => ({ name: s.name, line: s.runs === 'command' ? commandLine(s) : s.url, where: mcpWhere(s) })) };
-    self.setPerm({ req, selected: 0, options: permissionOptions(req, null), offer: null, resolve: ({ choice }) => {
+    // through the one line of questions (app-agent.mjs askLineFor), so a question of the model's never takes its place
+    const line = askLineFor(self.setPerm);
+    const entry = { req, selected: 0, options: permissionOptions(req, null), offer: null };
+    entry.resolve = (answer) => { if (line.open === entry) line.open = null; answered(answer); line.next(); };
+    line.push(entry);
+    function answered({ choice }) {
       if (choice === 'yes') { answerProject(self.agent.cwd, project.print, 'yes'); applyMcp(); self.push({ type: 'note', text: `This project's MCP server${project.servers.length === 1 ? '' : 's'} (${project.servers.map((s) => s.name).join(', ')}) may start. Each tool still asks before its first use; /mcp lists them.`, tone: 'dim' }); }
       else if (choice === 'never') { answerProject(self.agent.cwd, project.print, 'never'); self.push({ type: 'note', text: "This project's MCP servers will not be started. /mcp can change that.", tone: 'dim' }); }
       else self.push({ type: 'note', text: "This project's MCP servers are not started. /mcp shows them when you want to look.", tone: 'dim' });
       self.setPicker((p) => (p?.kind === 'mcp' ? mcpList({ index: p.index }) : p));
-    } });
+    }
   };
   // The hub's news: a server that stopped or would not start, and one that changed its tools (the
   // conversation keeps the list it started with: agent.mjs mcpTake).

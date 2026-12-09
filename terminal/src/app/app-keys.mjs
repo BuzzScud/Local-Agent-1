@@ -330,7 +330,8 @@ export function keysPart(self) {
       if (!ac.signal.aborted) self.push({ type: 'note', text: `Second opinion: ${e.message}`, tone: 'error' });
     } finally { self.setLive(IDLE); }
   };
-  const { permKeys, btwKeys, serviceKeys, modelKeys, formKeys, limitsKeys, choiceKeys, rewindKeys } = pickerKeysPart(self);
+  const { permKeys, permPick, btwKeys, serviceKeys, modelKeys, formKeys, limitsKeys, choiceKeys, rewindKeys } = pickerKeysPart(self);
+  self.permPick = permPick; // the window's click on a question (bridge.mjs act 'pick')
   const onKey = (ch, key) => {
     // Leaving (quit, /update's restart): no key does anything more, so a second ctrl+c or ctrl+d never quits twice.
     if (self.quittingRef.current) return;

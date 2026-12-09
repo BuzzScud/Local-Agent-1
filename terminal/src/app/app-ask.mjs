@@ -114,6 +114,20 @@ export function askKey(req, box, ch, key) {
   return { box };
 }
 
+// A click on a row in the window (9 Dec 2026, the owner: "clicks did nothing"): the question and the row it was on, not
+// keys. Before, the window turned a click into ↑/↓ counted from the last screen it had, then enter; with an old screen
+// the count was wrong and the click picked another row, or nothing. Now the box is put on that question and row as it
+// stands here, then that row does what enter (or space, for a question that takes several) does there. The row you type into is
+// only gone to: what you type next goes in it.
+export function askClick(req, box, { at, row } = {}) {
+  const tab = box.tabs[at];
+  if (!tab || !Number.isInteger(row) || row < 0 || row >= tab.options.length) return { box };
+  const on = { ...box, at, tabs: box.tabs.map((x, i) => (i === at ? { ...x, selected: row } : x)) };
+  if (tab.options[row].choice === 'type') return { box: on };
+  // a question that takes several: the click ticks (as space); else the click is the answer (as enter on that row)
+  return tab.ticks && tab.q?.several ? askKey(req, on, ' ', {}) : askKey(req, on, '', { return: true });
+}
+
 // A paste goes into the row you type into (one line), wherever you are in the question.
 export function askPaste(box, text) {
   const t = box.tabs[box.at];

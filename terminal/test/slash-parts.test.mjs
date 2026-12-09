@@ -55,7 +55,7 @@ test('the panels put together give the App every name it had, each a function', 
 test("onKey's panel keys are one function each", async () => {
   const { pickerKeysPart } = await import(join(app, 'keys-pickers.mjs'));
   const k = pickerKeysPart({});
-  expect(Object.keys(k)).toEqual(['permKeys', 'btwKeys', 'serviceKeys', 'modelKeys', 'formKeys', 'limitsKeys', 'choiceKeys', 'rewindKeys']);
+  expect(Object.keys(k)).toEqual(['permKeys', 'permPick', 'btwKeys', 'serviceKeys', 'modelKeys', 'formKeys', 'limitsKeys', 'choiceKeys', 'rewindKeys']);
 });
 
 // The audit of 18 Nov 2026: a command that threw was a rejected promise nobody waited for (the prompt, the / menu,

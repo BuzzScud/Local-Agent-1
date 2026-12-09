@@ -2,6 +2,7 @@
 // updating, a side question, a shell line, the doctor, /agents and /loop's board.
 // The functions are the App's own, moved here word for word: the App's names (and App.jsx's) are read through
 // self, which App makes at each render, so a function sees the values of the render that made it.
+import { askLineFor } from './app-agent.mjs';
 import { existsSync, statfsSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -317,6 +318,7 @@ export function runPart(self) {
         const session = self.sessionTokens.current;
         self.setLive(IDLE);
         self.setPerm(null);
+        askLineFor(self.setPerm).cleared();
         self.answerRef.current = null;
         self.setAnswerWait(false);
         // The turn's end line closes the rail: how it ended, its time and counts ("╰─ ⠿ Worked for
@@ -755,6 +757,7 @@ export function runPart(self) {
 
   const interruptFn = () => {
     self.abortRef.current?.abort();
+    askLineFor(self.setPerm).drop();
     const p = self.S.current.perm;
     if (p) { p.resolve({ choice: 'no' }); self.setPerm(null); }
     if (self.answerRef.current) { self.answerRef.current({ choice: 'no' }); self.answerRef.current = null; self.setAnswerWait(false); }

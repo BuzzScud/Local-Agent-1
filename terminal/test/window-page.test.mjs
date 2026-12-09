@@ -533,17 +533,27 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the model\'s questi
     expect(await p.js(`[...document.querySelectorAll('.aopt .lb')].map((e) => e.textContent)`)).toEqual(['Hard to follow', 'Too cluttered', 'Changes hard to read']);
     expect(await p.js(`document.querySelector('.aopt .ab').textContent`)).toBe('Steps blur together');
     expect(await p.js(`document.querySelector('.aopt.on').dataset.aopt`)).toBe('2');
-    // A click on the first choice: up twice from row 2, then Enter
+    // A click names the question and the row (9 Dec 2026, the owner: "clicks did nothing"): before, it was ↑/↓ counted
+    // from this window's last screen, then Enter, and an old screen made the count wrong. No keys go now.
+    const picks = () => p.got().filter((m) => m.from === 'socket' && m.t === 'act' && m.do === 'pick').map(({ at: a, row, tab }) => ({ at: a, row, tab }));
     await p.click('[data-aopt="0"]');
-    expect(keysSent()).toBe('\x1b[A\x1b[A\r');
-    // The box on the third question (several may be ticked): a click ticks, a tab goes to its question
+    expect(picks()).toEqual([{ at: 0, row: 0, tab: undefined }]);
+    // The box on the third question (several may be ticked): a click names that row, a tab its question
     box = { ...box, at: 2 };
     await p.say(ask(box));
     expect(await p.js(`[...document.querySelectorAll('.aopt .mk')].map((e) => e.textContent)`)).toEqual(['☐', '☐', '✎']);
     await p.click('[data-aopt="1"]');
-    expect(keysSent()).toBe('\x1b[A\x1b[A\r\x1b[B ');
     await p.click('[data-atab="0"]');
-    expect(keysSent()).toBe('\x1b[A\x1b[A\r\x1b[B \x1b[Z\x1b[Z');
+    expect(picks().slice(1)).toEqual([{ at: 2, row: 1, tab: undefined }, { at: undefined, row: undefined, tab: 0 }]);
+    expect(keysSent()).toBe('');
+    // The link to the app drops (the Mac slept): a click is held with a bar saying so, and sent when the link is back
+    await p.js(`(ws.onclose = null, ws.close(), S.down = true, downBar(), setTimeout(connect, 700), true)`);
+    await Bun.sleep(100);
+    await p.click('[data-aopt="0"]');
+    expect(await p.js(`document.getElementById('downbar')?.textContent ?? null`)).toBe('Reconnecting… your answer goes the moment it is back');
+    for (let i = 0; i < 40 && picks().length < 4; i++) await Bun.sleep(50);
+    expect(picks()[3]).toEqual({ at: 2, row: 0, tab: undefined });
+    expect(await p.js(`document.getElementById('downbar')`)).toBeNull();
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);

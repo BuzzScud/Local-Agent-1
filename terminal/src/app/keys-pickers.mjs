@@ -15,22 +15,41 @@ import { sendToMain } from '../agent/btw.mjs';
 import { shownLimits, moveLimit, defaultLevelId, defaultLimits } from './limits.mjs';
 import { startTuneTest } from './tune-cmd.mjs';
 import { pick } from './app-common.mjs';
-import { askKey, askState } from './app-ask.mjs';
+import { askClick, askKey, askState } from './app-ask.mjs';
 
 export function pickerKeysPart(self) {
+  const askDone = (p, box, r) => {
+    if (r.flash) self.flash(r.flash, 2500);
+    if (r.done) {
+      self.setPerm(null);
+      p.resolve(r.done);
+      if (r.done.choice === 'no' || r.done.stopped) self.setPlaceholder('Tell Agentic Coder what to do instead');
+    } else if (r.box !== box) self.setPerm({ ...p, ask: r.box });
+  };
+  // The window's click on a question (bridge.mjs act 'pick'), against the question open now: { id } names the request it
+  // was drawn for, so a click on a box that has since closed (or been answered from the terminal) does nothing.
+  // Ask: { at, row } (app-ask.mjs askClick); a permission: { row }, its choice, as its number key does.
+  const permPick = (m) => {
+    const p = self.S.current.perm;
+    if (!p || (m.id != null && String(m.id) !== String(p.req.id ?? ''))) return false;
+    if (p.req.name === 'Ask') {
+      const box = p.ask ?? askState(p.req);
+      if (m.tab != null) { const at = Math.max(0, Math.min(box.tabs.length > 1 ? box.tabs.length : 0, Number(m.tab))); if (at !== box.at) self.setPerm({ ...p, ask: { ...box, at } }); return true; }
+      askDone(p, box, askClick(p.req, box, { at: Number(m.at ?? box.at), row: Number(m.row) }));
+      return true;
+    }
+    const row = Number(m.row);
+    if (!Number.isInteger(row) || row < 0 || row >= p.options.length) return false;
+    permKeys(self.S.current, String(row + 1), {});
+    return true;
+  };
   const permKeys = (cur, ch, key) => {
     const p = cur.perm;
     // Agentic Coder's question: the box's own keys (app-ask.mjs): tabs, ticks, the row you type into.
     if (p.req.name === 'Ask') {
       if (key.ctrl && ch === 'c') { self.interrupt(); return; }
       const box = p.ask ?? askState(p.req);
-      const r = askKey(p.req, box, ch, key);
-      if (r.flash) self.flash(r.flash, 2500);
-      if (r.done) {
-        self.setPerm(null);
-        p.resolve(r.done);
-        if (r.done.choice === 'no' || r.done.stopped) self.setPlaceholder('Tell Agentic Coder what to do instead');
-      } else if (r.box !== box) self.setPerm({ ...p, ask: r.box });
+      askDone(p, box, askKey(p.req, box, ch, key));
       return;
     }
     const n = p.options.length;
@@ -288,5 +307,5 @@ export function pickerKeysPart(self) {
     else if (key.ctrl && ch === 'c') self.setPicker(null);
     return;
   };
-  return { permKeys, btwKeys, serviceKeys, modelKeys, formKeys, limitsKeys, choiceKeys, rewindKeys };
+  return { permKeys, permPick, btwKeys, serviceKeys, modelKeys, formKeys, limitsKeys, choiceKeys, rewindKeys };
 }

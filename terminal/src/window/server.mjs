@@ -189,6 +189,8 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
             let m; try { m = JSON.parse(l); } catch { m = null; }
             if (m?.t !== 'hi' || !sameKey(m.key, appKey)) { s.end(); return; }
             s.data.app = true; run.appSock = s; st.items = {}; st.order = []; st.steps = {}; st.last = null;
+            // clicks that came while the app's link was down (bridge.mjs dials again), sent now it is back
+            for (const l of (run.heldActs ?? []).splice(0)) s.write(l);
             if (run === active) sendAll({ t: 'reset' });
           }
         },
@@ -328,7 +330,8 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
         else if (m.t === 'drop' && Array.isArray(m.paths) && dropText(m.paths)) run?.proc.terminal.write(`\x1b[200~${dropText(m.paths)}\x1b[201~`);
         // every run takes the window's size, so a tab shown later is drawn for it
         else if (m.t === 'resize') { const c = clamp(m.cols, 80, 320), r = clamp(m.rows, 24, 140); for (const x of runs.values()) if (c !== x.vt.cols || r !== x.vt.rows) { try { x.proc.terminal.resize(c, r); } catch {} x.vt.resize(c, r); } }
-        else if (m.t === 'act') run?.appSock?.write(`${JSON.stringify(m)}\n`);
+        // A click while the app's link is down is kept for it (9 Dec 2026: before, it was dropped without a word).
+        else if (m.t === 'act' && run) { const l = `${JSON.stringify(m)}\n`; if (run.appSock) run.appSock.write(l); else { (run.heldActs ??= []).push(l); if (run.heldActs.length > 50) run.heldActs.shift(); } }
         else if (m.t === 'screen') { ws.data.screen = Boolean(m.on); if (m.on) run?.pushScreen(); }
         // The tab strip: a new conversation (or a saved one, resume), another shown, one closed (it saves, then ends).
         else if (m.t === 'tab') {

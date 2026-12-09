@@ -575,9 +575,25 @@ function connect() {
     else if (typeof m.t === 'string' && m.t.startsWith('wbx-')) window.WBHOST?.on(m);
     else if (m.t === 'error') console.error('bridge:', m.text);
   };
-  ws.onclose = () => { if (!S.gone) setTimeout(connect, 500); };
+  ws.onopen = () => { S.down = false; downBar(); for (const m of S.held.splice(0)) ws.send(JSON.stringify(m)); };
+  ws.onclose = () => { if (S.gone) return; S.down = true; downBar(); setTimeout(connect, 500); };
 }
-const send = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+// While the link to the app is down (the Mac slept, the window sat in the background), what you click or type is held
+// and sent the moment it is back, with a bar saying so (9 Dec 2026, the owner: "clicks did nothing"; their pick "Hold it
+// and send"). Before, it went nowhere and nothing said so. Only the newest 200 are held; a resize needs no holding.
+S.held = []; S.down = false;
+const send = (m) => {
+  if (ws?.readyState === 1) { ws.send(JSON.stringify(m)); return; }
+  if (S.alone || S.gone || m?.t === 'resize' || m?.t === 'screen') return;
+  S.held.push(m); if (S.held.length > 200) S.held.shift();
+  S.down = true; downBar();
+};
+function downBar() {
+  let el = document.getElementById('downbar');
+  if (!S.down) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'downbar'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99;padding:6px 14px;border-radius:999px;font:13px var(--sans,system-ui);background:var(--warn,#c98a00);color:#111;box-shadow:0 2px 10px rgba(0,0,0,.25)'; document.body.append(el); }
+  el.textContent = S.held.length ? 'Reconnecting… your ' + (S.held.some((m) => m.t === 'act') ? 'answer goes' : 'typing goes') + ' the moment it is back' : 'Reconnecting to Agentic Coder…';
+}
 let screenWanted = null;
 function wantScreen() { const w = !S.last; if (w !== screenWanted) { screenWanted = w; send({ t: 'screen', on: w }); } }
 const keys = (data) => send({ t: 'keys', data });
@@ -1634,10 +1650,12 @@ document.addEventListener('click', (e) => {
   const row = t.closest('[data-row]'); if (row) { const k = row.dataset.row; openRows.has(k) ? openRows.delete(k) : openRows.add(k); rowsVer++; render(); return; }
   if (act === 'latest') { const c = document.getElementById('convo'); if (c) c.scrollTop = c.scrollHeight; backButton(); return; }
   const box = S.last?.perm?.box, at = box?.tabs[box.at];
-  const aopt = t.closest('[data-aopt]'); if (aopt && at) { const i = Number(aopt.dataset.aopt), o = at.options[i]; if (!o) return; moveThen(i - at.selected, o.type ? '' : at.several ? ' ' : '\r'); return; }
-  const atab = t.closest('[data-atab]'); if (atab && box) { const d = Number(atab.dataset.atab) - box.at; pressAll(Array(Math.abs(d)).fill(d > 0 ? '\t' : '\x1b[Z')); return; }
+  // A click names the question and the row (keys-pickers.mjs permPick), never ↑/↓ counted from this window's last screen.
+  const pid = S.last?.perm?.id ?? null;
+  const aopt = t.closest('[data-aopt]'); if (aopt && at) { const i = Number(aopt.dataset.aopt); if (!at.options[i]) return; send({ t: 'act', do: 'pick', id: pid, at: box.at, row: i }); return; }
+  const atab = t.closest('[data-atab]'); if (atab && box) { send({ t: 'act', do: 'pick', id: pid, tab: Number(atab.dataset.atab) }); return; }
   const akey = t.closest('[data-akey]')?.dataset.akey; if (akey && box) { pressAll([akey === 'next' ? '\r' : akey === 'back' ? '\x1b[Z' : '\x1b']); return; }
-  const opt = t.closest('[data-opt]'); if (opt && S.last?.perm) { moveThen(Number(opt.dataset.opt) - S.last.perm.selected, '\r'); return; }
+  const opt = t.closest('[data-opt]'); if (opt && S.last?.perm) { send({ t: 'act', do: 'pick', id: pid, row: Number(opt.dataset.opt) }); return; }
   const pr = t.closest('[data-prow]'); if (pr && S.last?.panel) { const ch = panelChoices(S.last.panel.rows), to = ch ? ch.rows.indexOf(Number(pr.dataset.prow)) : -1; if (to < 0) return; const d = to - ch.rows.indexOf(ch.at); if (d === 0) keys('\r'); else moveThen(d, ''); return; }
   const mi = t.closest('[data-menu]'); if (mi && S.last?.menu) { moveThen(Number(mi.dataset.menu) - S.last.menu.index, '\t'); return; }
   if ((S.find || S.folderMenu || S.usageCard) && !t.closest('.drop') && !t.closest('.ucard')) { S.find = false; S.folderMenu = false; S.usageCard = false; renderUsage(S.last); renderDrops(); }

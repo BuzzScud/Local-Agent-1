@@ -22,8 +22,26 @@ import { rulesFor } from './perm-store.mjs';
 import { modelWithLimits, applyLimits, applySearch } from './limits.mjs';
 import { steerable } from './app-common.mjs';
 
+// The questions waiting for the window's one question box, oldest first (makeAgent's ask). open: the one shown.
+// One line a window, found by its setPerm (React keeps that one function; App's self is made again at each render).
+const lines = new WeakMap();
+export const askLineFor = (setPerm) => { if (!lines.has(setPerm)) lines.set(setPerm, askLineOf(setPerm)); return lines.get(setPerm); };
+export function askLineOf(setPerm) {
+  const line = {
+    open: null, waiting: [],
+    push(entry) { line.waiting.push(entry); if (!line.open) line.next(); },
+    next() { if (line.open) return; const e = line.waiting.shift(); if (!e) return; line.open = e; setPerm(e); },
+    // no to every question that waits (the one open is answered by whoever closes it)
+    drop() { for (const e of line.waiting.splice(0)) { try { e.resolve({ choice: 'no' }); } catch {} } },
+    // the box was emptied without an answer (the turn's end): nothing is open any more
+    cleared() { line.open = null; line.drop(); },
+  };
+  return line;
+}
+
 export function makeAgent(self) {
   const { opts, settings, cwd, model, mode, thinking, effort, ctx, limitsRef, userHooksRef, hookNoteRef, setPerm, queuedRef, setQueued, serverRef, restartRef, remoteRef, remoteFnRef, rewindRef, agentRef, mcpRef } = self;
+  const askLine = askLineFor(setPerm);
   // The memory (memory-start.mjs): its folder found again if it moved, your rules carried in at the first start;
   // its small model starts with the first request that needs it.
   const remembers = memoryOn(settings);
@@ -79,12 +97,18 @@ export function makeAgent(self) {
     // What you saved with /permissions, read for the folder it works in at every command.
     permissions: (dir) => rulesFor(dir),
     // together: the model's questions come all at once, as the box's tabs (app-ask.mjs).
+    // One question at a time (9 Dec 2026, the owner: the question box "looks frozen"): the window has one place for a
+    // question, and a second one (a helper working in the background, a server's own question) used to take it over;
+    // the first was never answered and its reply waited for ever. Now a question asked while another is open waits in
+    // line and opens when that one is answered (askLine). esc, the turn's end and /clear say no to all that wait.
     ask: Object.assign((req) => new Promise((resolve) => {
       // "Don't ask again" and "always allow" remember the first part of the command nothing covers yet.
       const a = agentRef.current;
       const saved = a?.savedRules();
       const offer = req.name === 'Bash' && !req.once ? offerFor(req.args.command, { saved: saved?.allow, session: a?.allowedPrefixes, protect: saved?.protect }) : req.rule ? { rule: req.rule } : null;
-      setPerm({ req, selected: 0, options: permissionOptions(req, offer?.rule ?? null, saved?.broken ? null : offer?.rule ?? null), resolve, offer, ...(req.name === 'Ask' ? { ask: askState(req) } : {}) });
+      const entry = { req, selected: 0, options: permissionOptions(req, offer?.rule ?? null, saved?.broken ? null : offer?.rule ?? null), offer, ...(req.name === 'Ask' ? { ask: askState(req) } : {}) };
+      entry.resolve = (answer) => { if (askLine.open === entry) askLine.open = null; resolve(answer); askLine.next(); };
+      askLine.push(entry);
     }), { together: true }),
     // A remote that stopped answering is connected again (a new tunnel, say); if it cannot be, the reply stops and you are asked.
     waitForServer: async () => { if (remoteRef.current.on) await remoteFnRef.current.reconnect(); else if (restartRef.current) await restartRef.current; else if (serverRef.current) await serverRef.current.restart(); },
