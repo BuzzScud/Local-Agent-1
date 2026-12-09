@@ -455,11 +455,20 @@ test('the window server opens another window on its folder: a new chat, or a sav
   ws.close();
 });
 
-// Tabs (5 Dec 2026, the owner's pick "1 · Tabs on top"): up to four conversations in one window, each its own app; the page shows
+// Tabs (5 Dec 2026, the owner's pick "1 · Tabs on top"; eight since 9 Dec 2026): up to eight conversations in one window, each its own app; the page shows
 // the active one as before and every one in short (title, working / asks / idle). One that asks turns its tab amber.
 test('the window\'s tabs: a new conversation, another shown, its keys to it alone, one that asks, the most at once, and one closed', async () => {
-  const { stateOf, titleOf, withoutResume, TABS_MAX } = await import('../src/window/server.mjs');
-  expect(TABS_MAX).toBe(4);
+  const { stateOf, titleOf, withoutResume, TABS_MAX, doneOf } = await import('../src/window/server.mjs');
+  // done and not looked at (9 Dec 2026): a turn that ends unseen, held until it's shown in front; working or asking again clears it
+  expect(doneOf('work', 'idle', { shown: false })).toBe(true);
+  expect(doneOf('work', 'idle', { shown: true, focused: false })).toBe(true);
+  expect(doneOf('work', 'idle', { shown: true, focused: true })).toBe(false);
+  expect(doneOf('idle', 'idle', { shown: false, done: true })).toBe(true);
+  expect(doneOf('idle', 'idle', { shown: false })).toBe(false);
+  expect(doneOf('starting', 'idle', { shown: false })).toBe(false);
+  expect(doneOf('idle', 'work', { shown: false, done: true })).toBe(false);
+  expect(doneOf('work', 'asks', { shown: false })).toBe(false);
+  expect(TABS_MAX).toBe(8);
   expect(stateOf({ st: { last: null } })).toBe('starting');
   expect(stateOf({ st: { last: { perm: { name: 'Ask' }, live: { phase: 'working' } } } })).toBe('asks');
   expect(stateOf({ st: { last: { live: { phase: 'thinking' } } } })).toBe('work');
@@ -507,17 +516,16 @@ test('the window\'s tabs: a new conversation, another shown, its keys to it alon
   expect(tabs().tabs.map((t) => t.state)).toEqual(['asks', 'idle']);
   ws.send(JSON.stringify({ t: 'keys', data: 'k' }));
   await until(() => tabs()?.tabs?.[0]?.state === 'idle');
-  // the most at once: a fifth is refused with words
-  ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
-  ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
-  await until(() => tabs()?.tabs?.length === 4);
+  // the most at once: a ninth is refused with words
+  for (let i = 0; i < 6; i++) ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
+  await until(() => tabs()?.tabs?.length === 8);
   ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
   await until(() => got.some((m) => m.t === 'tabs' && m.why));
-  expect(got.find((m) => m.why).why).toContain('4 conversations are open');
+  expect(got.find((m) => m.why).why).toContain('8 conversations are open');
   // a bad saved id never starts one
   ws.send(JSON.stringify({ t: 'tab', op: 'new', resume: '--mode' }));
-  // close three: the window stays with the last, and ends when it ends
-  for (const id of [2, 3, 4]) ws.send(JSON.stringify({ t: 'tab', op: 'close', id }));
+  // close seven: the window stays with the last, and ends when it ends
+  for (const id of [2, 3, 4, 5, 6, 7, 8]) ws.send(JSON.stringify({ t: 'tab', op: 'close', id }));
   await until(() => tabs()?.tabs?.length === 1);
   expect(tabs().tabs[0].id).toBe(1);
   ws.send(JSON.stringify({ t: 'tab', op: 'go', id: 1 }));

@@ -101,8 +101,16 @@ const bot = (pose) => trimmed(rigPixels(pose)).px.map((row) => row.map((c) => (c
 const BOT = { ready: bot({ size: 'full', state: 'ready' }), work: bot({ size: 'full', state: 'ready', arms: 'type', armPhase: 0.5, eyes: 'half', look: { x: 0, y: 1 } }), happy: bot({ size: 'full', state: 'ready', arms: 'up', eyes: 'happy' }) };
 
 // The tab strip (5 Dec 2026, design 1 · Tabs on top): at most TABS_MAX conversations in one window; one that waits on you
-// is said by the Mac after ASK_NOTE_MS.
-export const TABS_MAX = 4;
+// is said by the Mac after ASK_NOTE_MS. 8 since 9 Dec 2026 (the owner: "allow more than 4 conversations? i want up to 8").
+export const TABS_MAX = 8;
+// Done and not looked at (9 Dec 2026, the owner: "when the chat / conversation is done, to blink or flash red to show me it needs
+// my attention"): a turn that ends (work → idle) while its tab isn't the one shown, or while the window isn't in front, marks it
+// done until it's shown in a window in front. → whether it's done now.
+export function doneOf(was, now, { shown = false, focused = true, done = false } = {}) {
+  if (now === 'work' || now === 'asks') return false;
+  if (shown && focused) return false;
+  return done || (was === 'work' && now === 'idle');
+}
 export const ASK_NOTE_MS = 30e3;
 // What a run is doing, from the app's last state: asks (a question or a permission waits on you), work (a turn under way),
 // starting (nothing said yet), else idle.
@@ -132,7 +140,7 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   const dir = join(HOME, 'window');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
 
-  // Up to TABS_MAX conversations in one window (5 Dec 2026, the owner's pick "1 · Tabs on top": a tab for each, ⌘1–⌘4,
+  // Up to TABS_MAX conversations in one window (5 Dec 2026, the owner's pick "1 · Tabs on top": a tab for each, ⌘1–⌘8,
   // one that waits on you in amber). Each is a run: the real app in its own pretend terminal, with its own bridge socket,
   // key and kept state. The page sees the active run as it saw the one app before (hello, state, reset, screen), and every
   // run in short as the tab strip (tabsOf). The first run keeps the socket's old name (<pid>.sock).
@@ -149,7 +157,9 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   const helloOf = (run) => ({ t: 'hello', state: run.st.last ? { ...run.st.last, items: run.st.items, order: run.st.order, steps: run.st.steps } : null, folder: tilde(folder), cols: run.vt.cols, rows: run.vt.rows, bot: BOT, tabs: tabsOf(), active: run.id });
   let tabsSent = '';
   const pushTabs = () => { const t = tabsOf(); const j = JSON.stringify(t); if (j === tabsSent) return; tabsSent = j; sendAll({ t: 'tabs', tabs: t, active: active?.id ?? null }); noteAsks(t); };
-  function tabsOf() { return [...runs.values()].map((r) => ({ id: r.id, title: titleOf(r), state: stateOf(r), since: r.since })); }
+  function tabsOf() { return [...runs.values()].map((r) => ({ id: r.id, title: titleOf(r), state: stateOf(r), since: r.since, ...(r.done ? { done: true } : {}) })); }
+  // Whether any page of this window is in front (each says so: { t: 'focus', on }); a turn ending unseen marks its tab done.
+  const focusedNow = () => [...clients].some((ws) => ws.data.focused !== false);
   function makeRun(more = []) {
     const id = nextId++;
     const sockPath = join(dir, id === 1 ? `${process.pid}.sock` : `${process.pid}-${id}.sock`);
@@ -171,6 +181,7 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
         const { items, order, steps, ...rest } = m;
         st.last = rest;
         const now = stateOf(run);
+        run.done = doneOf(run.was, now, { shown: run === active, focused: focusedNow(), done: run.done });
         if (now !== run.was) { run.was = now; run.since = Date.now(); }
       }
       if (run === active) sendAll(m);
@@ -222,6 +233,7 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   function showRun(run) {
     if (!run || !runs.has(run.id)) return;
     active = run;
+    if (focusedNow()) run.done = false;
     const h = JSON.stringify(helloOf(run));
     for (const ws of clients) ws.send(h);
     tabsSent = JSON.stringify(tabsOf());
@@ -333,6 +345,8 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
         // A click while the app's link is down is kept for it (9 Dec 2026: before, it was dropped without a word).
         else if (m.t === 'act' && run) { const l = `${JSON.stringify(m)}\n`; if (run.appSock) run.appSock.write(l); else { (run.heldActs ??= []).push(l); if (run.heldActs.length > 50) run.heldActs.shift(); } }
         else if (m.t === 'screen') { ws.data.screen = Boolean(m.on); if (m.on) run?.pushScreen(); }
+        // a page in front again: the tab it shows has been seen (doneOf)
+        else if (m.t === 'focus') { ws.data.focused = Boolean(m.on); if (m.on && active?.done) { active.done = false; pushTabs(); } }
         // The tab strip: a new conversation (or a saved one, resume), another shown, one closed (it saves, then ends).
         else if (m.t === 'tab') {
           if (m.op === 'new') {
