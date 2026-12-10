@@ -1,6 +1,7 @@
 // The Agent's loop (agent.mjs): one message worked through, step after step, until it answers.
 // Its methods are put on Agent.prototype by agent.mjs, so this is the Agent: every this.x() is the agent's own.
 import { endpointOf } from '../../../models/index.mjs';
+import { nestedRules } from './rule-imports.mjs';
 import { sameStepNote, stepMeaning, stepSaid } from './questions.mjs';
 import { oldSteps, parseArgs } from './tools.mjs';
 import { isReadOnly } from './permissions.mjs';
@@ -71,6 +72,8 @@ export class WorkPart {
     // last turn again).
     this.claudeCame = false;
     this.claudeSaid = '';
+    // the parts of a long imported rules file (AGENTS-DETAILS.md) that fit the request come with it (rememberRules)
+    if (!wake) { try { this.rememberRules(text, turnStart); } catch { /* the rules' map is still there */ } }
     try { await this.remember(text, turnStart, signal); } catch (e) { if (signal?.aborted || e.name === 'AbortError') return stopNow('interrupted'); }
     // An unclear request gets one question first (src/flows/clarify.mjs); the
     // answer joins the conversation and travels with the request. (The model that
@@ -387,7 +390,12 @@ export class WorkPart {
           const looking = !out.error && c.name !== 'Agent' && (LOOK_TOOLS.has(c.name) || (c.name === 'Bash' && isReadOnly(String(parseArgs('Bash', c.args).args?.command ?? ''))));
           this.turn.looksInRow = looking ? (this.turn.looksInRow ?? 0) + 1 : 0;
           const helperTip = looking && !this.isHelper && (this.turn.looksInRow === 3 || this.turn.looksInRow === 8) && Boolean(endpointOf(this.url)?.hearth) && this.agentsOn() ? SUBAGENTS_TIP : '';
-          const result = { role: 'tool', tool_call_id: c.id, content: `${news ? `${out.text}\n\n(Meanwhile: ${news})` : out.text}${readTip}${helperTip}`, ...(out.images?.length ? { images: out.images } : {}) };
+          // A subfolder's own AGENTS.md or CLAUDE.md, once a conversation, with the first file read or changed there (rule-imports.mjs nestedRules)
+          let rulesThere = '';
+          if (!out.error && ['Read', 'Edit', 'Write'].includes(c.name) && process.env.AGENTIC_RULE_IMPORTS !== 'off') {
+            try { const a = parseArgs(c.name, c.args).args ?? {}; rulesThere = nestedRules(a.path ?? a.file_path, this.turn.workFolder ?? this.cwd, (this.rulesNested ??= new Set())); } catch { rulesThere = ''; }
+          }
+          const result = { role: 'tool', tool_call_id: c.id, content: `${news ? `${out.text}\n\n(Meanwhile: ${news})` : out.text}${readTip}${helperTip}${rulesThere}`, ...(out.images?.length ? { images: out.images } : {}) };
           this.messages.push(result);
           if (out.error) this.noteError(out.text, result);
           else if (/^(?:Rules\/)?SKILLS\//.test(String(out.text))) result.keep = 'skill';

@@ -471,3 +471,28 @@ export function packState(dir = packDir()) {
   }
   return { dir, built: index.built, notes: index.counts?.notes ?? 0, skills: index.counts?.skills ?? 0, split: index.counts?.split ?? 0, topics: index.counts?.topics ?? 0, newer };
 }
+
+// The pack kept current by itself (10 Dec 2026, the owner's pick "Rebuild before a message": the pack read at each request
+// had been built on 26 Nov and was two weeks behind; nothing rebuilt it but `bun run pack`). Before a request's notes are
+// read, when a note it was built from changed since (packState's newer) or a new memory folder appeared, it is built again
+// with the same copies, in place (buildPack swaps a whole new folder in). Looked at once a minute at most (FRESH_MS), so a
+// run of messages costs one look; a pack that was never built is left alone (`bun run pack` makes the first).
+// → { rebuilt, ms, newer } or null when there was nothing to do.
+export const FRESH_MS = 60e3;
+let freshAt = 0;
+export function freshPack({ dir = packDir(), home = homedir(), now = Date.now(), force = false } = {}) {
+  if (!force && now - freshAt < FRESH_MS) return null;
+  freshAt = now;
+  if (process.env.AGENTIC_PACK_FRESH === 'off') return null;
+  const st = packState(dir);
+  if (!st) return null;
+  const index = readIndex(dir);
+  const known = new Set((index?.sources ?? []).filter((x) => x.kind === 'memory').map((x) => x.dir));
+  let added = 0;
+  try { added = findSources({ home, copies: index?.copies ?? [] }).memory.filter((m) => !known.has(m.dir)).length; } catch {}
+  if (!st.newer && !added) return null;
+  const t0 = Date.now();
+  buildPack({ home, copies: (index?.copies ?? []).filter((c) => existsSync(c)), out: dir });
+  return { rebuilt: true, ms: Date.now() - t0, newer: st.newer, added };
+}
+

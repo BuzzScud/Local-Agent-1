@@ -7,6 +7,7 @@ import { instructionBlock } from './instructions.mjs';
 import { RULES } from './rules.mjs';
 import { memoryNotes } from './facts.mjs';
 import { rulesRoomFor } from './room.mjs';
+import { importedFiles, mapOf } from './rule-imports.mjs';
 import { toolUseFor, TOOL_USE_OLD, readSkills, skillsList, skillPath, readGuides, guidesList, guidePath, harnessOf } from './prompt-files.mjs';
 
 // The home folder and its Desktop, Documents and Downloads: places to start
@@ -32,7 +33,8 @@ export const notesRoom = (ctx) => (promptVersion() === 'old' ? 6000 : rulesRoomF
 // What a notes file is, as the model is told (Claude Code names each file's
 // kind the same way): the folder's own rules, a folder above it, or the
 // user's own rules in the home folder.
-function kindOf(path, cwd, home) {
+function kindOf(path, cwd, home, by = null) {
+  if (by) return { kind: 'import', label: `imported by ${by.replace(home, '~')}` };
   const dir = dirname(path);
   if (dir === home) return { kind: 'home', label: "the user's own rules, for every folder under the home folder" };
   if (dir === cwd) return { kind: 'project', label: "this project's rules" };
@@ -47,32 +49,53 @@ function kindOf(path, cwd, home) {
 // fact. memory: false leaves the memory out (practice runs, tests).
 // sources: each file as the model gets it (whole, part or left out, and its
 // kind), then the memory; the hub's Project context tab shows them.
+// Since 10 Dec 2026 (the owner: "ensure it reads it all like claude code, at the start of a message"): both AGENTS.md and
+// CLAUDE.md in each folder, as Claude Code reads CLAUDE.md (before, a folder's AGENTS.md stopped the CLAUDE.md beside it
+// being read), and what they import with `@path` lines, five deep (rule-imports.mjs). An import that fits is read whole;
+// one too long for what is left of the room (AGENTS-DETAILS.md: 275 KB) comes as its map of headings, and its parts
+// that fit a request come with that request (agent-memory.mjs rememberRules). mapped: those files, for that.
+// AGENTIC_RULE_IMPORTS=off reads as before.
 export function projectNotes(cwd, maxChars = notesRoom(), { memory = true, home: homeDir } = {}) {
   const found = [];
   let dir = cwd;
   const home = homeDir ?? homedir();
   const labelled = promptVersion() !== 'old';
+  const imports = labelled && process.env.AGENTIC_RULE_IMPORTS !== 'off';
+  const seenPaths = new Set();
   for (let i = 0; i < 8; i++) {
     for (const name of ['AGENTS.md', 'CLAUDE.md']) {
       const p = join(dir, name);
-      if (existsSync(p)) {
-        const text = readFileSync(p, 'utf8').trim();
-        // A CLAUDE.md that only points at AGENTS.md adds nothing.
-        if (text && !/^@AGENTS\.md\s*$/.test(text) && !found.some((f) => f.text === text)) found.push({ path: p, text });
-        break;
-      }
+      if (!existsSync(p) || seenPaths.has(p)) continue;
+      let text;
+      try { text = readFileSync(p, 'utf8').trim(); } catch { continue; }
+      seenPaths.add(p);
+      // A CLAUDE.md that only points at AGENTS.md adds nothing; one made only of @imports adds its imports.
+      const own = text.split(/\r?\n/).filter((l) => !/^\s*@\S+\s*$/.test(l)).join('\n').trim();
+      if (own && !/^@AGENTS\.md\s*$/.test(text) && !found.some((f) => f.text === text)) found.push({ path: p, text });
+      if (!imports) break;
+      for (const f of importedFiles(p, text, { home, already: seenPaths })) if (!found.some((g) => g.text === f.text)) found.push(f);
     }
     if (dir === home || dir === dirname(dir)) break;
     dir = dirname(dir);
   }
-  const sources = found.map((f) => ({ path: f.path, name: f.path.replace(home, '~'), ...kindOf(f.path, cwd, home), chars: f.text.length, status: 'left', left: [], text: '' }));
+  const sources = found.map((f) => ({ path: f.path, name: f.path.replace(home, '~'), ...kindOf(f.path, cwd, home, f.by), chars: f.text.length, status: 'left', left: [], text: '' }));
+  const mapped = [];
   let out = '';
   for (let i = 0; i < found.length; i++) {
     const f = found[i];
     const s = sources[i];
     const name = s.name;
     const block = `From ${name}${labelled ? ` (${s.label})` : ''}:\n${f.text}\n\n`;
-    if (out.length + block.length <= maxChars) { out += block; Object.assign(s, { status: 'whole', text: f.text }); continue; }
+    // room kept for the rules files after it that are not imports: an import never pushes one of them out
+    const keep = f.by ? found.slice(i + 1).filter((g) => !g.by).reduce((n, g) => n + g.text.length + 120, 0) : 0;
+    if (out.length + block.length + keep <= maxChars) { out += block; Object.assign(s, { status: 'whole', text: f.text }); continue; }
+    if (f.by) {
+      // too long to read whole: its map, and its parts come with each request that fits them
+      const map = `From ${name} (${s.label}; its map):\n${mapOf(name, f.text)}\n\n`;
+      mapped.push({ path: f.path, name, text: f.text });
+      if (out.length + map.length + keep <= maxChars) { out += map; Object.assign(s, { status: 'map', text: mapOf(name, f.text) }); }
+      continue;
+    }
     // Too long for what is left: whole sections, never half a sentence, and
     // the model is told which headings (and which files) it does not have.
     const rest = sources.slice(i + 1).map((g) => g.name);
@@ -96,7 +119,7 @@ export function projectNotes(cwd, maxChars = notesRoom(), { memory = true, home:
       sources.push({ path: m.files.join(' · '), name: 'Memory', kind: 'memory', label: 'what Agentic Coder saved about the user and this project', chars: m.text.length, status: 'whole', left: [], text: m.text, facts: m.facts });
     }
   }
-  return { text: out.trim(), files, sources };
+  return { text: out.trim(), files, sources, mapped };
 }
 
 // The sections of a notes file (a heading and what follows it, up to the

@@ -22,11 +22,16 @@ test('AGENTS.md keeps its headings, so a cut drops whole sections and names them
   for (const h of ['Commands', 'Hard rules', 'Where things go']) expect(heads).toContain(h);
 });
 
-test('the background is in AGENTS-DETAILS.md: Claude Code reads both, Agentic Coder only AGENTS.md', () => {
+// Since 10 Dec 2026 (the owner: "ensure it reads it all like claude code"): Agentic Coder follows CLAUDE.md's imports too.
+// AGENTS-DETAILS.md is far too long for its rules room, so it comes as its map, and its parts come with each request.
+test('the background is in AGENTS-DETAILS.md: Claude Code reads both; Agentic Coder AGENTS.md whole and the details as a map', () => {
   expect(existsSync(join(root, 'AGENTS-DETAILS.md'))).toBe(true);
   expect(read('AGENTS.md')).toContain('AGENTS-DETAILS.md');
   expect(read('CLAUDE.md').trim().split('\n')).toEqual(['@AGENTS.md', '@AGENTS-DETAILS.md']);
-  const { text, sources } = projectNotes(root, undefined, { memory: false, home: root });
-  expect(sources.map((s) => [s.name.split('/').pop(), s.status])).toEqual([['AGENTS.md', 'whole']]);
+  const { text, sources, mapped } = projectNotes(root, undefined, { memory: false, home: root });
+  expect(sources.map((s) => [s.name.split('/').pop(), s.status])).toEqual([['AGENTS.md', 'whole'], ['AGENTS-DETAILS.md', 'map']]);
   expect(text).not.toContain('# Details behind AGENTS.md');
+  expect(text).toContain('- The memory (');
+  expect(mapped.map((m) => m.name)).toEqual(['~/AGENTS-DETAILS.md']);
+  expect(text.length).toBeLessThan(12000); // the smallest rules room
 });

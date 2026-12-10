@@ -338,7 +338,7 @@ function renderSources() {
  const list = $('srclist');
  if (!state.notes.length) { list.replaceChildren(Object.assign(document.createElement('p'), {className: 'preview-note', textContent: 'No notes files or memory were found for this folder. General and Planning still apply.'})); return; }
  const kinds = {project: 'This project’s rules', parent: 'Rules for a folder above', home: 'Your rules for every folder under ~', memory: 'What Agentic Coder saved about you and this project'};
- const status = {whole: ['whole', 'Whole'], part: ['part', 'Part of it'], left: ['left', 'Left out']};
+ const status = {whole: ['whole', 'Whole'], part: ['part', 'Part of it'], map: ['part', 'Its map, parts with each request'], left: ['left', 'Left out']};
  list.replaceChildren(...state.notes.map(n => {
   const d = document.createElement('details'); d.className = 'src';
   const sm = document.createElement('summary');
@@ -350,7 +350,7 @@ function renderSources() {
   const path = Object.assign(document.createElement('span'), {className: 'src-path', textContent: n.kind === 'memory' ? n.path.replace(/\/Users\/[^/]+/g, '~') : n.name});
   sm.append(name, chip, size, path);
   const body = document.createElement('pre');
-  body.textContent = n.status === 'left' ? 'Not sent: no room was left for this file. It arrives when the notes room is bigger or the files before it are shorter.' : (n.status === 'part' ? `Sent: the sections that fit. Left out: ${n.left.join(', ') || 'the rest'}.\n\n` : '') + n.text;
+  body.textContent = n.status === 'left' ? 'Not sent: no room was left for this file. It arrives when the notes room is bigger or the files before it are shorter.' : (n.status === 'part' ? `Sent: the sections that fit. Left out: ${n.left.join(', ') || 'the rest'}.\n\n` : n.status === 'map' ? 'Sent: its map (the headings below). With each request, the parts of it that share its words come along whole.\n\n' : '') + n.text;
   d.append(sm, body);
   return d;
  }));

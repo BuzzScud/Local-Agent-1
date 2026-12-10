@@ -4,14 +4,15 @@
 import { endpointOf } from '../../../models/index.mjs';
 import { resolvePath } from './tools.mjs';
 import { existsSync } from 'node:fs';
-import { isHomeFolder } from './prompt.mjs';
+import { isHomeFolder, projectNotes } from './prompt.mjs';
+import { sectionsNote } from './rule-imports.mjs';
 import { folderCard, folderKind, namesInRequest } from './folder.mjs';
 import { basename, dirname, join } from 'node:path';
 import { routeByRules } from '../flows/index.mjs';
 import { applyChanges, changeTrust, dirFor, memoryDirs, readFacts, normText } from './facts.mjs';
 import { nearFacts, recall, recallNotes, usedFacts } from './recall.mjs';
 import { claudeText, notesDir, recallClaude, topicOf } from './claude-notes.mjs';
-import { packDir, packView } from './claude-pack.mjs';
+import { freshPack, packDir, packView } from './claude-pack.mjs';
 import { MAP_DIR, projectFiles } from '../tools/codemap.mjs';
 import { applySave, knownAlready, practiceWork, saveLessons, saveLine } from './lessons.mjs';
 import { howChosen } from './search.mjs';
@@ -30,6 +31,27 @@ export class MemoryPart {
     t.remembered.add(kind);
     const what = { answers: 'If one of these answers will hold next time too', corrected: 'If what was wrong will matter again', fixed: 'That worked. If the fix will matter again', wall: 'Once you are past it, if how will matter again' }[kind];
     return what ? `(${what}, save it with Remember: one short sentence.)` : '';
+  }
+
+  // The parts of a long imported rules file that fit this request (10 Dec 2026, the owner's pick "Headings + matching
+  // parts"; rule-imports.mjs): the file's map is in the rules (prompt.mjs projectNotes), and the parts that share the
+  // most words with the request come with it, whole, up to half the rules room (24,000 characters at most). Written
+  // into the request itself, as the facts are, so nothing read before changes. Every message, memory or not: they are
+  // rules, not memory. A helper gets its own short prompt and none.
+  rememberRules(text, at) {
+    if (this.isHelper) return;
+    let mapped = [];
+    try { mapped = projectNotes(this.cwd, this.notesRoomUsed ?? this.notesRoomNow, { memory: false, ...(this.memory?.home ? { home: this.memory.home } : {}) }).mapped ?? []; } catch { return; }
+    if (!mapped.length) return;
+    const room = Math.min(24000, Math.round((this.notesRoomUsed ?? this.notesRoomNow) / 2));
+    const note = sectionsNote(mapped, topicOf(text), room);
+    if (!note) return;
+    const request = this.messages[at];
+    if (request?.role !== 'user' || typeof request.content !== 'string') return;
+    request.content = `${request.content}\n\n(Your rules, the parts for this request:\n${note})`;
+    this.ctxUsed += tokensOf(note);
+    const parts = [...note.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    this.emit('context', { items: [{ from: 'rules', text: `${mapped.map((f) => basename(f.path)).join(', ')}: ${parts.join(' · ')}`, tokens: tokensOf(note) }], tokens: tokensOf(note), ms: 0 });
   }
 
   // The facts that fit this request, found by meaning (or by words when the
@@ -82,6 +104,11 @@ export class MemoryPart {
   async rememberClaude(text, goesAlong, signal) {
     const c = this.memory.claude;
     if (!c) return;
+    // The pack built again first when a note changed since it was (claude-pack.mjs freshPack, 10 Dec 2026): about a
+    // second, once a minute at most; said on the screen. Only the app's own pack, never a folder you named.
+    if (c === true && !this.isHelper) {
+      try { const f = freshPack(); if (f?.rebuilt) this.emit('note', { text: `Claude's notes brought up to date (${f.newer} changed${f.added ? `, ${f.added} new folder${f.added === 1 ? '' : 's'}` : ''}, ${(f.ms / 1000).toFixed(1)} s)`, tone: 'dim' }); } catch { /* the pack as it was */ }
+    }
     const dir = c === true ? notesDir() : notesDir({ setting: c.dir ?? c });
     if (!dir) return;
     let r;

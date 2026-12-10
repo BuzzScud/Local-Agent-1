@@ -3,7 +3,9 @@
 AGENTS.md has the rules, kept short so a small local model reads them quickly. This file has
 the background: how each part works and why. Its paragraphs are the old AGENTS.md, moved here
 word for word on 30 Sep 2026. Claude Code reads this file at the start (CLAUDE.md imports it);
-Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGENTS.md.
+since 10 Dec 2026 Agentic Coder gets its map of headings at the start and, with each request, the
+parts of it that fit ("Reading the rules like Claude Code"). A new feature's notes go here, not
+into AGENTS.md: keep a part to one bullet paragraph under its heading, so it comes whole.
 
 ## The two parts
 
@@ -2629,29 +2631,104 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
 - **Tests**: `terminal/test/window-memory.test.mjs`; folders.test.mjs's real-window click now compares rows on the screen after
   the click (opening prints the conversation again).
 
-## Tabs: up to four conversations in one window (5 Dec 2026)
+## Tabs: up to eight conversations in one window (5 Dec 2026; eight since 9 Dec)
 
 - **What and why.** The owner, after a window waited 9 h 12 min on three questions with nothing to say so: "drastically
   improve everything and the ui". Of three live designs on that night's real run
   (`~/Desktop/agentic-coder-redesign-2026-12-05.html`), their pick: **1 · Tabs on top**, one column as before, a tab for each
   conversation, one that waits on you in amber.
-- **How** (`terminal/src/window/server.mjs`): the window server runs up to `TABS_MAX` (4) runs, each the real app in its own
+- **How** (`terminal/src/window/server.mjs`): the window server runs up to `TABS_MAX` (8 since 9 Dec 2026, the owner:
+  "allow more than 4 conversations? i want up to 8"; 4 before) runs, each the real app in its own
   pretend terminal with its own bridge socket (`<pid>.sock` for the first, `<pid>-<n>.sock` after), key and kept state. The
   page sees the active run as it saw the one app before (`hello`, `state`, `reset`, `screen`); keys, pastes, drops and
   actions go to it alone; a resize goes to every run, so a tab shown later is drawn for the window. `tabs` carries every run
   in short (`tabsOf`: id, `titleOf` = its first message, `stateOf` = asks / work / idle / starting, since when). The page's
-  `{ t: 'tab', op: 'new' | 'go' | 'close' }` opens one (`resume` for a saved one; a fifth is refused with words), shows one
+  `{ t: 'tab', op: 'new' | 'go' | 'close' }` opens one (`resume` for a saved one; a ninth is refused with words), shows one
   (a new `hello`), or ends one (it saves first). A new tab drops the window's own `--resume` (`withoutResume`). The window
   ends with the last run.
 - **The page** (`ui.html`, `.ctabs`): the strip under the title bar, always shown, + at its end; ⌘T a new one, ⌘1–⌘9 one
   of them, ⌘W closes the shown one while there are two or more (⌘N still opens a window of its own). A tab's dot is blue
-  while it works, amber while it waits on you, grey when idle. The question card (`.perm.ask`, `.perm.needs`) is amber and
+  while it works, grey when idle; since 10 Dec its colour says how it stands (the next section). The question card (`.perm.ask`, `.perm.needs`) is amber and
   says how long it has waited.
 - **Telling you** : the Dock icon carries a badge with how many tabs wait on you and bounces once when one more starts to
   (the window's capability `core:window:allow-set-badge-count` and `allow-request-user-attention`); a tab still waiting after
   `ASK_NOTE_MS` (30 s) is said once by a Mac notification (`AGENTIC_WINDOW_NOTIFY=off` turns it off; never with a stand-in).
 - **Tests**: `terminal/test/window.test.mjs` "the window's tabs" (a stand-in app per tab: new, shown, its own keys, one that
   asks, the most at once, a bad saved id, closed, the window ending with the last).
+
+## A tab's colour: red stopped, yellow needs you, green done (10 Dec 2026)
+
+- **What and why.** On 9 Dec (the owner: "when the chat / conversation is done, to blink or flash red to show me it needs
+  my attention") a turn that ended while its tab was not in front flashed red, whatever its end: the window saw only
+  "was working, now idle". On 10 Dec: "red for when there is an error or issue that stops the chat, yellow when it needs my
+  attention and green when its done or complete or ready to move on to the next task". Their picks: red for an error,
+  stuck, the step limit, a model that will not start or whose server keeps stopping, and an app that crashed; nothing when
+  you stopped it yourself (esc, or "no" to a permission); each flashes until you have looked, then stays steady until your
+  next message; a live preview before it was sent.
+- **How it is known** (`bridge.mjs outcomeOf`, in each state as `outcome`): since your last message, the request's end
+  line (the `done` item: its `reason`, one of done · error · stuck · limit · interrupted · declined, app-run.mjs
+  `turn-end`, and its words) and the newest red note (tone `error`: "Could not start the model", "The model server keeps
+  stopping"), each with its item's key. `server.mjs alertOf(prev, was, now, outcome, counted)` → `{ kind: error | needs |
+  done, why }` or none: asks → needs; work → none (your next message or answer clears it); a new end → done green,
+  `STOPS` (error, stuck, limit) red with its words (an error's red note after them), interrupted and declined none; a new red
+  note with no end → red. Each end and note counts once by its key (`run.counted`); the first state of a connection (a
+  start, /update's restart) only notes the keys it holds, so a resumed conversation's old end colours nothing.
+- **Looked at** (`markSeen`): a colour is seen at once when its tab is the one shown and a page of the window is in front
+  (`{ t: 'focus' }`), else when it is shown in front later. `tabsOf` sends `alert`, `why`, `seen`.
+- **A crash** (`runGone`): an app that ended by itself with a code other than 0 (not closed, not /exit, which ends 0)
+  keeps its tab, `state: 'gone'`, red, "The app stopped by itself (code N). Close this tab, then /resume it in a new
+  one."; keys, pastes, drops and clicks to it are dropped; closing it (its ×, ⌘W) removes it, and the window ends once the
+  last tab is closed, with that code.
+- **Telling you**: a red not seen says so on the Mac at once (`noteStop`: "Agentic Coder stopped", the title and why, the
+  Basso sound; `AGENTIC_WINDOW_NOTIFY=off`, never with a stand-in); a question still says so after `ASK_NOTE_MS` as before.
+  The Dock badge counts every colour not seen yet and the questions waiting.
+- **The page** (`ui.html`): `.ctab.al-error` (#ff5f5f), `.al-needs` (#ffd75f), `.al-done` (#5fd38d) colour the tab's words,
+  dot and bottom edge; `.flash` (not seen) breathes the tab in its colour every 1.1 s and blinks the dot. Hovering says
+  why (`tabWhy`). A `gone` tab's title is struck through, has its × even alone, and the page says why once when shown.
+- **Tests**: `terminal/test/window.test.mjs` (`alertOf` and `outcomeOf` for every end; the real window server with a
+  stand-in app per tab: yellow while it asks, green flashing behind and steady in front, cleared by the next message, red
+  with why, nothing for your own stop, red for a note with no end, a crash kept and closed).
+
+## Reading the rules like Claude Code (10 Dec 2026)
+
+- **What and why.** The owner: "ensure it reads it all like claude code, at the start of a message, for its instructions
+  and everything else it needs to complete the task". Measured that day in this repo: Agentic Coder read AGENTS.md (4 KB)
+  and `~/AGENTS.md` whole and its memory, but never what CLAUDE.md imports: this repo's CLAUDE.md is `@AGENTS.md` +
+  `@AGENTS-DETAILS.md`, and the details (275 KB, about 69k tokens: more than hearth's whole 64k window) never reached it;
+  a folder's AGENTS.md also stopped the CLAUDE.md beside it being read. The pack of Claude's notes it reads with each
+  request had last been built on 26 Nov (351 notes changed since). And on hearth no fact about the user was sent (3 Oct's
+  "in full only to your own Macs"). Their picks: headings + matching parts, the pack built again before a message, the
+  memory sent everywhere (settings.json `memoryToRemote: "all"`, the existing switch), a subfolder's rules too.
+- **Imports** (`terminal/src/agent/rule-imports.mjs`, `prompt.mjs projectNotes`): each folder from the working one up to
+  home gives its AGENTS.md and its CLAUDE.md (both; a CLAUDE.md of only `@` lines adds only its imports), and each brings
+  what it imports (`importsOf`: `@path` at a line's start or after a space, outside code, with a dot or a slash; `~/`,
+  relative to the file, or absolute; `importedFiles`: five deep, `IMPORT_DEPTH`, each file once). An import that fits the
+  rules room after the rules files still to come (`keep`: an import never pushes `~/AGENTS.md` out) comes whole, labelled
+  "imported by …"; one that does not comes as its map (`mapOf`: its # and ## headings with their sizes, and how to open a
+  part), status `map`, and is listed in `mapped`. In this repo at every Context size: AGENTS.md whole, AGENTS-DETAILS.md
+  as its map (about 4k characters), `~/AGENTS.md` whole: 9.6k of the 12k–110k room. `AGENTIC_RULE_IMPORTS=off` reads as
+  before. The Instructions hub shows a map as "Its map, parts with each request".
+- **Its parts with each request** (agent-memory.mjs `rememberRules`, called in agent-work.mjs before the memory's
+  `remember`, memory or not, never for a helper or a job's wake): `sectionsFor` splits a mapped file into parts (each
+  bullet paragraph or plain paragraph under its heading, `partsOf`, cached by the text) and scores them as a search engine
+  does (BM25: rare words count more, a long part's words less; a word of its heading or bold title counts as two more
+  mentions). A part comes when it shares two words or more with the request and scores at least half the best one's, best
+  first, up to half the rules room (24,000 characters at most) and eight parts, put back in the file's order under their
+  headings (`sectionsNote`). The first try, recall.mjs `byWords`' rule, brought /agents and MCP for "why does a tab flash
+  red"; BM25 brings the tab colours section, and "what is the weather today" brings nothing. Written into the request itself, as the facts are, so nothing read before changes (the prompt cache
+  holds); the screen's Context line names the parts.
+- **A subfolder's rules** (`nestedRules`, agent-work.mjs): the first Read, Edit or Write of a file below the working folder
+  brings the AGENTS.md and CLAUDE.md (and their imports) of each folder between, once a conversation (`rulesNested`,
+  emptied by `reset`), on the end of that step's result, 8,000 characters at most.
+- **The pack kept current** (`claude-pack.mjs freshPack`, from `rememberClaude`): before a request's notes are read, once a
+  minute at most (`FRESH_MS`), when a note changed since the build (`packState`'s `newer`) or a Claude memory folder
+  appeared that it does not list, the pack is built again with the same copies (about 0.8 s for 1,946 notes); a line says
+  so. A pack never built is left alone; `AGENTIC_PACK_FRESH=off` turns it off.
+- **Tests**: `terminal/test/rule-imports.test.mjs` (what is an import, five deep and a loop, both files with a small and a
+  long import and the home rules kept, the parts for a request, a subfolder's rules once, the pack built again),
+  `rule-imports-agent.test.mjs` (a whole message on a stand-in model: the part about the request rides with it, the map is
+  in the instructions, a subfolder's rules come once), `agents-md.test.mjs` (this repo: AGENTS.md whole, the details as a
+  map, under the smallest room).
 
 ## The editor follows whole paths only (5 Dec 2026)
 
