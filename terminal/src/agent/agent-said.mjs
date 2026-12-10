@@ -100,6 +100,12 @@ export const NOTES_THINK = 128;
 // down to this, before notes are written. At 16k with a 4,096 cap the request's start
 // (7,300 tokens) was already over the line, so notes came after every step (1 Oct).
 export const LEAST_THINK = 512;
+// A routine step thinks briefly (10 Dec 2026, the owner: "agentic coder 1-3 tok/s … i have alot running", pick "Full on hard
+// steps"): the first step of your message, a step after a tool failed and a step after you answered its question think up to
+// the model's cap; every other step (read the next file, run the next command) up to this. Over 9-10 Dec, 505 such steps
+// thought a median of 206 tokens but a p90 of 2,048: capping them here cuts about 38% of what it wrote, about a fifth of
+// each step's time, on servers every coding tool shares. AGENTIC_THINK=old turns it off.
+export const ROUTINE_THINK = 512;
 // Claude's notes that go with a request in a memory of 16k or less (else claude-notes.mjs TOP).
 export const SMALL_CTX_NOTES = 2;
 // Its own thinking goes back with each step: the model's chat template shows

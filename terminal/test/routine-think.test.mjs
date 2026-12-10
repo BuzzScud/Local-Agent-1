@@ -1,0 +1,46 @@
+// A routine step thinks briefly (10 Dec 2026, ROUTINE_THINK): the first step of a message and a step after a tool failed
+// think up to the model's cap; a step after tools that landed thinks up to ROUTINE_THINK. AGENTIC_THINK=old keeps the old way.
+import { test, expect } from 'bun:test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const { Agent } = await import('../src/agent/agent.mjs');
+const { ROUTINE_THINK } = await import('../src/agent/agent-said.mjs');
+const { startFakeServer } = await import('./fake-server.mjs');
+const { MODELS, DEFAULT_MODEL } = await import('../../models/index.mjs');
+
+const model = { ...MODELS[DEFAULT_MODEL], thinkingBudget: 2048 };
+
+async function capsFor() {
+  const cwd = mkdtempSync(join(tmpdir(), 'agentic-routine-'));
+  writeFileSync(join(cwd, 'a.txt'), 'one\n');
+  writeFileSync(join(cwd, 'b.txt'), 'two\n');
+  const fake = await startFakeServer([
+    { tool: { name: 'Read', args: { path: 'a.txt' } } }, // step 0: the message's first step
+    { tool: { name: 'Read', args: { path: 'missing.txt' } } }, // step 1: after a Read that landed
+    { tool: { name: 'Read', args: { path: 'b.txt' } } }, // step 2: after a Read that failed
+    { text: 'Done.' }, // step 3: after a Read that landed
+  ]);
+  const a = new Agent({ url: fake.url, model, cwd, system: 's', thinking: true, ctx: 131072, memory: false, flows: false, way: 'model', hooks: [], confirmPlan: false, mode: 'edits' });
+  const caps = [];
+  a.on('waiting', (w) => caps.push(w.thinkCap));
+  try { await a.send('read the files'); } finally { await fake.close(); }
+  return { caps, sent: fake.requests.map((r) => r.thinking_budget_tokens) };
+}
+
+test('the first step and a step after a failed tool think fully; routine steps think up to ROUTINE_THINK', async () => {
+  const { caps, sent } = await capsFor();
+  expect(caps.slice(0, 4)).toEqual([2048, ROUTINE_THINK, 2048, ROUTINE_THINK]);
+  expect(sent[1]).toBe(ROUTINE_THINK);
+  expect(sent[3]).toBe(ROUTINE_THINK);
+  expect(sent[0] ?? 2048).toBe(2048);
+});
+
+test('AGENTIC_THINK=old keeps the full cap on every step', async () => {
+  process.env.AGENTIC_THINK = 'old';
+  try {
+    const { caps } = await capsFor();
+    expect(caps.slice(0, 4).every((c) => c === 2048)).toBe(true);
+  } finally { delete process.env.AGENTIC_THINK; }
+});

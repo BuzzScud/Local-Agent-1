@@ -1,6 +1,7 @@
 // The Agent's room in memory (agent.mjs): what the conversation takes, trimming it, dropping older
 // copies, notes when memory fills, and starting again from them.
 // Its methods are put on Agent.prototype by agent.mjs, so this is the Agent: every this.x() is the agent's own.
+import { oldThinking } from '../flows/llm.mjs';
 import { endpointOf, HEARTH_CTX } from '../../../models/index.mjs';
 import { streamChat } from './client.mjs';
 import { plainRead, resolvePath, toolNameOf } from './tools.mjs';
@@ -8,7 +9,7 @@ import { basename, relative } from 'node:path';
 import { SeenFiles } from './seen.mjs';
 import { pairedResults } from './tool-ids.mjs';
 import { replyTiming, keptOf } from './timing.mjs';
-import { AUTO, CALL_STOPS, CUT_MARK, DOOR_MARGIN, DOOR_PER, DOOR_PER_MIN, DOOR_REPLY, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
+import { AUTO, CALL_STOPS, CUT_MARK, DOOR_MARGIN, DOOR_PER, DOOR_PER_MIN, DOOR_REPLY, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, ROUTINE_THINK, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
 
 export class RoomPart {
   // How full a request may get before it tidies (agent-said.mjs LATE_AT): Trim at, or later.
@@ -48,9 +49,19 @@ export class RoomPart {
   // under the trim line with the answer's 2,048 (but never below LEAST_THINK).
   thinkRoom(est = this.estNow()) {
     if (!this.thinking) return 0;
-    const cap = this.steppedDown() ? STEP_DOWN_CAP : (this.model?.thinkingBudget ?? 2048);
+    const full = this.model?.thinkingBudget ?? 2048;
+    const cap = this.steppedDown() ? STEP_DOWN_CAP : this.routineStep() ? Math.min(full, ROUTINE_THINK) : full;
     const fits = Math.floor(this.ctx * this.roomAt - est - 2048);
     return Math.max(Math.min(cap, LEAST_THINK), Math.min(cap, fits));
+  }
+
+  // A routine step (ROUTINE_THINK): past the first step of your message, with the last step's tools landed and no
+  // question of its own just answered. Only where the service ends thinking at our cap (capsThinking), never with
+  // AGENTIC_THINK=old.
+  routineStep() {
+    const t = this.turn;
+    if (!t || !(t.step > 0) || t.errorsInRow > 0 || t.lastAsked || oldThinking() || !this.capsThinking?.()) return false;
+    return true;
   }
 
   // What a restart from notes keeps: the instructions, the request and the

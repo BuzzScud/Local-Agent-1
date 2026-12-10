@@ -215,6 +215,7 @@ export class WorkPart {
         if (signal?.aborted) { reason = 'interrupted'; break; }
         // Its profile first (profile-router.mjs): a change made since the last step moves it here.
         await this.followProfile();
+        this.turn.step = step;
         await this.fitContext(signal, { at: this.roomAt });
         const turn = await this.generate(signal);
         // Counted for the done line: each reply is a step; its thinking share
@@ -478,6 +479,7 @@ export class WorkPart {
         // wrong shape harms no work (4 Oct 2026: Qwen3.6 was stopped by five of them, the repeat stop still holds).
         errorsInRow = landed ? 0 : calls.length && calls.every((c) => c.name === 'TodoWrite') ? errorsInRow : errorsInRow + 1;
         this.turn.errorsInRow = errorsInRow;
+        this.turn.lastAsked = calls.some((c) => c.name === 'Ask');
         // A few steps going round: told the first time they come round again, asked about the second, stopped
         // the third. Stricter than one step again (a model reads one file twice to have it fresh; a whole
         // round twice is not that): the hearth code loop (agent-said.mjs goingRound) would have been asked about at its 9th step.

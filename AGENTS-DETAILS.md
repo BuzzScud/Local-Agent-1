@@ -833,6 +833,14 @@ into AGENTS.md: keep a part to one bullet paragraph under its heading, so it com
   and no call to any server; today's conversation replayed through the old and new cleanup (875k tokens read again in 41
   cleanups → 585k in 22), and your use since the install against before once there are 20 steps of it. Tests:
   hearth-fit, no-rereads, hearth-tools-kept, mcp-agent, models/test/hearth-room-check.
+- **A routine step thinks briefly** (10 Dec 2026, the owner: "agentic coder 1-3 tok/s … i have alot running"; pick "Full on
+  hard steps"). hearth's door log that afternoon: four coding tools sharing five servers, 73% of what this app wrote each
+  step was thinking, and 505 follow-up steps over 9-10 Dec thought a median of 206 tokens but a p90 of 2,048. Now
+  `thinkRoom` (agent-room.mjs `routineStep`) caps a step at `ROUTINE_THINK` (512, agent-said.mjs) past the first step of
+  your message, unless the last step's tools failed (`turn.errorsInRow`) or it had just asked you something
+  (`turn.lastAsked`); only where the service ends thinking at our cap (`capsThinking`), never with `AGENTIC_THINK=old`.
+  Worked out from the request record: about 38% less writing, a fifth of each step's time; a replay of the door's 24 h
+  of jobs had every key's steps sooner (the M4's median 50 → 38 s). `terminal/test/routine-think.test.mjs`.
 - **The same step again** (5 Oct 2026, the owner's picks; agent.mjs's loop, questions.mjs `sameStepNote`,
   `stuckQuestion`): the second time, the model is told why nothing changed in that step's own words (a write that
   changed nothing, a command with the same result, a search already answered; a Read answers for itself) and you are
