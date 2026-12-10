@@ -371,6 +371,12 @@ test('the window server: its page only with its key, the state passed on, keys p
   for (let i = 0; i < 80 && !got.some((m) => m.t === 'typed' && m.text.includes('200~')); i++) await Bun.sleep(25);
   expect(got.filter((m) => m.t === 'typed').map((m) => m.text).join('')).toContain('\x1b[200~/Users/me/Desktop/Screenshot\\ 2026-10-14\\ at\\ 9.41.07\\\u202fAM.png \x1b[201~');
   ws.send(JSON.stringify({ t: 'keys', data: 'q' }));
+  // the app ended by itself with an error (code 3): its tab stays, red, saying so, until it is closed (10 Dec 2026)
+  for (let i = 0; i < 80 && !got.some((m) => m.t === 'tabs' && m.tabs?.[0]?.state === 'gone'); i++) await Bun.sleep(25);
+  expect(got.filter((m) => m.t === 'tabs').at(-1).tabs[0]).toMatchObject({ state: 'gone', alert: 'error', seen: true });
+  expect(got.filter((m) => m.t === 'tabs').at(-1).tabs[0].why).toContain('code 3');
+  ws.send(JSON.stringify({ t: 'keys', data: 'x' })); // nothing to give it to, and no error
+  ws.send(JSON.stringify({ t: 'tab', op: 'close', id: 1 }));
   expect(await done).toBe(3);
   for (let i = 0; i < 40 && !got.some((m) => m.t === 'exit'); i++) await Bun.sleep(25);
   expect(got.at(-1)).toMatchObject({ t: 'exit', code: 3 });
@@ -458,16 +464,30 @@ test('the window server opens another window on its folder: a new chat, or a sav
 // Tabs (5 Dec 2026, the owner's pick "1 · Tabs on top"; eight since 9 Dec 2026): up to eight conversations in one window, each its own app; the page shows
 // the active one as before and every one in short (title, working / asks / idle). One that asks turns its tab amber.
 test('the window\'s tabs: a new conversation, another shown, its keys to it alone, one that asks, the most at once, and one closed', async () => {
-  const { stateOf, titleOf, withoutResume, TABS_MAX, doneOf } = await import('../src/window/server.mjs');
-  // done and not looked at (9 Dec 2026): a turn that ends unseen, held until it's shown in front; working or asking again clears it
-  expect(doneOf('work', 'idle', { shown: false })).toBe(true);
-  expect(doneOf('work', 'idle', { shown: true, focused: false })).toBe(true);
-  expect(doneOf('work', 'idle', { shown: true, focused: true })).toBe(false);
-  expect(doneOf('idle', 'idle', { shown: false, done: true })).toBe(true);
-  expect(doneOf('idle', 'idle', { shown: false })).toBe(false);
-  expect(doneOf('starting', 'idle', { shown: false })).toBe(false);
-  expect(doneOf('idle', 'work', { shown: false, done: true })).toBe(false);
-  expect(doneOf('work', 'asks', { shown: false })).toBe(false);
+  const { stateOf, titleOf, withoutResume, TABS_MAX, alertOf } = await import('../src/window/server.mjs');
+  const { outcomeOf } = await import('../src/window/bridge.mjs');
+  // A tab's colour (10 Dec 2026): how the request ended, counted once by its key.
+  const end = (reason, key = 'e1', text = null) => ({ end: { key, reason, text }, fault: null });
+  expect(alertOf(null, 'work', 'idle', end('done')).alert).toEqual({ kind: 'done', why: 'Done: ready for the next task' });
+  for (const r of ['error', 'stuck', 'limit']) expect(alertOf(null, 'work', 'idle', end(r)).alert.kind).toBe('error');
+  expect(alertOf(null, 'work', 'idle', end('stuck', 'e1', 'Stopped: it was stuck')).alert.why).toBe('Stopped: it was stuck');
+  expect(alertOf(null, 'work', 'idle', { end: { key: 'e1', reason: 'error', text: 'Stopped by an error' }, fault: { key: 'n1', text: 'fetch failed' } }).alert.why).toBe('Stopped by an error: fetch failed');
+  for (const r of ['interrupted', 'declined']) expect(alertOf({ kind: 'needs' }, 'asks', 'idle', end(r)).alert).toBe(null); // you stopped it
+  expect(alertOf(null, 'idle', 'asks', end('done')).alert.kind).toBe('needs');
+  const asking = { kind: 'needs', why: 'Waiting for your answer', seen: true };
+  expect(alertOf(asking, 'asks', 'asks', null).alert).toBe(asking); // the same question: kept as seen
+  expect(alertOf({ kind: 'error', why: 'x' }, 'idle', 'work', null).alert).toBe(null); // your next message clears it
+  // an end already counted is not counted again; the colour so far stays
+  const red = { kind: 'error', why: 'x' };
+  expect(alertOf(red, 'idle', 'idle', end('done', 'e1'), { end: 'e1' })).toEqual({ alert: red, seen: { end: 'e1', fault: null } });
+  // a red note with no end (the model will not start) is red, once
+  const fault = { end: null, fault: { key: 'n2', text: 'Could not start the model: no memory. /start tries again.' } };
+  expect(alertOf(null, 'starting', 'idle', fault).alert).toEqual({ kind: 'error', why: 'Could not start the model: no memory. /start tries again.' });
+  expect(alertOf(null, 'idle', 'idle', fault, { fault: 'n2' }).alert).toBe(null);
+  // what the app says: since your last message only
+  expect(outcomeOf([{ type: 'done', key: 'i1', reason: 'done' }, { type: 'user', key: 'i2', text: 'next' }, { type: 'note', key: 'i3', tone: 'error', text: 'The model server keeps  stopping' }])).toEqual({ end: null, fault: { key: 'i3', text: 'The model server keeps stopping' } });
+  expect(outcomeOf([{ type: 'user', key: 'i1' }, { type: 'note', key: 'i2', tone: 'error', text: 'boom' }, { type: 'done', key: 'i3', reason: 'error', text: 'Stopped by an error' }])).toEqual({ end: { key: 'i3', reason: 'error', text: 'Stopped by an error' }, fault: { key: 'i2', text: 'boom' } });
+  expect(outcomeOf(undefined)).toEqual({ end: null, fault: null });
   expect(TABS_MAX).toBe(8);
   expect(stateOf({ st: { last: null } })).toBe('starting');
   expect(stateOf({ st: { last: { perm: { name: 'Ask' }, live: { phase: 'working' } } } })).toBe('asks');
@@ -478,16 +498,24 @@ test('the window\'s tabs: a new conversation, another shown, its keys to it alon
   expect(withoutResume(['--model', 'opus', '--resume', '2026-12-05T03-00-56-763Z', '--resume=x', '--mode', 'auto'])).toEqual(['--model', 'opus', '--mode', 'auto']);
 
   const dir = mkdtempSync(join(tmpdir(), 'window-tabs-'));
-  // The stand-in app: its first message names its socket; "a" opens a question, "k" closes it, anything else is echoed; q ends it.
+  // The stand-in app: its first message names its socket; "a" opens a question, "k" closes it, "w" works, "d" ends a request
+  // done, "e" with an error, "s" stopped by you, "f" says a red note with no end; anything else is echoed; q ends it.
   const stand = join(dir, 'stand-in.mjs');
   writeFileSync(stand, `
     import net from 'node:net';
     const me = process.env.AGENTIC_WINDOW_SOCK.split('/').pop();
     const s = net.connect(process.env.AGENTIC_WINDOW_SOCK);
-    const say = (more) => s.write(JSON.stringify({ t: 'state', now: Date.now(), order: ['u'], items: { u: { t: 'user', key: 'u', text: 'hello from ' + me } }, live: { phase: 'idle' }, perm: null, ...more }) + '\\n');
+    let n = 0, outcome = { end: null, fault: null };
+    const say = (more) => s.write(JSON.stringify({ t: 'state', now: Date.now(), order: ['u'], items: { u: { t: 'user', key: 'u', text: 'hello from ' + me } }, live: { phase: 'idle' }, perm: null, outcome, ...more }) + '\\n');
+    const ends = { d: 'done', e: 'error', s: 'interrupted' };
     s.on('connect', () => { s.write(JSON.stringify({ t: 'hi', key: process.env.AGENTIC_WINDOW_KEY }) + '\\n'); say({}); });
     process.stdin.setRawMode?.(true);
-    process.stdin.on('data', (d) => { const t = String(d); if (t.includes('q')) process.exit(5); if (t === 'a') say({ perm: { name: 'Ask', question: 'Which?' } }); else if (t === 'k') say({}); else s.write(JSON.stringify({ t: 'typed', text: t, me }) + '\\n'); });
+    process.stdin.on('data', (d) => { const t = String(d); if (t.includes('q')) process.exit(5);
+      if (t === 'a') say({ perm: { name: 'Ask', question: 'Which?' } }); else if (t === 'k') say({});
+      else if (t === 'w') { outcome = { end: null, fault: null }; say({ live: { phase: 'working' } }); }
+      else if (ends[t]) { outcome = { end: { key: 'i' + ++n, reason: ends[t], text: t === 'e' ? 'Stopped by an error' : null }, fault: t === 'e' ? { key: 'i' + ++n, text: 'fetch failed' } : null }; say({}); }
+      else if (t === 'f') { outcome = { end: null, fault: { key: 'i' + ++n, text: 'Could not start the model' } }; say({}); }
+      else s.write(JSON.stringify({ t: 'typed', text: t, me }) + '\\n'); });
   `);
   let url = null;
   const done = runWindow({ folder: dir, open: false, command: [process.execPath, stand], onUrl: (u) => { url = u; }, say: () => {} });
@@ -514,8 +542,44 @@ test('the window\'s tabs: a new conversation, another shown, its keys to it alon
   ws.send(JSON.stringify({ t: 'keys', data: 'a' }));
   await until(() => tabs()?.tabs?.[0]?.state === 'asks');
   expect(tabs().tabs.map((t) => t.state)).toEqual(['asks', 'idle']);
+  // yellow while it asks: shown and in front, so seen at once (steady)
+  expect(tabs().tabs[0]).toMatchObject({ alert: 'needs', seen: true });
   ws.send(JSON.stringify({ t: 'keys', data: 'k' }));
   await until(() => tabs()?.tabs?.[0]?.state === 'idle');
+  expect(tabs().tabs[0].alert).toBeUndefined();
+  // The colours (10 Dec 2026). The first tab works, the window goes behind, it ends done: green, flashing until looked at.
+  ws.send(JSON.stringify({ t: 'keys', data: 'w' }));
+  await until(() => tabs()?.tabs?.[0]?.state === 'work');
+  ws.send(JSON.stringify({ t: 'focus', on: false }));
+  ws.send(JSON.stringify({ t: 'keys', data: 'd' }));
+  await until(() => tabs()?.tabs?.[0]?.alert === 'done');
+  expect(tabs().tabs[0]).toMatchObject({ alert: 'done', seen: false });
+  ws.send(JSON.stringify({ t: 'focus', on: true }));
+  await until(() => tabs()?.tabs?.[0]?.seen === true);
+  expect(tabs().tabs[0]).toMatchObject({ alert: 'done', seen: true }); // steady, until the next message
+  ws.send(JSON.stringify({ t: 'keys', data: 'w' }));
+  await until(() => tabs()?.tabs?.[0]?.state === 'work' && !tabs().tabs[0].alert);
+  // an error while another tab is shown: red, with why, flashing; shown: steady
+  ws.send(JSON.stringify({ t: 'tab', op: 'go', id: 2 }));
+  await until(() => got.filter((m) => m.t === 'hello').at(-1).active === 2);
+  ws.send(JSON.stringify({ t: 'tab', op: 'go', id: 1 }));
+  await until(() => got.filter((m) => m.t === 'hello').at(-1).active === 1);
+  ws.send(JSON.stringify({ t: 'focus', on: false }));
+  ws.send(JSON.stringify({ t: 'keys', data: 'e' }));
+  await until(() => tabs()?.tabs?.[0]?.alert === 'error');
+  expect(tabs().tabs[0]).toMatchObject({ alert: 'error', why: 'Stopped by an error: fetch failed', seen: false });
+  ws.send(JSON.stringify({ t: 'focus', on: true }));
+  await until(() => tabs()?.tabs?.[0]?.seen === true);
+  // stopped by you: no colour; a red note with no end (the model will not start): red
+  ws.send(JSON.stringify({ t: 'keys', data: 'w' }));
+  await until(() => tabs()?.tabs?.[0]?.state === 'work');
+  ws.send(JSON.stringify({ t: 'keys', data: 's' }));
+  await until(() => tabs()?.tabs?.[0]?.state === 'idle');
+  await Bun.sleep(100);
+  expect(tabs().tabs[0].alert).toBeUndefined();
+  ws.send(JSON.stringify({ t: 'keys', data: 'f' }));
+  await until(() => tabs()?.tabs?.[0]?.alert === 'error');
+  expect(tabs().tabs[0].why).toBe('Could not start the model');
   // the most at once: a ninth is refused with words
   for (let i = 0; i < 6; i++) ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
   await until(() => tabs()?.tabs?.length === 8);
@@ -530,6 +594,10 @@ test('the window\'s tabs: a new conversation, another shown, its keys to it alon
   expect(tabs().tabs[0].id).toBe(1);
   ws.send(JSON.stringify({ t: 'tab', op: 'go', id: 1 }));
   ws.send(JSON.stringify({ t: 'keys', data: 'q' }));
+  // it ended by itself with an error: its tab stays, red, until closed; then the window ends with its code
+  await until(() => tabs()?.tabs?.[0]?.state === 'gone');
+  expect(tabs().tabs[0]).toMatchObject({ alert: 'error' });
+  ws.send(JSON.stringify({ t: 'tab', op: 'close', id: 1 }));
   expect(await done).toBe(5);
   ws.close();
 }, 30000);

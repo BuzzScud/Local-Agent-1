@@ -266,6 +266,8 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       stats: { ctxUsed: app.stats?.ctxUsed ?? null, ctx: app.ctx ?? null },
       // the last reply's changed files, for the workbench's review (bridge-wb.mjs)
       wbTurn: working ? null : wbTurn(self),
+      // how the last request ended and the last problem since your last message, for the tab's colour (server.mjs alertOf)
+      outcome: outcomeOf(app.items),
     };
   }
 
@@ -293,6 +295,24 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
     }, SEND_MS);
   }
   return { publish, close: () => { closed = true; clearTimeout(redial); try { sock.end(); } catch {} }, get open() { return open; } };
+}
+
+// How the conversation stands since your last message (10 Dec 2026, the owner: "red for when there is an error or issue
+// that stops the chat, yellow when it needs my attention and green when its done"): the request's end line (its reason:
+// done, error, stuck, limit, interrupted, declined; app-run.mjs turn-end) and the newest red note, such as "Could not start
+// the model" or "The model server keeps stopping", which stop the chat without a request's end. Each by its item's key, so
+// the window tells a new one from one it has already seen. → { end, fault }, each null when there is none.
+export function outcomeOf(items) {
+  let end = null;
+  let fault = null;
+  const list = Array.isArray(items) ? items : [];
+  for (let i = list.length - 1; i >= 0 && !(end && fault); i--) {
+    const it = list[i];
+    if (it?.type === 'user') break;
+    if (!end && it?.type === 'done') end = { key: String(it.key ?? i), reason: it.reason ?? 'done', text: it.text ? String(it.text).slice(0, 200) : null };
+    if (!fault && it?.type === 'note' && it.tone === 'error') fault = { key: String(it.key ?? i), text: String(it.text ?? '').replace(/\s+/g, ' ').slice(0, 200) };
+  }
+  return { end, fault };
 }
 
 // The Claude API's usage for the title bar's pill beside the model (12 Oct 2026): the footer's words ("$43.16 left",

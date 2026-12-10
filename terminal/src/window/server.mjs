@@ -103,13 +103,34 @@ const BOT = { ready: bot({ size: 'full', state: 'ready' }), work: bot({ size: 'f
 // The tab strip (5 Dec 2026, design 1 · Tabs on top): at most TABS_MAX conversations in one window; one that waits on you
 // is said by the Mac after ASK_NOTE_MS. 8 since 9 Dec 2026 (the owner: "allow more than 4 conversations? i want up to 8").
 export const TABS_MAX = 8;
-// Done and not looked at (9 Dec 2026, the owner: "when the chat / conversation is done, to blink or flash red to show me it needs
-// my attention"): a turn that ends (work → idle) while its tab isn't the one shown, or while the window isn't in front, marks it
-// done until it's shown in a window in front. → whether it's done now.
-export function doneOf(was, now, { shown = false, focused = true, done = false } = {}) {
-  if (now === 'work' || now === 'asks') return false;
-  if (shown && focused) return false;
-  return done || (was === 'work' && now === 'idle');
+// A tab's colour (10 Dec 2026, the owner: "red for when there is an error or issue that stops the chat, yellow when it needs
+// my attention and green when its done or complete or ready to move on to the next task"; before, 9 Dec, a turn that ended
+// unseen flashed red whatever its end). Their picks: red for an error, stuck, the step limit, a model that will not start or
+// whose server keeps stopping, and an app that crashed; nothing when you stopped it yourself (esc, or "no"); each flashes
+// until you have looked at it (its tab shown, the window in front), then stays, steady, until your next message.
+// The request's end line says how it ended (bridge.mjs outcomeOf: its reason and words); a red note with no end (the model
+// could not start) is a fault. Each counts once, by its key: seen holds the keys already counted.
+export const STOPS = { error: 'Stopped by an error', stuck: 'Stopped: it was stuck', limit: 'Stopped at the step limit' };
+export const ALERT_WORDS = { error: 'stopped', needs: 'needs you', done: 'done' };
+// → { alert, seen }: alert { kind: error | needs | done, why } or null; prev: the alert so far; was, now: stateOf before and now.
+export function alertOf(prev, was, now, outcome, seen = {}) {
+  const end = outcome?.end ?? null;
+  const fault = outcome?.fault ?? null;
+  const next = { end: end?.key ?? seen.end ?? null, fault: fault?.key ?? seen.fault ?? null };
+  // a question or a permission waits on you: yellow, until it is answered
+  if (now === 'asks') return { alert: prev?.kind === 'needs' ? prev : { kind: 'needs', why: 'Waiting for your answer' }, seen: next };
+  // your next message (or your answer) is under way: the colour goes
+  if (now === 'work') return { alert: null, seen: next };
+  const newEnd = end && end.key !== seen.end ? end : null;
+  const newFault = fault && fault.key !== seen.fault ? fault : null;
+  if (newEnd) {
+    if (STOPS[newEnd.reason]) return { alert: { kind: 'error', why: [newEnd.text || STOPS[newEnd.reason], newEnd.reason === 'error' && fault ? fault.text : null].filter(Boolean).join(': ') }, seen: next };
+    if (newEnd.reason === 'done') return { alert: { kind: 'done', why: 'Done: ready for the next task' }, seen: next };
+    return { alert: null, seen: next }; // you stopped it (esc, or "no")
+  }
+  if (newFault) return { alert: { kind: 'error', why: newFault.text }, seen: next };
+  // a question answered with no end yet (or closed): its yellow goes; anything else stays as it was
+  return { alert: prev?.kind === 'needs' ? null : prev, seen: next };
 }
 export const ASK_NOTE_MS = 30e3;
 // What a run is doing, from the app's last state: asks (a question or a permission waits on you), work (a turn under way),
@@ -157,9 +178,20 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   const helloOf = (run) => ({ t: 'hello', state: run.st.last ? { ...run.st.last, items: run.st.items, order: run.st.order, steps: run.st.steps } : null, folder: tilde(folder), cols: run.vt.cols, rows: run.vt.rows, bot: BOT, tabs: tabsOf(), active: run.id });
   let tabsSent = '';
   const pushTabs = () => { const t = tabsOf(); const j = JSON.stringify(t); if (j === tabsSent) return; tabsSent = j; sendAll({ t: 'tabs', tabs: t, active: active?.id ?? null }); noteAsks(t); };
-  function tabsOf() { return [...runs.values()].map((r) => ({ id: r.id, title: titleOf(r), state: stateOf(r), since: r.since, ...(r.done ? { done: true } : {}) })); }
-  // Whether any page of this window is in front (each says so: { t: 'focus', on }); a turn ending unseen marks its tab done.
+  function tabsOf() { return [...runs.values()].map((r) => ({ id: r.id, title: titleOf(r), state: r.dead ? 'gone' : stateOf(r), since: r.since, ...(r.alert ? { alert: r.alert.kind, why: r.alert.why, seen: Boolean(r.alert.seen) } : {}) })); }
+  // Whether any page of this window is in front (each says so: { t: 'focus', on }); a colour that comes while its tab is not
+  // the one shown, or while the window is not in front, flashes until it is (alertOf).
   const focusedNow = () => [...clients].some((ws) => ws.data.focused !== false);
+  // The shown tab, in front: its colour has been seen (it stops flashing, and stays).
+  const markSeen = (run) => { if (run?.alert && !run.alert.seen && run === active && focusedNow()) { run.alert = { ...run.alert, seen: true }; return true; } return false; };
+  // A new colour on a tab: seen at once when it is the one in front; red says so on the Mac too (as a question does).
+  function setAlert(run, alert) {
+    const was = run.alert;
+    if (alert && was && alert.kind === was.kind && alert.why === was.why) return;
+    run.alert = alert ? { ...alert, seen: false } : null;
+    markSeen(run);
+    if (alert?.kind === 'error' && !run.alert.seen) noteStop(run);
+  }
   function makeRun(more = []) {
     const id = nextId++;
     const sockPath = join(dir, id === 1 ? `${process.pid}.sock` : `${process.pid}-${id}.sock`);
@@ -181,7 +213,9 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
         const { items, order, steps, ...rest } = m;
         st.last = rest;
         const now = stateOf(run);
-        run.done = doneOf(run.was, now, { shown: run === active, focused: focusedNow(), done: run.done });
+        // the first state of a connection (a start, or the app started again by /update): what it holds already is old news
+        if (!run.counted) run.counted = { end: m.outcome?.end?.key ?? null, fault: m.outcome?.fault?.key ?? null };
+        else { const a = alertOf(run.alert, run.was, now, m.outcome, run.counted); run.counted = a.seen; setAlert(run, a.alert); }
         if (now !== run.was) { run.was = now; run.since = Date.now(); }
       }
       if (run === active) sendAll(m);
@@ -199,7 +233,7 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
             if (s.data.app) { if (s === run.appSock) onLine(l); continue; }
             let m; try { m = JSON.parse(l); } catch { m = null; }
             if (m?.t !== 'hi' || !sameKey(m.key, appKey)) { s.end(); return; }
-            s.data.app = true; run.appSock = s; st.items = {}; st.order = []; st.steps = {}; st.last = null;
+            s.data.app = true; run.appSock = s; st.items = {}; st.order = []; st.steps = {}; st.last = null; run.counted = null;
             // clicks that came while the app's link was down (bridge.mjs dials again), sent now it is back
             for (const l of (run.heldActs ?? []).splice(0)) s.write(l);
             if (run === active) sendAll({ t: 'reset' });
@@ -233,23 +267,37 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   function showRun(run) {
     if (!run || !runs.has(run.id)) return;
     active = run;
-    if (focusedNow()) run.done = false;
+    markSeen(run);
     const h = JSON.stringify(helloOf(run));
     for (const ws of clients) ws.send(h);
     tabsSent = JSON.stringify(tabsOf());
     run.pushScreen();
   }
   // A run ended (its /exit, its tab closed, or the app quit): its tab goes; the window ends with the last one.
+  // An app that ended by itself with an error (not closed, not /exit: a crash) keeps its tab, red, saying so, until you
+  // close it (10 Dec 2026, the owner's pick: before, its tab went without a word). The window ends once only such tabs are
+  // left and you close them, or the window.
   async function runGone(run, code) {
-    runs.delete(run.id);
     try { run.bridge.stop(true); } catch {}
     try { rmSync(run.sockPath, { force: true }); } catch {}
-    if (!runs.size) { ended = code ?? 0; resolveEnd(ended); return; }
+    if (!run.closing && code !== 0 && !run.dead) {
+      run.dead = { code: code ?? null };
+      run.lastCode = code;
+      setAlert(run, { kind: 'error', why: `The app stopped by itself (code ${code ?? 'none'}). Close this tab, then /resume it in a new one.` });
+      sendAll({ t: 'tabs', tabs: tabsOf(), active: active?.id ?? null });
+      pushTabs();
+      return;
+    }
+    runs.delete(run.id);
+    if (![...runs.values()].length) { ended = run.lastCode ?? code ?? 0; resolveEnd(ended); return; }
     if (run === active) showRun([...runs.values()].at(-1));
     pushTabs();
   }
   function endRun(run) {
-    if (!run || run.closing) return; run.closing = true;
+    if (!run) return;
+    // a crashed one's tab: closing it is all that is left to do
+    if (run.dead) { run.closing = true; runGone(run, run.lastCode); return; }
+    if (run.closing) return; run.closing = true;
     try { run.proc.terminal.close(); } catch {}
     setTimeout(() => { try { run.proc.kill('SIGHUP'); } catch {} }, 300).unref?.();
     setTimeout(() => { try { run.proc.kill('SIGKILL'); } catch {} }, 8000).unref?.();
@@ -257,6 +305,11 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   // A conversation that waits on you (a question or a permission open) for ASK_NOTE_MS is said once by the Mac
   // (5 Dec 2026: one waited 9 h 12 min on three questions with nothing to tell you). Off with AGENTIC_WINDOW_NOTIFY=off.
   const asked = new Map(); // run id → timer
+  // A conversation that stopped (red) while you were not looking at it: the Mac says so at once, with why (10 Dec 2026).
+  function noteStop(run) {
+    if (command || env.AGENTIC_WINDOW_NOTIFY === 'off') return;
+    execFile('osascript', ['-e', `display notification ${JSON.stringify(`${titleOf(run)}: ${run.alert?.why ?? 'it stopped'}`)} with title "Agentic Coder stopped" sound name "Basso"`], () => {});
+  }
   function noteAsks(tabs) {
     for (const t of tabs) {
       if (t.state === 'asks' && !asked.has(t.id)) {
@@ -337,6 +390,8 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
       message(ws, raw) {
         let m; try { m = JSON.parse(String(raw)); } catch { return; }
         const run = active;
+        // a crashed conversation's tab takes nothing: there is no app to give it to
+        if (run?.dead && ['keys', 'paste', 'drop', 'act'].includes(m.t)) return;
         if (m.t === 'keys' && typeof m.data === 'string') run?.proc.terminal.write(m.data);
         else if (m.t === 'paste' && typeof m.text === 'string') run?.proc.terminal.write(`\x1b[200~${m.text}\x1b[201~`);
         else if (m.t === 'drop' && Array.isArray(m.paths) && dropText(m.paths)) run?.proc.terminal.write(`\x1b[200~${dropText(m.paths)}\x1b[201~`);
@@ -345,8 +400,8 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
         // A click while the app's link is down is kept for it (9 Dec 2026: before, it was dropped without a word).
         else if (m.t === 'act' && run) { const l = `${JSON.stringify(m)}\n`; if (run.appSock) run.appSock.write(l); else { (run.heldActs ??= []).push(l); if (run.heldActs.length > 50) run.heldActs.shift(); } }
         else if (m.t === 'screen') { ws.data.screen = Boolean(m.on); if (m.on) run?.pushScreen(); }
-        // a page in front again: the tab it shows has been seen (doneOf)
-        else if (m.t === 'focus') { ws.data.focused = Boolean(m.on); if (m.on && active?.done) { active.done = false; pushTabs(); } }
+        // a page in front again: the tab it shows has been seen (alertOf)
+        else if (m.t === 'focus') { ws.data.focused = Boolean(m.on); if (m.on && markSeen(active)) pushTabs(); }
         // The tab strip: a new conversation (or a saved one, resume), another shown, one closed (it saves, then ends).
         else if (m.t === 'tab') {
           if (m.op === 'new') {

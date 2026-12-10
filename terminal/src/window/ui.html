@@ -30,23 +30,34 @@ button { font: inherit; color: inherit; }
 .tb > div { display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* The conversations in this window (5 Dec 2026, design 1 · Tabs on top): a tab each, ⌘1–⌘8, + for another (⌘T). A tab's dot:
    blue while it works, amber while it waits on you, grey when idle. Always shown, with + at its end.
-   Done and not looked at (9 Dec 2026, the owner: "blink or flash red to show me it needs my attention"): its tab flashes red
-   and its dot blinks red until you open it, here in front. */
+   Three colours (10 Dec 2026, the owner: "red for when there is an error or issue that stops the chat, yellow when it needs my
+   attention and green when its done"; the server's alertOf says which, with why): red stopped (an error, stuck, the step
+   limit, a model that will not start, the app crashed), yellow waits on you (a question or a permission), green done. Each
+   flashes (.flash) until you have looked at it, here in front, then stays steady until your next message. Before, 9 Dec, a
+   turn that ended unseen flashed red whatever its end. */
 .ctabs { height: 38px; flex-shrink: 0; display: flex; align-items: stretch; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--hair); overflow-x: auto; scrollbar-width: none; }
 .ctab { display: flex; align-items: center; gap: 8px; min-width: 140px; max-width: 280px; padding: 0 10px 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); font: 12.5px var(--sans); cursor: pointer; }
 .ctab:hover { color: var(--text); } .ctab.on { color: var(--text); font-weight: 600; background: var(--raise); border-bottom-color: var(--accent); }
-.ctab.asks:not(.on) { color: var(--warn); }
+.ctab { --al: transparent; --al-bg: transparent; }
+.ctab.al-error { --al: #ff5f5f; --al-bg: rgba(255, 95, 95, .26); }
+.ctab.al-needs { --al: #ffd75f; --al-bg: rgba(255, 215, 95, .22); }
+.ctab.al-done { --al: #5fd38d; --al-bg: rgba(95, 211, 141, .22); }
 .ctab .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .ctab .k { font: 10.5px var(--mono); color: var(--faint); }
 .ctab .x { width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; color: var(--faint); visibility: hidden; }
 .ctab:hover .x, .ctab.on .x { visibility: visible; } .ctab .x:hover { background: var(--raise2); color: var(--text); }
 .ctab .d { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #55555b; }
-.ctab .d.work { background: var(--accent); animation: ctabp 1.4s ease-in-out infinite; } .ctab .d.asks { background: var(--warn); } .ctab .d.starting { background: var(--hair2); }
+.ctab .d.work { background: var(--accent); animation: ctabp 1.4s ease-in-out infinite; } .ctab .d.starting { background: var(--hair2); }
 @keyframes ctabp { 50% { opacity: .35; } }
-.ctab.done { color: #ff6b6b; animation: ctabdone 1.1s ease-in-out infinite; }
-.ctab.done .d { background: #ff5252; box-shadow: 0 0 0 3px rgba(255, 82, 82, .25); animation: ctabp .55s steps(1, end) infinite; }
-.ctab.done.on { animation: none; }
-@keyframes ctabdone { 0%, 100% { background: rgba(255, 82, 82, .06); box-shadow: inset 0 -2px 0 rgba(255, 82, 82, .35); } 50% { background: rgba(255, 82, 82, .26); box-shadow: inset 0 -2px 0 #ff5252; } }
+/* a colour, seen: steady, the tab's words, dot and bottom edge in it */
+.ctab[class*="al-"] { color: var(--al); box-shadow: inset 0 -2px 0 var(--al); }
+.ctab[class*="al-"] .d { background: var(--al); }
+.ctab[class*="al-"].on { color: var(--text); border-bottom-color: var(--al); }
+/* not seen yet: the tab breathes in its colour and the dot blinks */
+.ctab.flash { animation: ctabfl 1.1s ease-in-out infinite; }
+.ctab.flash .d { box-shadow: 0 0 0 3px var(--al-bg); animation: ctabp .55s steps(1, end) infinite; }
+@keyframes ctabfl { 0%, 100% { background: transparent; } 50% { background: var(--al-bg); } }
+.ctab.gone .t { text-decoration: line-through; text-decoration-color: rgba(255, 95, 95, .6); }
 .ctabs .add { min-width: 34px; padding: 0 10px; border: 0; background: none; color: var(--faint); font-size: 17px; cursor: pointer; } .ctabs .add:hover { color: var(--text); }
 .tb .r { justify-content: flex-end; }
 /* narrower than fitBar's last step: the button groups are cut at their column's edge, never under the pill or past the window */
@@ -1462,8 +1473,11 @@ function gotTabs(m) {
   if (m.active != null) S.tabActive = m.active;
   renderTabs();
   // The Dock: a badge with how many wait on you, and a bounce when one more starts to (the window's own permissions).
-  // (9 Dec 2026: a conversation done and not looked at counts too)
-  const n = S.tabs.filter((t) => t.state === 'asks' || t.done).length;
+  // (10 Dec 2026: every colour not looked at yet counts: red, yellow and green; a question counts while it waits)
+  const n = S.tabs.filter((t) => t.state === 'asks' || (t.alert && !t.seen)).length;
+  // the tab shown has just stopped by itself (the app crashed): say so
+  const shown = S.tabs.find((t) => t.id === S.tabActive);
+  if (shown?.state === 'gone' && S.goneSaid !== shown.id) { S.goneSaid = shown.id; toast(shown.why); }
   try {
     const w = window.__TAURI__?.window?.getCurrentWindow?.();
     if (w && n !== badgeWas) { w.setBadgeCount?.(n || undefined); if (n > badgeWas && !document.hasFocus()) w.requestUserAttention?.(2); }
@@ -1471,10 +1485,13 @@ function gotTabs(m) {
   badgeWas = n;
 }
 const tabWait = (t) => { const s = Math.max(0, Math.round((Date.now() - (t.since || Date.now())) / 1000)); return s < 60 ? '' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.round((s % 3600) / 60) + ' min'; };
+// What a tab's colour means, on hover: why it stopped, that it waits on you (and how long), or that it is done.
+const tabWhy = (t) => t.alert === 'needs' || t.state === 'asks' ? ' · waiting for your answer' + (tabWait(t) ? ' ' + tabWait(t) : '')
+  : t.alert ? ' · ' + (t.why || (t.alert === 'error' ? 'stopped' : 'done')) + (t.seen ? '' : ' (not looked at yet)') : '';
 function renderTabs() {
   const el = document.getElementById('ctabs');
   if (!el) return;
-  el.innerHTML = S.tabs.map((t, i) => '<button class="ctab ' + esc(t.state) + (t.done ? ' done' : '') + (t.id === S.tabActive ? ' on' : '') + '" data-tab="' + t.id + '" title="' + esc(t.title) + (t.state === 'asks' ? ' · waiting for your answer' + (tabWait(t) ? ' ' + tabWait(t) : '') : t.done ? ' · done, not looked at yet' : '') + ' (⌘' + (i + 1) + ')"><span class="d ' + esc(t.state) + '"></span><span class="t">' + esc(t.title) + '</span>' + (i < 9 ? '<span class="k">⌘' + (i + 1) + '</span>' : '') + (S.tabs.length > 1 ? '<span class="x" data-tabclose="' + t.id + '" title="Close (⌘W): it saves first">×</span>' : '') + '</button>').join('')
+  el.innerHTML = S.tabs.map((t, i) => '<button class="ctab ' + esc(t.state) + (t.alert ? ' al-' + esc(t.alert) + (t.seen ? '' : ' flash') : '') + (t.id === S.tabActive ? ' on' : '') + '" data-tab="' + t.id + '" title="' + esc(t.title) + tabWhy(t) + ' (⌘' + (i + 1) + ')"><span class="d ' + esc(t.state) + '"></span><span class="t">' + esc(t.title) + '</span>' + (i < 9 ? '<span class="k">⌘' + (i + 1) + '</span>' : '') + (S.tabs.length > 1 || t.state === 'gone' ? '<span class="x" data-tabclose="' + t.id + '" title="' + (t.state === 'gone' ? 'Close this tab' : 'Close (⌘W): it saves first') + '">×</span>' : '') + '</button>').join('')
     + '<button class="add" data-act="newtab" title="Another conversation in this window (⌘T)">+</button>';
 }
 // The question's head says how long it has waited, from the shown tab's own clock.
@@ -1536,7 +1553,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newWindow(); return; }
   if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 't') { e.preventDefault(); newTab(); return; }
   if (e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key) && S.tabs[Number(e.key) - 1]) { e.preventDefault(); goTab(S.tabs[Number(e.key) - 1].id); return; }
-  if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'w' && S.tabs.length > 1) { e.preventDefault(); closeTab(S.tabActive); return; }
+  if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'w' && (S.tabs.length > 1 || S.tabs.find((t) => t.id === S.tabActive)?.state === 'gone')) { e.preventDefault(); closeTab(S.tabActive); return; }
   if (e.metaKey && e.key.toLowerCase() === 'k') { e.preventDefault(); S.find = !S.find; S.folderMenu = false; if (S.find) loadSessions().then(renderDrops); renderDrops(); return; }
   if (e.key === 'Escape' && closePicFull()) { e.preventDefault(); return; }
   if (S.modeMenu && !e.metaKey) {
