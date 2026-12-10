@@ -43,6 +43,7 @@ import { keysPart } from './app-keys.mjs';
 import { usagePart } from './app-usage.mjs';
 import { claudeKeysPart } from './app-claude-keys.mjs';
 import { hearthAccount } from './hearth-tools.mjs';
+import { hearthTasks } from './hearth-tasks.mjs';
 import { watchPart } from './app-watch.mjs';
 import { promptMenu } from './app-menu.mjs';
 import { windowBridge } from '../window/bridge.mjs';
@@ -89,7 +90,7 @@ export function App({ opts, win, onRestart }) {
     pendingContext: () => pendingContext, pendingSaveRef: () => pendingSaveRef, pickHere: () => pickHere,
     pickLevel: () => pickLevel, pickLevels: () => pickLevels, pre: () => pre, preloadRemote: () => preloadRemote,
     psConn: () => psConn, psRef: () => psRef, push: () => push, queuedRef: () => queuedRef, quit: () => quit, quittingRef: () => quittingRef,
-    busyNote: () => busyNote, canStartTurn: () => canStartTurn,
+    busyNote: () => busyNote, canStartTurn: () => canStartTurn, tasksRef: () => tasksRef,
     railOn: () => railOn, ramGb: () => ramGb, recentRef: () => recentRef, redrawMac: () => redrawMac,
     redrawPs: () => redrawPs, refreshCatalog: () => refreshCatalog, relimit: () => relimit,
     remoteAtStart: () => remoteAtStart, remoteFnRef: () => remoteFnRef, remoteRef: () => remoteRef,
@@ -359,6 +360,7 @@ export function App({ opts, win, onRestart }) {
   // The remote in use (/remote): its connection ({ url, stop, … } from
   // connectRemote), why it last failed, and the model on this Mac to go back to.
   const remoteRef = useRef({ conn: null, why: null, on: remoteAtStart });
+  const tasksRef = useRef(null); // hearth's Orchestrate tasks (hearth-tasks.mjs)
   // /connections' last checks and the door (panels-connections.mjs).
   const connRef = useRef(null);
   // This Mac's name while a window on another Mac shows this one (sharedOn below), else null.
@@ -607,6 +609,20 @@ export function App({ opts, win, onRestart }) {
   jobWakeRef.current = jobWake;
   useEffect(cleanUpAtStart, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(agentEvents, [agent, push, saveNow, sendPrompt]);
+  // hearth's Orchestrate tasks (hearth-tasks.mjs): asked for only while this window runs on hearth, sent once it's free.
+  const sendTaskRef = useRef(sendPrompt);
+  sendTaskRef.current = sendPrompt;
+  useEffect(() => {
+    const t = hearthTasks({
+      urlOf: () => (remoteRef.current.conn?.hearth ? remoteRef.current.conn.url : null),
+      headersOf: (u) => authHeaders(u),
+      busy: () => busyNote() || (queuedRef.current ? 'a message waits' : null),
+      send: (text) => sendTaskRef.current(text),
+      say: (text) => push({ type: 'note', text, tone: 'dim' }),
+    });
+    tasksRef.current = t;
+    return () => t.stop();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The Arena wants the memory (it runs Gemma and Qwen one model at a time): once no
   // reply is running, this window lets its model go, and loads it again by itself when the

@@ -316,6 +316,8 @@ export function runPart(self) {
       // A background job ended with nothing running: told to the model once a queued message had its turn.
       on('jobs-waiting', () => setTimeout(() => self.jobWakeRef.current?.(), 150)),
       on('turn-end', ({ reason, secs, steps, reads, thinkTokens, tokens, made, rereads, rereadSecs }) => {
+        // A task from hearth's Orchestrate this reply was on (hearth-tasks.mjs): hearth hears how it ended.
+        self.tasksRef?.current?.turnEnded?.({ reason, secs, steps })?.catch?.(() => {});
         // What it made or changed, under the answer (rail.jsx MadeNode).
         if (made?.length && reason !== 'interrupted') self.push({ type: 'made', files: made });
         const past = self.S.current.live?.past ?? 'Worked';

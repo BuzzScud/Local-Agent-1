@@ -2686,3 +2686,11 @@ Agentic Coder reads only AGENTS.md. A new feature's notes go here, not into AGEN
   there). `AGENTIC_OTHER_MACS=off` asks no other Mac. A door from before this answers "the door does not know that",
   said as "runs an older Agentic Coder". Tests: `terminal/test/conv-move.test.mjs` (the folders, the move, the rows,
   a real door on this Mac).
+
+## Tasks from hearth's Orchestrate (10 Dec 2026)
+hearth's staff window has an Orchestrate panel where an operator can give this Agentic Coder a task. A window that runs on
+hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s with that same key (`terminal/src/app/hearth-tasks.mjs`,
+`GET <site>/door/api/tasks?tool=agentic-coder`), shows a note, and sends the next one as a typed message once the window is free
+(no reply under way, nothing queued). hearth hears `working` when it's sent, then `done` or `failed` when that reply ends
+(app-run.mjs turn-end). hearth hands each task to one window only. A window not on hearth asks for nothing. Test:
+`terminal/test/hearth-tasks.test.mjs`. `AGENTIC_TASKS_MS` changes how often it asks.
