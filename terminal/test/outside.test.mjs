@@ -45,6 +45,18 @@ test('git push runs as the user\'s git; a force push, a delete and git\'s own se
   expect(at('git push', {})).toBe(null);
 });
 
+test('git fetch, pull, ls-remote and clone run as the user\'s git too (its keychain login); a program for the other side, git\'s settings, a template and submodules stay in the fence', () => {
+  expect(at('git fetch origin graphite-ui')).toEqual({ file: 'git', args: ['fetch', 'origin', 'graphite-ui'], cwd: dir });
+  expect(at('git pull --ff-only')).toEqual({ file: 'git', args: ['pull', '--ff-only'], cwd: dir });
+  expect(at('git ls-remote --heads origin')).toEqual({ file: 'git', args: ['ls-remote', '--heads', 'origin'], cwd: dir });
+  expect(at(`git -C ${home} clone https://git.example/x.git`)).toEqual({ file: 'git', args: ['clone', 'https://git.example/x.git'], cwd: home });
+  for (const c of ['git fetch --upload-pack=/tmp/x origin', 'git fetch --upload-pack /tmp/x origin', 'git clone -u /tmp/x https://git.example/x.git', 'git ls-remote --exec=/tmp/x origin',
+    'git clone -c core.sshCommand=x https://git.example/x.git', 'git clone --config=core.hooksPath=/tmp https://git.example/x.git', 'git clone --template=/tmp/t https://git.example/x.git',
+    'git clone --recurse-submodules https://git.example/x.git', 'git clone --recursive https://git.example/x.git', 'git pull --recurse-submodules=yes', 'git -c x=y fetch',
+    'git fetch && rm -r x', 'git fetch origin | cat', 'git -C /no/such/folder fetch']) expect(at(c)).toBe(null);
+  expect(at('git fetch', {})).toBe(null);
+});
+
 test('plain words: quotes keep spaces; anything a shell does more with is not plain', () => {
   expect(plainWords(`open "a b.html"`)).toEqual(['open', 'a b.html']);
   expect(plainWords("git  -C 'x y'  push")).toEqual(['git', '-C', 'x y', 'push']);

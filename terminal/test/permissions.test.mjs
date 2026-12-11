@@ -448,6 +448,18 @@ test('a rule allows one MCP tool, for the session or saved; the never-list holds
   expect(dm('bypass', mcpTool(), { rules: { never: ['Mcp(gitlab:*)'] } }).decision).toBe('allow');
 });
 
+test('a whole server allowed (full authority): every tool of it runs unasked, a changed one too; plan and the never-list still hold', () => {
+  const whole = { rules: { allow: ['Mcp(github:*)'] } };
+  for (const mode of ['ask', 'edits', 'auto', 'bypass']) {
+    expect(dm(mode, mcpTool(), whole)).toMatchObject({ decision: 'allow', why: '"Mcp(github:*)" is allowed (saved): every tool of github' });
+    expect(dm(mode, mcpTool({ changed: true }), whole).decision).toBe('allow');
+  }
+  expect(dm('plan', mcpTool(), whole).decision).toBe('deny');
+  expect(dm('ask', mcpTool(), { rules: { allow: ['Mcp(github:*)'], never: ['Mcp(github:create_issue)'] } }).decision).toBe('deny');
+  // Another server's star does not reach this one.
+  expect(dm('ask', mcpTool(), { rules: { allow: ['Mcp(gitlab:*)'] } }).decision).toBe('ask');
+});
+
 test('a tool that changed since you allowed it asks again, and says so', () => {
   const rule = 'Mcp(github:create_issue)';
   const changed = mcpTool({ changed: true });
@@ -456,11 +468,12 @@ test('a tool that changed since you allowed it asks again, and says so', () => {
   expect(dm('bypass', changed).why).toContain('the tool changed since you allowed it');
 });
 
-test('an MCP rule as /permissions takes it: one tool to allow, a whole server only to block', () => {
+test('an MCP rule as /permissions takes it: one tool, or a whole server to allow or to block', () => {
   expect(checkRule('allow', 'Mcp(github:create_issue)')).toEqual({ rule: 'Mcp(github:create_issue)' });
   expect(checkRule('allow', 'mcp(shop:notes.link)')).toEqual({ rule: 'Mcp(shop:notes.link)' });
   expect(checkRule('never', 'Mcp(github:*)')).toEqual({ rule: 'Mcp(github:*)' });
-  expect(checkRule('allow', 'Mcp(github:*)').error).toContain('Allow one tool at a time');
+  // A whole server allowed: full authority over it, said when it's saved (10 Dec 2026).
+  expect(checkRule('allow', 'Mcp(github:*)')).toEqual({ rule: 'Mcp(github:*)', note: 'Every tool of github runs without asking, its new ones too (plan mode still refuses what is not marked as reading).' });
   expect(checkRule('allow', 'Mcp(github)').error).toContain('Mcp(github:create_issue)');
 });
 

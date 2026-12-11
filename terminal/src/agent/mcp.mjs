@@ -540,7 +540,8 @@ export function promptText(result) {
 // ---- the rules /permissions keeps -----------------------------------------------------------------
 
 // "Mcp(github:create_issue)": one tool. A colon, not a dot: a tool's own name may hold dots.
-// "Mcp(github:*)": every tool of a server, for the never-list only.
+// "Mcp(github:*)": every tool of a server: on the never-list none of them runs; on the allow list all of them do (full
+// authority over that server, 10 Dec 2026).
 export const mcpRule = (server, tool) => `Mcp(${server}:${tool})`;
 const MCP_RULE = /^Mcp\(([A-Za-z0-9][A-Za-z0-9-]{0,31}):(\*|[^()\s]{1,128})\)$/i;
 export function parseMcpRule(rule) {

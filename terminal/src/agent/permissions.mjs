@@ -268,12 +268,13 @@ export function checkRule(kind, text, { protect = [] } = {}) {
   if (br) return { rule: `Browser(${br[1].toLowerCase().replace(/^www\./, '')})` };
   const dbr = DATABASE_RULE.exec(t);
   if (dbr) return { rule: `Database(${dbr[1]})` };
-  // An MCP rule: Mcp(server:tool) for one tool; Mcp(server:*) for a whole server, on the never-list only
-  // (to let a server's tools run unasked, mark them as reading in /mcp, one by one).
+  // An MCP rule: Mcp(server:tool) for one tool; Mcp(server:*) for a whole server. A whole server on the allow list
+  // is full authority over it (10 Dec 2026, the owner, of Gitea: "give agentic coder full access / full authroity"):
+  // every tool it has, now and later, runs without asking in every mode but plan; the never-list still wins.
   if (/^mcp\(/i.test(t)) {
     const m = parseMcpRule(t);
     if (!m) return { error: 'An MCP rule names one tool of one server: Mcp(github:create_issue).' };
-    if (m.tool === '*' && kind === 'allow') return { error: `Allow one tool at a time: Mcp(${m.server}:its_tool). A whole server (Mcp(${m.server}:*)) can only go on the never-list.` };
+    if (m.tool === '*' && kind === 'allow') return { rule: m.rule, note: `Every tool of ${m.server} runs without asking, its new ones too (plan mode still refuses what is not marked as reading).` };
     return { rule: m.rule };
   }
   // A web rule: WebSearch, or WebFetch(site).
@@ -369,7 +370,7 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
   const bypass = mode === 'bypass';
   // A tool of an MCP server (agent/mcp.mjs): a program or a service of the user's, which can do
   // whatever its server lets it. Each tool asks before its first use, in every mode but Bypass,
-  // until a rule allows it. reads: the user marked it in /mcp as one that only reads (the server's
+  // until a rule allows it (that tool, or the whole server: Mcp(server:*)). reads: the user marked it in /mcp as one that only reads (the server's
   // own label is never taken for that); such a tool is let through where reading is (plan mode,
   // Auto). changed: its description or arguments are not what they were when it was allowed or
   // marked, so the old yes does not count.
@@ -379,6 +380,9 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
     const blocked = [rule, mcpRule(mcp.server, '*')].find((r) => hasRule(rules?.never, r));
     if (blocked) return { decision: 'deny', reason: `blocked by your rule "${blocked}" (/permissions)` };
     if (mode === 'plan' && !mcp.reads) return { decision: 'deny', reason: 'plan mode is on, and this MCP tool is not one you marked as only reading (/mcp)' };
+    // The whole server allowed (Mcp(server:*), full authority): every tool of it, a changed one too, since the yes was for the server.
+    const whole = mcpRule(mcp.server, '*');
+    if (hasRule(rules?.allow, whole)) return { decision: 'allow', why: `"${whole}" is allowed (saved): every tool of ${mcp.server}` };
     const saved = hasRule(rules?.allow, rule);
     if ((saved || hasRule(allowedPrefixes, rule)) && !mcp.changed) return { decision: 'allow', why: `"${rule}" is allowed (${saved ? 'saved' : 'this session'})` };
     if (bypass) return { decision: 'allow', why: `Bypass permissions is on${mcp.changed ? ' (the tool changed since you allowed it)' : ''}` };

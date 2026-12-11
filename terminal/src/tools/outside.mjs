@@ -7,6 +7,10 @@
 //   keeps its GitHub sign-in, so a push stopped at "could not read Username" (5 Dec 2026). A push still asks the user first
 //   (permissions.mjs); here it runs as the user's own git would, never prompting (GIT_TERMINAL_PROMPT=0). A force push, a
 //   program named for the other side (--receive-pack, --exec) and git's -c settings stay out: those go in the fence.
+// - git fetch, pull, ls-remote and clone (10 Dec 2026, the owner, of hearth's Gitea: "give agentic coder full access / full
+//   authroity"): the same keychain, so a fetch of a private server stopped at "could not read Username" in the fence. As
+//   with push, a program named for the other side (--upload-pack, -u), git's own settings (-c, --config), a template and
+//   submodules stay in the fence.
 // - the project's tests (bun run test, bun run check, bun test, npm test), when /permissions tests is "outside" (5 Dec 2026,
 //   the owner: "i want to fix this", on about 40 tests that fail only inside the fence: a sandbox cannot start inside it,
 //   Chrome needs its own, and programs cannot be listed or stopped there; picks "A and B together", "Every run, show
@@ -22,6 +26,9 @@ import { isAbsolute, join, resolve, extname } from 'node:path';
 const PAGE_KINDS = new Set(['.html', '.htm', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.heic', '.md', '.txt', '.csv', '.json']);
 const SHELL_MORE = /[;&|<>$`(){}*?!\n\r\\]/;
 const PUSH_REFUSED = /^(?:-f|--force(?:-with-lease|-if-includes)?(?:=.*)?|--receive-pack(?:=.*)?|--exec(?:=.*)?|--mirror|--delete|-d|--prune)$/;
+// git's commands that only bring work in, and what keeps one of them in the fence.
+const FETCHES = new Set(['fetch', 'pull', 'ls-remote', 'clone']);
+const FETCH_REFUSED = /^(?:--upload-pack(?:=.*)?|-u|--exec(?:=.*)?|-c|--config(?:=.*)?|--template(?:=.*)?|--recurse-submodules(?:=.*)?|--recursive|--separate-git-dir(?:=.*)?)$/;
 
 // Words as a shell would split plain ones: spaces part them, '…' and "…" keep spaces in. null for anything else.
 export function plainWords(command) {
@@ -74,6 +81,11 @@ export function outsideFence(command, { cwd, sandbox, home: h = homedir() } = {}
   if (w[0] === 'git') {
     let rest = w.slice(1), dir = cwd;
     if (rest[0] === '-C' && rest.length > 2) { if (/^~[^/]/.test(rest[1])) return null; dir = resolve(cwd, home(rest[1], h)); rest = rest.slice(2); }
+    if (FETCHES.has(rest[0])) {
+      if (rest.slice(1).some((a) => FETCH_REFUSED.test(a))) return null;
+      if (!isAbsolute(dir) || !existsSync(dir)) return null;
+      return { file: 'git', args: rest, cwd: dir };
+    }
     // a refspec with + forces it (+main, HEAD:+main), one starting with : deletes the branch on GitHub
     if (rest[0] !== 'push' || rest.slice(1).some((a) => PUSH_REFUSED.test(a) || a.startsWith('+') || a.startsWith(':') || a.includes(':+'))) return null;
     if (!isAbsolute(dir) || !existsSync(dir)) return null;
