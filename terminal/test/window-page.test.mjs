@@ -1038,3 +1038,85 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the ctx pop-up show
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);
+
+// 11 Dec 2026, the owner: "i want to be able to move these around / make sure its natural". A tab dragged along the strip in
+// a real browser, its path recorded frame by frame: it lifts only past 4 px (a press that does not move is a click), keeps
+// the same place under the pointer all the way, the others slide aside one by one, and it lands with no jump; the order
+// is the server's after (⌘ numbers follow), the moved tab is shown; esc puts one back; ⌃⇧PageUp moves the shown one.
+test.skipIf(needs('chrome', findChrome))('in a real browser: a tab drags to another place naturally, and the order holds', async () => {
+  const p = await openPage();
+  try {
+    await p.say(base);
+    await p.click('[data-act="newtab"]');
+    await p.click('[data-act="newtab"]');
+    const ids = () => p.js(`[...document.querySelectorAll('.ctab')].map((t) => Number(t.dataset.tab))`);
+    for (let i = 0; i < 80 && (await ids()).length < 3; i++) await Bun.sleep(50);
+    expect(await ids()).toEqual([1, 2, 3]);
+    const box = (i) => p.js(`(() => { const r = document.querySelectorAll('.ctab')[${i}].getBoundingClientRect(); return { l: r.left, r: r.right, y: r.top + r.height / 2, w: r.width }; })()`);
+    const shown = () => p.js(`Number(document.querySelector('.ctab.on')?.dataset.tab)`);
+    const mouse = (type, x, y) => p.on('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    // a press that moves 2 px is still a click: tab 1 shown, nothing lifted
+    const b0 = await box(0);
+    await mouse('mouseMoved', b0.l + 40, b0.y); await mouse('mousePressed', b0.l + 40, b0.y);
+    await mouse('mouseMoved', b0.l + 42, b0.y);
+    expect(await p.js(`Boolean(document.querySelector('.ctab.lift'))`)).toBe(false);
+    await mouse('mouseReleased', b0.l + 42, b0.y); await Bun.sleep(300);
+    expect(await shown()).toBe(1);
+    expect(await ids()).toEqual([1, 2, 3]);
+    // Tab 1 dragged past tab 3's middle, 6 px a frame, the page sampling every frame (rAF) the lifted tab's left edge and
+    // the others' places.
+    await p.js(`(() => { window.__path = []; const go = () => { const ts = [...document.querySelectorAll('.ctab')]; window.__path.push({ at: performance.now(), lifted: document.querySelector('.ctab.lift')?.getBoundingClientRect().left ?? null, lefts: ts.map((t) => t.getBoundingClientRect().left), ids: ts.map((t) => Number(t.dataset.tab)) }); if (window.__path.length < 2000) requestAnimationFrame(go); }; requestAnimationFrame(go); })()`);
+    const b2 = await box(2);
+    const grab = b0.l + 40;
+    await mouse('mousePressed', grab, b0.y);
+    const follow = [];
+    const end = grab + (b2.l - b0.l) + 12; // a little past where it is held, at the strip's end
+    for (let x = grab; x <= end; x += 6) {
+      await mouse('mouseMoved', x, b0.y);
+      const left = await p.js(`document.querySelector('.ctab.lift')?.getBoundingClientRect().left ?? null`);
+      if (left != null) follow.push(left - x);
+    }
+    expect(follow.length).toBeGreaterThan(10);
+    // the same place under the pointer every step (held inside the strip at its end only)
+    const held = follow.slice(0, -3);
+    expect(Math.max(...held) - Math.min(...held)).toBeLessThan(1);
+    expect(Math.abs(held[0] - (b0.l - grab))).toBeLessThan(1);
+    // the two it passed have slid left by its width (their transition ends within a few frames)
+    await Bun.sleep(300);
+    const slid = await p.js(`[...document.querySelectorAll('.ctab')].map((t) => t.style.transform)`);
+    expect(slid[1]).toMatch(/^translateX\(-\d/);
+    expect(slid[2]).toMatch(/^translateX\(-\d/);
+    const before = await p.js(`document.querySelector('.ctab.lift').getBoundingClientRect().left`);
+    await mouse('mouseReleased', end, b0.y);
+    await Bun.sleep(700);
+    const path = await p.js(`window.__path.splice(0)`);
+    expect(await ids()).toEqual([2, 3, 1]);
+    expect(await shown()).toBe(1);
+    // landing: from where it was let go to its new slot, never a jump of more than 40 px in one frame, and where it
+    // ends drawn again is where it glided to
+    const landed = path.filter((f) => f.at > 0);
+    const glide = landed.map((f) => (f.ids[0] === 1 ? f.lefts[0] : f.ids.indexOf(1) >= 0 ? f.lefts[f.ids.indexOf(1)] : null)).filter((v) => v != null);
+    let jump = 0;
+    for (let i = 1; i < glide.length; i++) jump = Math.max(jump, Math.abs(glide[i] - glide[i - 1]));
+    expect(jump).toBeLessThan(Math.max(40, Math.abs(before - (await box(2)).l) / 2 + 1));
+    expect(Math.abs(glide.at(-1) - (await box(2)).l)).toBeLessThan(1);
+    // the server keeps it: ⌘1 is tab 2 now, and the moved tab says ⌘3
+    expect(await p.js(`document.querySelectorAll('.ctab')[2].querySelector('.k').textContent`)).toBe('⌘3');
+    await Bun.sleep(300);
+    expect(await ids()).toEqual([2, 3, 1]);
+    // esc while dragging puts it back
+    const c0 = await box(0);
+    await mouse('mouseMoved', c0.l + 30, c0.y); await mouse('mousePressed', c0.l + 30, c0.y);
+    for (let x = c0.l + 30; x < c0.l + 30 + c0.w * 1.6; x += 8) await mouse('mouseMoved', x, c0.y);
+    expect(await p.js(`Boolean(document.querySelector('.ctab.lift'))`)).toBe(true);
+    await p.press('Escape', 27);
+    await mouse('mouseReleased', c0.l + 30 + c0.w * 1.6, c0.y);
+    await Bun.sleep(500);
+    expect(await ids()).toEqual([2, 3, 1]);
+    // ⌃⇧PageUp: the shown tab (1, at the end) one place to the left
+    for (const t of ['rawKeyDown', 'keyUp']) await p.on('Input.dispatchKeyEvent', { type: t, key: 'PageUp', code: 'PageUp', windowsVirtualKeyCode: 33, modifiers: 2 | 8 });
+    await Bun.sleep(400);
+    expect(await ids()).toEqual([2, 1, 3]);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 90_000);

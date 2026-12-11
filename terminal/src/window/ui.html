@@ -59,6 +59,15 @@ button { font: inherit; color: inherit; }
 @keyframes ctabfl { 0%, 100% { background: transparent; } 50% { background: var(--al-bg); } }
 .ctab.gone .t { text-decoration: line-through; text-decoration-color: rgba(255, 95, 95, .6); }
 .ctabs .add { min-width: 34px; padding: 0 10px; border: 0; background: none; color: var(--faint); font-size: 17px; cursor: pointer; } .ctabs .add:hover { color: var(--text); }
+/* Tabs move (11 Dec 2026, the owner: "i want to be able to move these around / make sure its natural"): pressed and moved
+   4 px, a tab lifts and follows the pointer along the strip; the others slide out of its way as its middle passes theirs,
+   and let go it glides into its place (tabDrag*). A press with no move stays a click. */
+.ctab { position: relative; touch-action: pan-y; }
+.ctabs.dragging { cursor: grabbing; }
+.ctabs.dragging .ctab { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+.ctabs.dragging .ctab.lift { transition: none; z-index: 2; cursor: grabbing; color: var(--text); background: var(--raise2); border-radius: 7px 7px 0 0; box-shadow: 0 2px 10px rgba(0, 0, 0, .35), inset 0 -2px 0 var(--accent); }
+.ctabs.dragging .ctab.lift.settle { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+.ctabs.dragging .ctab .x { visibility: hidden; }
 .tb .r { justify-content: flex-end; }
 /* narrower than fitBar's last step: the button groups are cut at their column's edge, never under the pill or past the window */
 .tb .l, .tb .r { overflow: hidden; }
@@ -1491,7 +1500,9 @@ const tabWhy = (t) => t.alert === 'needs' || t.state === 'asks' ? ' · waiting f
 function renderTabs() {
   const el = document.getElementById('ctabs');
   if (!el) return;
-  el.innerHTML = S.tabs.map((t, i) => '<button class="ctab ' + esc(t.state) + (t.alert ? ' al-' + esc(t.alert) + (t.seen ? '' : ' flash') : '') + (t.id === S.tabActive ? ' on' : '') + '" data-tab="' + t.id + '" title="' + esc(t.title) + tabWhy(t) + ' (⌘' + (i + 1) + ')"><span class="d ' + esc(t.state) + '"></span><span class="t">' + esc(t.title) + '</span>' + (i < 9 ? '<span class="k">⌘' + (i + 1) + '</span>' : '') + (S.tabs.length > 1 || t.state === 'gone' ? '<span class="x" data-tabclose="' + t.id + '" title="' + (t.state === 'gone' ? 'Close this tab' : 'Close (⌘W): it saves first') + '">×</span>' : '') + '</button>').join('')
+  // a tab being moved, or gliding into its place: the strip is drawn again once it lands (tabDragEnd), with what came meanwhile
+  if (tabDrag?.on) { tabDrag.later = true; return; }
+  el.innerHTML = S.tabs.map((t, i) => '<button class="ctab ' + esc(t.state) + (t.alert ? ' al-' + esc(t.alert) + (t.seen ? '' : ' flash') : '') + (t.id === S.tabActive ? ' on' : '') + '" data-tab="' + t.id + '" title="' + esc(t.title) + tabWhy(t) + ' (⌘' + (i + 1) + ' · drag to move)"><span class="d ' + esc(t.state) + '"></span><span class="t">' + esc(t.title) + '</span>' + (i < 9 ? '<span class="k">⌘' + (i + 1) + '</span>' : '') + (S.tabs.length > 1 || t.state === 'gone' ? '<span class="x" data-tabclose="' + t.id + '" title="' + (t.state === 'gone' ? 'Close this tab' : 'Close (⌘W): it saves first') + '">×</span>' : '') + '</button>').join('')
     + '<button class="add" data-act="newtab" title="Another conversation in this window (⌘T)">+</button>';
 }
 // The question's head says how long it has waited, from the shown tab's own clock.
@@ -1500,6 +1511,102 @@ setInterval(() => { if (S.tabs.some((t) => t.state === 'asks')) renderTabs(); },
 function newTab(resume) { S.find = false; S.side = false; renderSide(); send({ t: 'tab', op: 'new', ...(resume ? { resume } : {}) }); }
 function goTab(id) { if (id != null && id !== S.tabActive) send({ t: 'tab', op: 'go', id }); }
 function closeTab(id) { send({ t: 'tab', op: 'close', id }); }
+// ---- moving a tab (11 Dec 2026, the owner: "i want to be able to move these around / make sure its natural") ---------
+// As a browser's tabs move: a press that moves TAB_PICK px picks the tab up (a press that does not stays a click); it
+// follows the pointer along the strip, held inside it; the others slide aside as its middle passes theirs; near an edge
+// of a strip wider than the window it scrolls; let go, it glides into its place and is shown; esc puts it back. Then the
+// server is told (server.mjs moveRun), which keeps the order for ⌘1–⌘8, a reload and every page of the window.
+// ⌃⇧PageUp / ⌃⇧PageDown move the tab shown one place (as in Chrome and Firefox).
+const TAB_PICK = 4;
+let tabDrag = null;
+function tabMoveTo(id, to) {
+  const at = S.tabs.findIndex((t) => t.id === id);
+  if (at < 0 || to === at || to < 0 || to >= S.tabs.length) return;
+  const [t] = S.tabs.splice(at, 1); S.tabs.splice(to, 0, t);
+  send({ t: 'tab', op: 'move', id, to });
+  renderTabs();
+}
+function tabDragBegin(d) {
+  const strip = document.getElementById('ctabs');
+  const tabs = [...strip.querySelectorAll('.ctab')];
+  const from = tabs.indexOf(d.el);
+  if (from < 0) return false;
+  // where each tab sits in the strip's own content (so a scroll on the way moves nothing it measured)
+  const s0 = strip.getBoundingClientRect().left - strip.scrollLeft;
+  const box = tabs.map((t) => { const r = t.getBoundingClientRect(); return { l: r.left - s0, r: r.right - s0 }; });
+  const gap = tabs.length > 1 ? box[1].l - box[0].r : 2;
+  Object.assign(d, { on: true, strip, tabs, from, to: from, box, w: box[from].r - box[from].l + gap, scroll0: strip.scrollLeft, min: box[0].l - box[from].l, max: box.at(-1).r - box[from].r });
+  strip.classList.add('dragging'); d.el.classList.add('lift');
+  try { d.el.setPointerCapture(d.pid); } catch {}
+  // near an edge of a strip that scrolls: it scrolls while held there
+  const tick = () => {
+    if (tabDrag !== d || !d.on || d.landing) return;
+    const r = strip.getBoundingClientRect(), edge = 28;
+    const v = d.px < r.left + edge ? -Math.ceil((r.left + edge - d.px) / 4) : d.px > r.right - edge ? Math.ceil((d.px - r.right + edge) / 4) : 0;
+    if (v && strip.scrollWidth > strip.clientWidth) { const was = strip.scrollLeft; strip.scrollLeft += v; if (strip.scrollLeft !== was) tabDragPlace(d); }
+    d.raf = requestAnimationFrame(tick);
+  };
+  d.raf = requestAnimationFrame(tick);
+  return true;
+}
+function tabDragPlace(d) {
+  const x = Math.max(d.min, Math.min(d.max, d.px - d.x0 + d.strip.scrollLeft - d.scroll0));
+  d.el.style.transform = 'translateX(' + x + 'px)';
+  // its leading edge against the others' middles where they stood: each one it half covers is one place passed (so held
+  // at either end of the strip it always takes the end place, whatever the tabs' widths)
+  const lead = { l: d.box[d.from].l + x, r: d.box[d.from].r + x };
+  let to = d.from;
+  d.box.forEach((b, i) => { const m = (b.l + b.r) / 2; if (i > d.from && lead.r > m) to++; else if (i < d.from && lead.l < m) to--; });
+  d.to = to;
+  d.tabs.forEach((t, i) => { if (i === d.from) return; const sh = d.from < i && i <= to ? -d.w : to <= i && i < d.from ? d.w : 0; t.style.transform = sh ? 'translateX(' + sh + 'px)' : ''; });
+  // each tab's ⌘ number is the one it will have where it now stands
+  const place = (i) => (i === d.from ? to : d.from < i && i <= to ? i - 1 : to <= i && i < d.from ? i + 1 : i);
+  d.tabs.forEach((t, i) => { const k = t.querySelector('.k'); if (k) k.textContent = place(i) < 9 ? '⌘' + (place(i) + 1) : ''; });
+}
+function tabDragEnd(cancel) {
+  const d = tabDrag;
+  if (!d) return;
+  if (!d.on) { tabDrag = null; return; } // never picked up: a click, which the click handler does
+  if (d.landing) return;
+  d.landing = true;
+  cancelAnimationFrame(d.raf);
+  S.tabDropped = Date.now(); // the click this release makes is no click
+  const to = cancel ? d.from : d.to;
+  // its place: the end it lands on lines up with the tab whose place it takes
+  const x = to === d.from ? 0 : to > d.from ? d.box[to].r - d.box[d.from].r : d.box[to].l - d.box[d.from].l;
+  if (cancel) d.tabs.forEach((t) => { if (t !== d.el) t.style.transform = ''; });
+  d.el.classList.add('settle');
+  d.el.style.transform = 'translateX(' + x + 'px)';
+  setTimeout(() => {
+    d.strip.classList.remove('dragging');
+    tabDrag = null;
+    const id = d.id;
+    if (to !== d.from) tabMoveTo(id, to); else renderTabs();
+    if (!cancel) goTab(id);
+  }, STILL.matches ? 0 : 190);
+}
+document.getElementById('ctabs').addEventListener('pointerdown', (e) => {
+  const el = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.target.closest('.ctab');
+  if (!el || tabDrag || e.target.closest('[data-tabclose]') || S.tabs.length < 2) return;
+  tabDrag = { el, id: Number(el.dataset.tab), pid: e.pointerId, x0: e.clientX, px: e.clientX, on: false };
+});
+addEventListener('pointermove', (e) => {
+  const d = tabDrag;
+  if (!d || e.pointerId !== d.pid || d.landing) return;
+  d.px = e.clientX;
+  if (!d.on) { if (Math.abs(d.px - d.x0) < TAB_PICK || !tabDragBegin(d)) return; }
+  e.preventDefault();
+  tabDragPlace(d);
+});
+addEventListener('pointerup', (e) => { if (tabDrag && e.pointerId === tabDrag.pid) tabDragEnd(false); });
+addEventListener('pointercancel', (e) => { if (tabDrag && e.pointerId === tabDrag.pid) tabDragEnd(true); });
+addEventListener('blur', () => { if (tabDrag) tabDragEnd(true); });
+// a middle click closes a tab, and a double click on the strip's empty end opens another, as a browser's tabs do
+document.getElementById('ctabs').addEventListener('auxclick', (e) => {
+  const tg = e.button === 1 && e.target.closest('[data-tab]');
+  if (tg && (S.tabs.length > 1 || S.tabs.find((t) => t.id === Number(tg.dataset.tab))?.state === 'gone')) { e.preventDefault(); closeTab(Number(tg.dataset.tab)); }
+});
+document.getElementById('ctabs').addEventListener('dblclick', (e) => { if (e.target.id === 'ctabs') newTab(); });
 function newWindow(id) {
   S.find = false; S.side = false; S.folderMenu = false; S.q = ''; renderSide();
   fetch('/new-window?t=' + T + (id ? '&resume=' + encodeURIComponent(id) : '')).then((r) => r.json())
@@ -1531,6 +1638,8 @@ addEventListener('keydown', (e) => {
   // The workbench's own (workbench.js): a key typed in its editor, its terminal, a box of its panes or its palette is
   // that part's, never the app's.
   if (window.WB?.owns(e)) return;
+  // a tab being moved: esc puts it back where it was
+  if (tabDrag?.on) { if (e.key === 'Escape') { e.preventDefault(); tabDragEnd(true); } return; }
   // The keys' list (keyMenuHtml): Enter saves a name being typed, esc drops it, then closes the list; Enter or space on a
   // row switches to it, and on the box opens the list.
   const fo = document.activeElement;
@@ -1552,6 +1661,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey && e.key.toLowerCase() === 'b') { e.preventDefault(); S.side = !S.side; if (S.side) loadSessions().then(renderSide); renderSide(); return; }
   if (e.metaKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newWindow(); return; }
   if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 't') { e.preventDefault(); newTab(); return; }
+  if (e.ctrlKey && e.shiftKey && !e.metaKey && (e.key === 'PageUp' || e.key === 'PageDown')) { e.preventDefault(); const at = S.tabs.findIndex((t) => t.id === S.tabActive); if (at >= 0) tabMoveTo(S.tabActive, at + (e.key === 'PageUp' ? -1 : 1)); return; }
   if (e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key) && S.tabs[Number(e.key) - 1]) { e.preventDefault(); goTab(S.tabs[Number(e.key) - 1].id); return; }
   if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'w' && (S.tabs.length > 1 || S.tabs.find((t) => t.id === S.tabActive)?.state === 'gone')) { e.preventDefault(); closeTab(S.tabActive); return; }
   if (e.metaKey && e.key.toLowerCase() === 'k') { e.preventDefault(); S.find = !S.find; S.folderMenu = false; if (S.find) loadSessions().then(renderDrops); renderDrops(); return; }
@@ -1666,7 +1776,7 @@ document.addEventListener('click', (e) => {
   if (act === 'newwin') { newWindow(); return; }
   if (act === 'newtab') { newTab(); return; }
   const tc = t.closest('[data-tabclose]'); if (tc) { closeTab(Number(tc.dataset.tabclose)); return; }
-  const tg = t.closest('[data-tab]'); if (tg) { goTab(Number(tg.dataset.tab)); return; }
+  const tg = t.closest('[data-tab]'); if (tg) { if (Date.now() - (S.tabDropped || 0) > 400) goTab(Number(tg.dataset.tab)); return; } // a tab just moved: its release is no click
   const nw = t.closest('[data-newwin]'); if (nw) { newWindow(nw.dataset.newwin); return; }
   // a quick start on the home page: its words typed into the empty chat box, to finish and send
   const qs = t.closest('[data-start]'); if (qs) { const w = HOME_STARTS[Number(qs.dataset.start)]?.[1]; if (!w) return; if (S.last?.input?.value) { toast('Your prompt has text: send it or clear it first'); return; } keys(w); return; }

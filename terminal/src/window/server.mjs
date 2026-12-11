@@ -288,10 +288,24 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
       pushTabs();
       return;
     }
+    // the shown one closed: its neighbour on the right is shown, else the one on its left, as a browser's tabs do
+    // (11 Dec 2026: before, the last tab, which once tabs move can be anywhere in the strip)
+    const list = [...runs.values()], at = list.indexOf(run);
     runs.delete(run.id);
-    if (![...runs.values()].length) { ended = run.lastCode ?? code ?? 0; resolveEnd(ended); return; }
-    if (run === active) showRun([...runs.values()].at(-1));
+    if (!runs.size) { ended = run.lastCode ?? code ?? 0; resolveEnd(ended); return; }
+    if (run === active) showRun(list[at + 1] ?? list[at - 1]);
     pushTabs();
+  }
+  // A tab dragged to another place (11 Dec 2026, the owner: "i want to be able to move these around / make sure its
+  // natural"): the strip's order is this one, so ⌘1–⌘8, a reload and another page of the window all follow it.
+  function moveRun(id, to) {
+    const list = [...runs.values()], at = list.findIndex((r) => r.id === id);
+    if (at < 0 || !Number.isInteger(to)) return false;
+    const [run] = list.splice(at, 1);
+    list.splice(Math.max(0, Math.min(list.length, to)), 0, run);
+    runs.clear();
+    for (const r of list) runs.set(r.id, r);
+    return list.indexOf(run) !== at;
   }
   function endRun(run) {
     if (!run) return;
@@ -411,6 +425,8 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
             pushTabs();
           } else if (m.op === 'go') showRun(runs.get(Number(m.id)));
           else if (m.op === 'close') endRun(runs.get(Number(m.id)));
+          // moved: every page is told the new order, the page that moved it too (it drew it already; the same order)
+          else if (m.op === 'move') { if (moveRun(Number(m.id), Number(m.to))) pushTabs(); }
         }
         else if (m.t === 'wbx-term' && typeof m.id === 'string' && /^t[a-z0-9]{1,12}$/.test(m.id)) {
           if (m.op === 'open') { const r = shells.open(m.id, { cols: m.cols, rows: m.rows }); if (r.ok) (ws.data.terms ??= new Set()).add(m.id); else ws.send(JSON.stringify({ t: 'wbx-term', id: m.id, why: r.why })); }

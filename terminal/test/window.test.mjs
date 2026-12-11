@@ -586,6 +586,37 @@ test('the window\'s tabs: a new conversation, another shown, its keys to it alon
   ws.send(JSON.stringify({ t: 'tab', op: 'new' }));
   await until(() => got.some((m) => m.t === 'tabs' && m.why));
   expect(got.find((m) => m.why).why).toContain('8 conversations are open');
+  // Moved (11 Dec 2026, the owner: "i want to be able to move these around"): the first to the end, and every page has the
+  // order, a page that opens later too; a move to nowhere changes nothing; and back.
+  const order = () => tabs().tabs.map((t) => t.id);
+  ws.send(JSON.stringify({ t: 'tab', op: 'move', id: 1, to: 7 }));
+  await until(() => order()[7] === 1);
+  expect(order()).toEqual([2, 3, 4, 5, 6, 7, 8, 1]);
+  const late = [];
+  const ws2 = new WebSocket(url.replace('http://', 'ws://').replace('/?', '/ws?'));
+  ws2.onmessage = (e) => late.push(JSON.parse(e.data));
+  await until(() => late.some((m) => m.t === 'hello'));
+  expect(late.find((m) => m.t === 'hello').tabs.map((t) => t.id)).toEqual([2, 3, 4, 5, 6, 7, 8, 1]);
+  ws2.close();
+  const sent = got.length;
+  ws.send(JSON.stringify({ t: 'tab', op: 'move', id: 1, to: 'end' }));
+  ws.send(JSON.stringify({ t: 'tab', op: 'move', id: 99, to: 0 }));
+  await Bun.sleep(150);
+  expect(got.slice(sent).some((m) => m.t === 'tabs')).toBe(false);
+  ws.send(JSON.stringify({ t: 'tab', op: 'move', id: 1, to: -5 }));
+  await until(() => order()[0] === 1);
+  expect(order()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  // the shown one closed: its neighbour on the right is shown, and at the end the one on its left
+  ws.send(JSON.stringify({ t: 'tab', op: 'go', id: 3 }));
+  await until(() => got.filter((m) => m.t === 'hello').at(-1).active === 3);
+  ws.send(JSON.stringify({ t: 'tab', op: 'close', id: 3 }));
+  await until(() => tabs()?.tabs?.length === 7);
+  expect(got.filter((m) => m.t === 'hello').at(-1).active).toBe(4);
+  ws.send(JSON.stringify({ t: 'tab', op: 'go', id: 8 }));
+  await until(() => got.filter((m) => m.t === 'hello').at(-1).active === 8);
+  ws.send(JSON.stringify({ t: 'tab', op: 'close', id: 8 }));
+  await until(() => tabs()?.tabs?.length === 6);
+  expect(got.filter((m) => m.t === 'hello').at(-1).active).toBe(7);
   // a bad saved id never starts one
   ws.send(JSON.stringify({ t: 'tab', op: 'new', resume: '--mode' }));
   // close seven: the window stays with the last, and ends when it ends
