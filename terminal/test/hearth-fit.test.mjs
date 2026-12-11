@@ -103,7 +103,8 @@ test('on hearth the checks go to the review size as side jobs, and one that wait
     expect(Date.now() - t0).toBeLessThan(2500);
     expect([done, listed]).toEqual([null, []]);
     expect(notes).toEqual(expect.arrayContaining([expect.stringContaining('Checking it did everything: no answer in 0.5 s'), expect.stringContaining('Listing the cases: no answer in 0.5 s')]));
-    expect(d.seen.map((r) => [r.body.model, r.side])).toEqual([['hearth-9b,hearth,hearth-4b', 'side'], ['hearth-9b,hearth,hearth-4b', 'side']]);
+    // Both ask for hearth 3.0 alone (11 Dec 2026: the small sizes are gone), still as side jobs.
+    expect(d.seen.map((r) => [r.body.model, r.side])).toEqual([['hearth', 'side'], ['hearth', 'side']]);
   } finally { c.stop(); if (was === undefined) delete process.env.AGENTIC_CHECK_SECS; else process.env.AGENTIC_CHECK_SECS = was; }
 });
 

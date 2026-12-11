@@ -51,11 +51,12 @@ const open = [];
 afterAll(async () => { for (const d of open) await d.close(); });
 const hearthRemote = (base) => ({ ...DEFAULT_REMOTE, source: 'hearth', kind: 'openai', connect: 'http', address: `${base}/v1`, model: 'hearth', key: true, keyEnd: 'cdef', keyId: 'hearth' });
 
-test('a size goes as its list, first choice first, with only the sizes this door has', () => {
-  expect(hearthList('hearth-2b')).toBe('hearth-2b,hearth-4b,hearth-9b,hearth');
-  expect(hearthList('hearth-4b')).toBe('hearth-4b,hearth-9b,hearth-2b,hearth');
-  expect(hearthList('hearth-9b')).toBe('hearth-9b,hearth,hearth-4b');
-  expect(hearthList('hearth-2b', ['hearth-9b'])).toBe('hearth-9b,hearth');
+test('a size asks the door for hearth 3.0 only (11 Dec 2026: the small sizes are gone)', () => {
+  expect(hearthList('hearth-2b')).toBe('hearth');
+  expect(hearthList('hearth-4b')).toBe('hearth');
+  expect(hearthList('hearth-9b')).toBe('hearth');
+  expect(hearthList('hearth-2b', ['hearth-9b'])).toBe('hearth');
+  expect(hearthList('hearth-4b', ['hearth-2b', 'hearth-4b', 'hearth-9b'])).toBe('hearth');
   expect(hearthList('hearth')).toBe('hearth');
   expect(hearthList('bonsai-2:27b@poseidon')).toBe('bonsai-2:27b@poseidon');
   // worker and lookup (22 Nov 2026): hearth 3.0's helpers, the 9b for a change with its tests, the 2b for one thing looked up.
@@ -143,8 +144,9 @@ test('on the door with sizes: side jobs and helpers go to their size with the si
     ]);
     expect(Math.abs(d.seen[1].at - d.seen[0].at)).toBeLessThan(250);
     expect(Date.now() - t0).toBeLessThan(550);
-    const byModel = Object.fromEntries(d.seen.map((r) => [r.body.model, [r.body.think, r.side]]));
-    expect(byModel).toEqual({ hearth: ['high', null], 'hearth-2b,hearth-4b,hearth-9b,hearth': [false, 'side'] });
+    // Both ask for hearth 3.0 alone (11 Dec 2026); the side job still says so with its header.
+    const sent = d.seen.map((r) => [r.body.model, r.body.think, r.side]).sort((a, b) => String(a[2]).localeCompare(String(b[2])));
+    expect(sent).toEqual([['hearth', 'high', null], ['hearth', false, 'side']]);
     // While it waited, the door said why, once, before the answer.
     expect(stepEvs.filter((e) => e.type === 'queued')).toEqual([{ type: 'queued', why: 'Poseidon is busy with a staff chat', ahead: 1 }]);
     expect(stepEvs.findIndex((e) => e.type === 'queued')).toBeLessThan(stepEvs.findIndex((e) => e.type === 'text'));

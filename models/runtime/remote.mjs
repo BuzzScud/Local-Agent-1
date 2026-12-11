@@ -97,11 +97,14 @@ export function pickHearthModel(ids = [], preferred = '') {
   }
   return agents.find((id) => hearthAgentOf(id)?.ask === HEARTH_MODEL) || agents[0] || pickRemoteModel(ids);
 }
-// The order the door tries for a first choice: the owner's picks lead, then whichever is next best for that kind of job.
+// What the door is asked for a size's job. Only hearth 3.0 (11 Dec 2026, the owner: "agentic coder should only be using hearth
+// 3.0 // ensure the m2 and m4 agentic coder only use hearth 3.0"): hearth's 2b, 4b and 9b were removed on 10 Dec, so a size's job
+// asks for hearth's own name and nothing else. It still goes as a side job (client.mjs: its name is not the conversation's), so it
+// runs beside the conversation's step, as before. Until then each size asked for itself, then the other sizes, then hearth.
 export const HEARTH_ORDER = {
-  'hearth-2b': ['hearth-2b', 'hearth-4b', 'hearth-9b', HEARTH_MODEL],
-  'hearth-4b': ['hearth-4b', 'hearth-9b', 'hearth-2b', HEARTH_MODEL],
-  'hearth-9b': ['hearth-9b', HEARTH_MODEL, 'hearth-4b'],
+  'hearth-2b': [HEARTH_MODEL],
+  'hearth-4b': [HEARTH_MODEL],
+  'hearth-9b': [HEARTH_MODEL],
 };
 // Which size does each helper job on hearth (client.mjs `use`), when no profile sends the job to hearth by name.
 // worker and lookup (22 Nov 2026, the owner: "ensure the same process and everything, is inside of the agentic coder … make
@@ -111,7 +114,7 @@ export const HEARTH_ORDER = {
 // windows the 9b and the 4b were never asked once. The second opinion stays on the 9b and the summaries on the 2b.
 export const HEARTH_JOBS = { side: 'hearth-2b', btw: 'hearth-2b', review: 'hearth-9b', helpers: 'hearth-4b', worker: 'hearth-9b', lookup: 'hearth-2b' };
 // The job of each kind of helper the Agent tool starts on hearth (agent.mjs runHelper): general → the 9b, explore → the
-// 4b, lookup → the 2b. Each is a list at the door (HEARTH_ORDER), so a size with no free copy goes to the next.
+// 4b, lookup → the 2b. Each goes to the door as hearth 3.0 alone (HEARTH_ORDER, since 11 Dec 2026).
 export const HEARTH_HELPERS = { general: 'worker', explore: 'helpers', lookup: 'lookup' };
 // A model as the door is asked for it: a size becomes its list (only the sizes this door has, and hearth's own name), any
 // other name stays as it is. sizes: the sizes the door listed (ep.hearthSizes).
