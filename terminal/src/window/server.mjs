@@ -22,13 +22,17 @@ import WB_LANG_JS from './workbench-lang.js' with { type: 'text' };
 import WB_TESTS_JS from './workbench-tests.js' with { type: 'text' };
 import WB_DEBUG_JS from './workbench-debug.js' with { type: 'text' };
 import WB_WEB_JS from './workbench-web.js' with { type: 'text' };
+import PLACES_JS from './places.js' with { type: 'text' };
+import PLACES_CSS from './places.css' with { type: 'text' };
+import { makePlaces } from './places.mjs';
 import { staticFile, workbenchRoute, makeShells, watchFolder } from './workbench.mjs';
 import { sourcesOf, siteFile, listPorts, testsOf, makeTestRuns } from './workbench-run.mjs';
 import { makeDebugger } from './workbench-debug.mjs';
 
 // The page with its timeline (steps-page.js and .css, 27 Oct 2026) put in where it says, so each file stays small.
 // The workbench the same way (workbench.js and .css, 26 Nov 2026), then the window's own side of it (workbench-host.js).
-const UI = UI_PAGE.replace('<!--steps-page-->', () => `<style>\n${STEPS_CSS}</style>\n<script>\n${STEPS_JS}</script>`)
+// The rail, the Agents board, Review, Git, the hub's pages and ⌘K (places.js and .css, 11 Dec 2026) the same way.
+const UI = UI_PAGE.replace('<!--places-->', () => `<style>\n${PLACES_CSS}</style>\n<script>\n${PLACES_JS}</script>`).replace('<!--steps-page-->', () => `<style>\n${STEPS_CSS}</style>\n<script>\n${STEPS_JS}</script>`)
   .replace('<!--workbench-->', () => `<style>\n${WB_CSS}</style>\n<script>\n${WB_ICONS_JS}</script>\n<script>\n${WB_KIT_JS}</script>\n<script>\n${WB_JS}</script>\n${[WB_AI_JS, WB_LANG_JS, WB_TESTS_JS, WB_DEBUG_JS, WB_WEB_JS].map((js) => `<script>\n${js}</script>`).join('\n')}\n<script>\n${WB_HOST_JS}</script>`);
 import { VtScreen } from './vt.mjs';
 import { cellRows, xterm } from './view.mjs';
@@ -142,6 +146,32 @@ export function stateOf(run) {
   if (l.live && l.live.phase && l.live.phase !== 'idle') return 'work';
   return 'idle';
 }
+// Sleeping tabs (11 Dec 2026, the redesign's "speed + stability", measured that day: one window with 5 tabs was 5 apps of
+// 124–153 MB each, ~770 MB of an 8 GB Mac): a tab not shown, idle AGENTIC_TAB_SLEEP_MIN minutes (20; off or 0: never)
+// with nothing waiting on it, saves and ends its app. Its tab stays, "zz"; shown again it wakes, its conversation picked up
+// (--resume) by a new app in the same place. Never one that works, asks, has text typed, a panel or a loop open, helpers
+// at work, a colour not looked at yet, or a conversation it could not pick up again.
+export function sleepMs(env = process.env) {
+  const v = String(env.AGENTIC_TAB_SLEEP_MIN ?? '').trim();
+  if (/^(off|no|false|never)$/i.test(v)) return 0;
+  const n = v === '' ? 20 : Number(v);
+  return Number.isFinite(n) && n > 0 ? n * 60_000 : 0;
+}
+export function canSleep(run, now = Date.now(), ms = sleepMs()) {
+  if (!ms || !run || run.asleep || run.dead || run.closing) return false;
+  const l = run.st?.last;
+  if (!l || stateOf(run) !== 'idle') return false;
+  if (l.perm || l.panel || l.full || l.input?.value || l.queued || l.loopsBadge || l.live?.helpers || l.tray?.length) return false;
+  if (run.alert && !run.alert.seen) return false;
+  if (titleOf(run) !== 'New conversation' && !l.session) return false;
+  return now - (run.since ?? now) >= ms;
+}
+// The last words the model said in a conversation, for the Agents board's card.
+export function lastWords(run) {
+  const st = run?.st;
+  for (const k of [...(st?.order ?? [])].reverse()) { const v = st.items[k]; if (v?.t === 'text' && v.text) return String(v.text).replace(/[*`#>_]/g, '').replace(/\s+/g, ' ').trim().slice(0, 160); }
+  return null;
+}
 // The window's own arguments for another tab: the same, without the conversation the first tab resumed.
 export function withoutResume(args) {
   const out = [];
@@ -178,7 +208,19 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   const helloOf = (run) => ({ t: 'hello', state: run.st.last ? { ...run.st.last, items: run.st.items, order: run.st.order, steps: run.st.steps } : null, folder: tilde(folder), cols: run.vt.cols, rows: run.vt.rows, bot: BOT, tabs: tabsOf(), active: run.id });
   let tabsSent = '';
   const pushTabs = () => { const t = tabsOf(); const j = JSON.stringify(t); if (j === tabsSent) return; tabsSent = j; sendAll({ t: 'tabs', tabs: t, active: active?.id ?? null }); noteAsks(t); };
-  function tabsOf() { return [...runs.values()].map((r) => ({ id: r.id, title: titleOf(r), state: r.dead ? 'gone' : stateOf(r), since: r.since, ...(r.alert ? { alert: r.alert.kind, why: r.alert.why, seen: Boolean(r.alert.seen) } : {}) })); }
+  function tabsOf() { return [...runs.values()].map((r) => ({ id: r.id, title: r.asleep ? r.asleep.title : titleOf(r), state: r.asleep ? 'asleep' : r.dead ? 'gone' : stateOf(r), since: r.asleep ? r.asleep.at : r.since, ...(r.asleep ? { asleep: true } : {}), ...(r.alert ? { alert: r.alert.kind, why: r.alert.why, seen: Boolean(r.alert.seen) } : {}) })); }
+  // The Agents board's look at every tab (places.mjs /places/agents): asked for each second while the board shows, so the
+  // tab strip's message stays small and sent only when a tab changes.
+  function agentsOf() {
+    return { now: Date.now(), active: active?.id ?? null, sleepMin: SLEEP_MS / 60_000, tabs: [...runs.values()].map((r) => {
+      const l = r.st?.last, live = l?.live ?? {};
+      return { id: r.id, title: r.asleep ? r.asleep.title : titleOf(r), state: r.asleep ? 'asleep' : r.dead ? 'gone' : stateOf(r), since: r.asleep ? r.asleep.at : r.since, alert: r.alert?.kind ?? null, why: r.alert?.why ?? null,
+        model: l?.modelName ?? null, served: l?.served ?? null, mode: l?.mode ?? null, phase: live.phase ?? null, verb: live.verb ?? null, turnStart: live.turnStart ?? null, tokens: live.tokens ?? 0, tps: live.tps ?? null, task: live.task ?? null,
+        running: live.running?.label ? `${live.running.label}${live.running.arg ? ` ${live.running.arg}` : ''}`.slice(0, 160) : null, writing: live.writing?.path ?? null, waiting: Boolean(live.waiting),
+        asks: l?.perm ? String(l.perm.question || l.perm.title || l.perm.command || l.perm.name || 'a question').slice(0, 160) : null,
+        helpers: live.helpers ?? null, loops: l?.loopsBadge ?? null, spend: l?.spend ?? '', ctx: l?.stats ?? null, pid: r.proc?.pid ?? null, last: r.asleep ? null : lastWords(r), canSleep: !r.asleep && r !== active && canSleep(r, Infinity, 1) };
+    }) };
+  }
   // Whether any page of this window is in front (each says so: { t: 'focus', on }); a colour that comes while its tab is not
   // the one shown, or while the window is not in front, flashes until it is (alertOf).
   const focusedNow = () => [...clients].some((ws) => ws.data.focused !== false);
@@ -280,6 +322,8 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   async function runGone(run, code) {
     try { run.bridge.stop(true); } catch {}
     try { rmSync(run.sockPath, { force: true }); } catch {}
+    // a tab put to sleep: its app has saved and ended; the tab stays until it is shown (wakeRun) or closed
+    if (run.asleep) { run.gone = true; run.vt = null; return; }
     if (!run.closing && code !== 0 && !run.dead) {
       run.dead = { code: code ?? null };
       run.lastCode = code;
@@ -292,9 +336,37 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
     // (11 Dec 2026: before, the last tab, which once tabs move can be anywhere in the strip)
     const list = [...runs.values()], at = list.indexOf(run);
     runs.delete(run.id);
-    if (!runs.size) { ended = run.lastCode ?? code ?? 0; resolveEnd(ended); return; }
-    if (run === active) showRun(list[at + 1] ?? list[at - 1]);
+    // the last app gone: the window ends, unless tabs sleep and the window is not closing, then the one beside it wakes
+    const awake = [...runs.values()].filter((r) => !r.asleep);
+    if (!awake.length && (closingAll || !runs.size)) { ended = run.lastCode ?? code ?? 0; resolveEnd(ended); return; }
+    if (run === active) { const next = list[at + 1] ?? list[at - 1]; if (next?.asleep) wakeRun(next).then(showRun); else showRun(next); }
     pushTabs();
+  }
+  // A tab to sleep (canSleep): its app saves and ends as a closed tab's does, and what it showed is let go.
+  function sleepRun(run) {
+    if (!run || run === active || run.asleep || run.dead || run.closing) return false;
+    run.asleep = { session: run.st.last?.session ?? null, title: titleOf(run), at: Date.now() };
+    run.st = { items: {}, order: [], steps: {}, last: null };
+    clearTimeout(asked.get(run.id)); asked.delete(run.id);
+    stopApp(run);
+    pushTabs();
+    return true;
+  }
+  // A sleeping tab shown: once its app has ended (it saves first), a new app picks its conversation up, in its place.
+  function wakeRun(ghost) {
+    ghost.waking ??= (async () => {
+      if (!ghost.gone) await Promise.race([ghost.proc.exited, Bun.sleep(9000)]);
+      if (!runs.has(ghost.id)) return null;
+      const order = [...runs.values()];
+      const sid = ghost.asleep.session;
+      const fresh = makeRun(sid && chatId(sid) ? ['--resume', sid] : []);
+      fresh.alert = ghost.alert ?? null;
+      runs.clear();
+      for (const r of order) runs.set(r === ghost ? fresh.id : r.id, r === ghost ? fresh : r);
+      pushTabs();
+      return fresh;
+    })();
+    return ghost.waking;
   }
   // A tab dragged to another place (11 Dec 2026, the owner: "i want to be able to move these around / make sure its
   // natural"): the strip's order is this one, so ⌘1–⌘8, a reload and another page of the window all follow it.
@@ -309,9 +381,15 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   }
   function endRun(run) {
     if (!run) return;
+    // a sleeping one's tab: its app has gone already (or is going); the tab goes
+    if (run.asleep) { if (!closingAll && run !== active) { runs.delete(run.id); pushTabs(); } return; }
     // a crashed one's tab: closing it is all that is left to do
     if (run.dead) { run.closing = true; runGone(run, run.lastCode); return; }
     if (run.closing) return; run.closing = true;
+    stopApp(run);
+  }
+  // The app's terminal closes (it saves, as a closed Terminal window's does), then a hang-up, then for good.
+  function stopApp(run) {
     try { run.proc.terminal.close(); } catch {}
     setTimeout(() => { try { run.proc.kill('SIGHUP'); } catch {} }, 300).unref?.();
     setTimeout(() => { try { run.proc.kill('SIGKILL'); } catch {} }, 8000).unref?.();
@@ -335,7 +413,14 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
       } else if (t.state !== 'asks' && asked.has(t.id)) { clearTimeout(asked.get(t.id)); asked.delete(t.id); }
     }
   }
+  const SLEEP_MS = sleepMs(env);
+  let closingAll = false;
   active = makeRun();
+  // a look every minute (a quarter of the sleep time at most) for a tab to put to sleep
+  const sleepTimer = SLEEP_MS ? setInterval(() => { const now = Date.now(); for (const r of [...runs.values()]) if (r !== active && canSleep(r, now, SLEEP_MS)) sleepRun(r); }, Math.max(1000, Math.min(60_000, SLEEP_MS / 4))) : null;
+  sleepTimer?.unref?.();
+  // The rail's places (places.mjs): the board's data, Review, Git, ⌘K's files and commands, the hub's pages.
+  const places = makePlaces({ folder, env, agents: () => agentsOf() });
 
   // The workbench (workbench.mjs): the terminal pane's shells, each closed with the page that opened it, and a note to
   // the page when files change under the folder (the model's edits show in the tree and the open tabs).
@@ -361,6 +446,7 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
         return sameKey(k, siteKey) ? siteFile(folder, rest.join('/')) : new Response('Not here.', { status: 403 });
       }
       if (!sameKey(u.searchParams.get('t'), key)) return new Response('Not here.', { status: 403 });
+      if (u.pathname.startsWith('/places/')) return places.route(req, u);
       if (u.pathname === '/wb/sources') return Response.json(sourcesOf(folder, u.searchParams.getAll('near').filter((p) => p && p.length < 500).slice(0, 20)), { headers: { 'cache-control': 'no-store' } });
       if (u.pathname === '/wb/tests') return Response.json(testsOf(folder), { headers: { 'cache-control': 'no-store' } });
       if (u.pathname === '/wb/ports') return Response.json({ ports: listPorts({ not: [server.port] }) });
@@ -423,8 +509,11 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
             if (m.resume != null && !chatId(m.resume)) return;
             showRun(makeRun(m.resume ? ['--resume', m.resume] : []));
             pushTabs();
-          } else if (m.op === 'go') showRun(runs.get(Number(m.id)));
+          } else if (m.op === 'go') { const r = runs.get(Number(m.id)); if (r?.asleep) wakeRun(r).then(showRun); else showRun(r); }
           else if (m.op === 'close') endRun(runs.get(Number(m.id)));
+          // from the Agents board: a tab's reply stopped (esc, as typed in it), a tab put to sleep now
+          else if (m.op === 'stop') { const r = runs.get(Number(m.id)); if (r && !r.asleep && !r.dead && stateOf(r) === 'work') { try { r.proc.terminal.write('\x1b'); } catch {} } }
+          else if (m.op === 'sleep') { const r = runs.get(Number(m.id)); if (r && canSleep(r, Infinity, 1)) sleepRun(r); }
           // moved: every page is told the new order, the page that moved it too (it drew it already; the same order)
           else if (m.op === 'move') { if (moveRun(Number(m.id), Number(m.to))) pushTabs(); }
         }
@@ -461,7 +550,7 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
     say(`Agentic Coder is open in its own window (${tilde(folder)}). Closing it quits. \`coding --terminal\` runs it here instead.\n`);
   }
   // Closing the window ends every conversation in it, as closing its terminal did: each saves, then ends.
-  const endApp = () => { for (const r of runs.values()) endRun(r); };
+  const endApp = () => { closingAll = true; for (const r of [...runs.values()]) endRun(r); if (![...runs.values()].some((r) => !r.asleep)) resolveEnd(ended ?? 0); };
   win?.exited.then(endApp);
   const stopAll = () => { endApp(); };
   process.on('SIGINT', stopAll); process.on('SIGTERM', stopAll); process.on('SIGHUP', stopAll);
@@ -471,7 +560,8 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
   await Bun.sleep(150);
   try { win?.kill(); } catch {}
   for (const t of asked.values()) clearTimeout(t);
-  shells.closeAll(); watcher.close(); testRuns.stopAll(); debug.stopAll();
+  clearInterval(sleepTimer);
+  shells.closeAll(); watcher.close(); testRuns.stopAll(); debug.stopAll(); places.stop();
   server.stop(true);
   return code ?? 0;
 }

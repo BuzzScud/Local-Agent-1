@@ -268,6 +268,8 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       wbTurn: working ? null : wbTurn(self),
       // how the last request ended and the last problem since your last message, for the tab's colour (server.mjs alertOf)
       outcome: outcomeOf(app.items),
+      // the saved conversation's id once it has one (its first message), so a sleeping tab picks it up again (server.mjs)
+      session: self?.sessionRef?.current?.title ? self.sessionRef.current.id ?? null : null,
     };
   }
 

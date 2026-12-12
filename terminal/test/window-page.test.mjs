@@ -91,12 +91,13 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the search box type
   const p = await openPage();
   try {
     await p.say(base);
-    // Search (⌘K's box): "tax" stays "tax" and finds the one conversation; a click on it opens it.
+    // Search (⌘K's palette since 11 Dec 2026): "tax" stays "tax" and finds the one conversation; a click on it opens it.
     await p.click('[data-act="find"]');
     await p.type('tax');
     expect(await p.js(`document.getElementById('fq').value`)).toBe('tax');
-    expect(await p.js(`[...document.querySelectorAll('.drop [data-resume]')].map((e) => e.dataset.resume)`)).toEqual(['conv-tax']);
-    await p.click('.drop [data-resume]');
+    expect(await p.js(`[...document.querySelectorAll('.pal [data-resume]')].map((e) => e.dataset.resume)`)).toEqual(['conv-tax']);
+    await p.click('.pal [data-resume]');
+    expect(await p.js(`Boolean(document.getElementById('palscrim'))`)).toBe(false);
     expect(p.got().filter((m) => m.from === 'socket')).toContainEqual({ from: 'socket', t: 'act', do: 'resume', id: 'conv-tax' });
     // The side bar: every row with a hand opens something; the files and to-dos are lists to read.
     await p.click('[data-act="side"]');
@@ -112,7 +113,8 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the search box type
     expect(p.opened).toEqual([[p.folder, ['--resume', 'conv-tax']]]);
     expect(p.got().filter((m) => m.do === 'resume').length).toBe(resumesBefore);
     expect(await p.js(`document.getElementById('side').classList.contains('open')`)).toBe(false);
-    await p.click('[data-act="newwin"]');
+    await p.click('[data-act="find"]');
+    await p.click('.pal [data-act="newwin"]');
     for (let i = 0; i < 40 && p.opened.length < 2; i++) await Bun.sleep(50);
     expect(p.opened[1]).toEqual([p.folder, []]);
     expect(p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('')).not.toContain('/clear');
@@ -138,7 +140,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: Enter and Tab work 
     // Enter in the box opens the first match.
     await p.click('[data-act="find"]');
     await p.type('readme');
-    for (let i = 0; i < 40 && !(await p.js(`Boolean(document.querySelector('.drop [data-resume]'))`)); i++) await Bun.sleep(50);
+    for (let i = 0; i < 40 && !(await p.js(`Boolean(document.querySelector('.pal [data-resume]'))`)); i++) await Bun.sleep(50);
     await p.press('Enter', 13);
     expect(resumes()).toEqual(['conv-docs']);
     expect(p.got().filter((m) => m.from === 'keys' && m.data === '\r')).toEqual([]);
@@ -1117,6 +1119,74 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a tab drags to anot
     for (const t of ['rawKeyDown', 'keyUp']) await p.on('Input.dispatchKeyEvent', { type: t, key: 'PageUp', code: 'PageUp', windowsVirtualKeyCode: 33, modifiers: 2 | 8 });
     await Bun.sleep(400);
     expect(await ids()).toEqual([2, 1, 3]);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 90_000);
+
+// The redesign (11 Dec 2026, the owner's picks: one rail + tabs on top, the pages inside the window, Agents, Review, Git and
+// ⌘K): each place opens from the rail over the chat, a tab click is the chat again; Review keeps and undoes a hunk in the
+// real repo; the keys are not the conversation's while a place is in front; ⌘B folds the rail to icons.
+test.skipIf(needs('chrome', findChrome))('in a real browser: the rail opens Agents, Review, Git and a hub page over the chat; Review keeps and undoes a hunk; ⌘K finds places; ⌘B folds the rail', async () => {
+  const p = await openPage();
+  const { execSync } = await import('node:child_process');
+  const sh = (c) => String(execSync(c, { cwd: p.folder, stdio: 'pipe' }));
+  sh('git init -q && git config user.email t@example.com && git config user.name t && printf "a\\nb\\nc\\nd\\ne\\nf\\ng\\nh\\ni\\nj\\nk\\n" > cart.mjs && git add cart.mjs && git commit -qm first');
+  sh('printf "a\\nB\\nc\\nd\\ne\\nf\\ng\\nh\\ni\\nJ\\nk\\n" > cart.mjs && printf "new\\n" > fresh.txt');
+  const until = async (expr) => { for (let i = 0; i < 80; i++) { if (await p.js(expr)) return true; await Bun.sleep(60); } return false; };
+  try {
+    await p.say(base);
+    // the slim title bar: the model, and ⌘K on the right; its old buttons are gone
+    expect(await p.js(`[document.getElementById('tb').getBoundingClientRect().height, document.querySelectorAll('#tb .bb').length, Boolean(document.querySelector('#tb .kbtn'))]`)).toEqual([44, 0, true]);
+    // Agents: a card for the one tab, shown
+    await p.click('[data-place="agents"]');
+    expect(await until(`document.querySelectorAll('#agboard .ag').length === 1`)).toBe(true);
+    expect(await p.js(`[document.getElementById('pview').hidden, document.querySelector('#agboard .ag .kind').textContent, document.querySelector('[data-place="agents"]').classList.contains('on')]`)).toEqual([false, 'shown', true]);
+    // the keys are not the conversation's while a place is in front; esc is the chat again
+    await p.type('zz');
+    expect(p.got().filter((m) => m.from === 'keys')).toEqual([]);
+    await p.press('Escape', 27);
+    expect(await p.js(`document.getElementById('pview').hidden`)).toBe(true);
+    // Review: the two hunks and the new file; Keep stages the first, Undo puts the second back (a copy kept first)
+    await p.click('[data-place="review"]');
+    expect(await until(`document.querySelectorAll('.hunk [data-rvkeep]').length === 2`)).toBe(true);
+    expect(await p.js(`[...document.querySelectorAll('[data-rvfile]')].map((e) => e.dataset.rvfile)`)).toEqual(['cart.mjs', 'fresh.txt', 'got.jsonl', 'stand-in.mjs', 'state.json']);
+    await p.click('[data-rvkeep]');
+    expect(await until(`document.querySelectorAll('.hunk.kept').length === 1`)).toBe(true);
+    expect(sh('git diff --cached --numstat')).toBe('1\t1\tcart.mjs\n');
+    await p.click('[data-rvundo]');
+    expect(await until(`document.querySelectorAll('[data-rvundo]').length === 0`)).toBe(true);
+    expect(sh('cat cart.mjs').split('\n').slice(0, 11).join('')).toBe('aBcdefghijk');
+    expect(sh(`ls "$AGENTIC_HOME/window/undone" 2>/dev/null || ls ${JSON.stringify(process.env.AGENTIC_HOME ?? '')}/window/undone`).trim().length > 0).toBe(true);
+    // Commit… goes to the conversation as a message (the app's own checks hold), and the chat is shown
+    await p.click('[data-rv="commit"]');
+    expect(p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('')).toContain('Commit the changes I kept');
+    expect(await p.js(`document.getElementById('pview').hidden`)).toBe(true);
+    // Git: the branch and its commit, no remote
+    await p.click('[data-place="git"]');
+    expect(await until(`Boolean(document.querySelector('.branch b'))`)).toBe(true);
+    expect(await p.js(`[document.querySelector('.branch b').textContent.length > 0, document.querySelector('.box.wide .li .lt').textContent]`)).toEqual([true, 'first']);
+    // a hub page inside the window
+    await p.click('[data-place="p:memory"]');
+    expect(await until(`/\\/memory$/.test(document.querySelector('.pframe-page')?.src ?? '')`)).toBe(true);
+    // a tab click is the chat again
+    await p.click('[data-tab]');
+    expect(await p.js(`[document.getElementById('pview').hidden, document.querySelector('[data-place="chat"]').classList.contains('on')]`)).toEqual([true, true]);
+    // ⌘K finds a place: "agen" first is Agents, enter opens it
+    await p.click('[data-act="find"]');
+    await p.type('agen');
+    expect(await p.js(`document.querySelector('.pal .o.on .ow').textContent`)).toBe('Agents');
+    await p.press('Enter', 13);
+    expect(await p.js(`[Boolean(document.getElementById('palscrim')), document.getElementById('pview').hidden]`)).toEqual([false, false]);
+    // ⌘B: icons only, kept; again: the names
+    await p.on('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'b', code: 'KeyB', windowsVirtualKeyCode: 66, modifiers: 4 });
+    await p.on('Input.dispatchKeyEvent', { type: 'keyUp', key: 'b', code: 'KeyB', windowsVirtualKeyCode: 66, modifiers: 4 });
+    expect(await until(`document.getElementById('rail').getBoundingClientRect().width === 52`)).toBe(true);
+    expect(await p.js(`localStorage.getItem('rail-folded')`)).toBe('1');
+    // the fold you make glides: its width sampled every frame goes one way only, over several frames, to 188
+    const path = await p.js(`new Promise((done) => { const w = []; const rail = document.getElementById('rail'); document.querySelector('[data-act="fold"]').click(); const t0 = performance.now(); const tick = () => { w.push(Math.round(rail.getBoundingClientRect().width)); if (performance.now() - t0 < 400) requestAnimationFrame(tick); else done(w); }; requestAnimationFrame(tick); })`);
+    expect(path.at(-1)).toBe(188);
+    expect(path.every((w, i) => i === 0 || w >= path[i - 1])).toBe(true);
+    expect(new Set(path.filter((w) => w > 52 && w < 188)).size).toBeGreaterThanOrEqual(4);
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 90_000);

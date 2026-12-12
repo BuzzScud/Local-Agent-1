@@ -355,7 +355,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the window page ope
     await p.js(`location.href = 'http://127.0.0.1:${plain.port}/ui.html'`).catch(() => {});
     expect(await p.until(`document.querySelector('.alone h1')?.textContent === 'Start Agentic Coder to use this window'`)).toBe(true);
     expect(await p.js(`document.querySelector('.alone .cmd').textContent.includes('coding')`)).toBe(true);
-    await p.click('[data-run="/loop"]');
+    await p.click('[data-run="/model"]'); // the title bar's model pill (its Loops button went into the rail, 11 Dec 2026)
     expect(await p.until(`document.getElementById('drops').textContent.includes('type coding in Terminal')`)).toBe(true);
     expect(p.errors).toEqual([]);
   } finally { p.later?.(); await p.close(); }

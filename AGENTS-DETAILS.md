@@ -2779,3 +2779,48 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
 (no reply under way, nothing queued). hearth hears `working` when it's sent, then `done` or `failed` when that reply ends
 (app-run.mjs turn-end). hearth hands each task to one window only. A window not on hearth asks for nothing. Test:
 `terminal/test/hearth-tasks.test.mjs`. `AGENTIC_TASKS_MS` changes how often it asks.
+
+## The window redone: one rail, the places, sleeping tabs (11 Dec 2026)
+
+- **What and why.** The owner: "drastically improve the ui and tabs and add new features … more optimized and robust". Their
+  picks: the window and its pages (the terminal unchanged), one rail plus the tabs on top, all four new parts (Review changes,
+  an Agents board, ⌘K, a Git / Gitea panel), and speed + stability; then tabs that drag (`tabDrag*` in ui.html, `moveRun` in
+  server.mjs, pushed first), and of the design page "its perfect". The design is on the owner's Mac only (it names their servers).
+- **The layout** (ui.html, `places.js` and `places.css`, put into the page by server.mjs at `<!--places-->`): the title bar is
+  44 px with only the account box, the model, the usage pill and ⌘K (`.kbtn`; fitBar's `.l` keeps an empty `.lsp`). Under it the
+  rail (188 px; 52 px icons only when folded with ⌘B, kept in localStorage `rail-folded`, under 1000 px, or beside an open file:
+  `railFit`) holds every place: New chat ⌘T; Work (Chat, Chats: the old side bar, Agents, Review, Git); Code (the workbench's bar,
+  moved before `.codeat` by `placeAct`); Automate (Loops, Memory); Set up (Connections, Profiles, Instructions, Harness, Remote
+  models); Lab (Arena, Flow, Test builder, Bonsai, All docs); then Settings, Help, Fold and the folder line (the folder menu). A
+  section folds by its heading (`rail-shut`). The tabs sit over the chat and over each place (`#pview`, over `.wbrow`, which keeps
+  its scroll and editor); a tab click or esc is the chat again, and while a place is in front no key or paste goes to the app.
+  Loops, Connections and Settings run their slash command in the chat. Only a fold you make glides (`.anim`).
+- **The hub's pages inside the window** (`places.mjs` `/places/page`): the window server starts the hub once (weights.mjs, its
+  folder the window's) and the place is an iframe of that page (`PAGES`); Browser opens it outside (`/places/open`).
+- **Agents** (`/places/agents`, each second while shown): a card per tab from server.mjs `agentsOf` (state, what it does now, the
+  request's time, tokens and speed, its helpers, model and server) and per loop on this Mac (`loopsNow`, each window's
+  `loops/<pid>/state.json`); Open, Answer, Stop (`{ t: 'tab', op: 'stop' }`: esc in that tab), Wake, Sleep (`op: 'sleep'`).
+- **Review** (`reviewOf`, `reviewAct`): the repo's uncommitted changes: `git diff` hunk by hunk, the staged ones as kept, new files.
+  Keep = `git apply --cached` of the hunk, Unkeep = `-R --cached`, Undo = `-R` on the files; a hunk is found again by its id (a
+  hash of its text), so a list out of date does nothing ("stale"). A new file is kept with `git add` or moved out. Undo all reverses
+  the unstaged diff and moves new files out; every undo first copies what goes to `<home>/window/undone/<when>/`. Commit… and
+  Commit and open PR send a message to the conversation, so the push gate and permissions hold; the window never pushes.
+- **Git** (`gitOf`, cached 30 s; Fetch = `fresh=1`): branch, upstream ahead/behind, uncommitted count, when fetched, 15 commits,
+  and the open pull requests with their checks from GitHub's or Gitea's API (`remoteWeb`), read with git's own sign-in for the
+  host (`git credential fill`, never asks) through curl, so git's CA setting holds and the token is on curl's stdin, not its
+  command line. Pull is `--ff-only`; Push and New PR go to the conversation. Only an address it showed opens (`/places/open-url`).
+- **⌘K** (`palOpen`): places, tabs, actions (New window ⌘N, fold, another folder, Finder), the saved chats, the slash commands
+  (`/places/commands`, commands.mjs) and the repo's files (`/places/files`, `git ls-files`; opened in the editor). The group with
+  the best fit for what is typed comes first; enter opens, ⌘enter opens a chat in a new window. Its input is `#fq`.
+- **Sleeping tabs** (server.mjs `sleepMs`, `canSleep`, `sleepRun`, `wakeRun`): one window with 5 tabs was 5 apps of 124–153 MB.
+  A tab not shown, idle `AGENTIC_TAB_SLEEP_MIN` minutes (20; `off`), with no question, typed text, panel, loop, helper, unseen
+  colour, and a saved conversation (bridge.mjs now sends `session`), saves and ends its app; its tab stays (`asleep`, zz). Shown,
+  once its app has ended, a new app `--resume`s it in the same place (a new tab id). The window ends when its last awake app does
+  and it is closing; otherwise the tab beside a closed one wakes.
+- **Speed and stability**: the service's GPU look (panels-machine.mjs) is made once and never again on hearth (its door gives no
+  GPU numbers), and a service that does not answer is asked half as often each time (5 min at most); the page dials a dropped link
+  again after 0.5, 1, 2, 4, then every 8 s (a little apart), at once when the Mac wakes, the network returns or the window comes
+  to the front, and the bar says when; the tab strip draws again only the tabs that changed.
+- **Tests**: `terminal/test/window-places.test.mjs` (Review on a real repo, Git and ⌘K's files, `canSleep`, a tab asleep and woken
+  through the real window server), `window-page.test.mjs` (the places in a real browser: Keep and Undo, the keys held, ⌘K, ⌘B, the
+  fold's path every frame), and the older page tests on the palette and the rail.

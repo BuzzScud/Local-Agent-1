@@ -4,7 +4,10 @@
 <!-- The window's page (12 Oct 2026, design 2 as picked: the title bar with Chats · New · Remote | Loops | Help, the model
      in the middle, settings, the folder and search on the right; the bot header; the conversation; the live status line;
      the prompt between two lines; one compact row for the mode). It draws what the app sends (bridge.mjs through
-     server.mjs) and sends keys and clicks back. What it has no view of its own for, it shows as the app draws it. -->
+     server.mjs) and sends keys and clicks back. What it has no view of its own for, it shows as the app draws it.
+     Redone 11 Dec 2026 (the owner's picks: one rail + tabs on top, the pages inside the window, Agents, Review, Git and
+     ⌘K; the design they called "perfect"): a slim title bar with only the model, its account, the context and ⌘K; one
+     rail on the left for every place (places.js); the conversation tabs over the chat and over each place. -->
 <style>
 :root {
   --win: #161618; --raise: #1f1f22; --raise2: #29292d; --hair: rgba(255,255,255,.07); --hair2: rgba(255,255,255,.12);
@@ -26,7 +29,7 @@ html, body { margin: 0; height: 100%; background: var(--win); color: var(--text)
 body { display: flex; flex-direction: column; }
 button { font: inherit; color: inherit; }
 /* the title bar: the Mac's own lights sit over its left end */
-.tb { height: 52px; flex-shrink: 0; display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; padding: 0 14px 0 86px; border-bottom: 1px solid var(--hair); user-select: none; -webkit-user-select: none; }
+.tb { height: 44px; flex-shrink: 0; display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; padding: 0 14px 0 86px; border-bottom: 1px solid var(--hair); user-select: none; -webkit-user-select: none; }
 .tb > div { display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* The conversations in this window (5 Dec 2026, design 1 · Tabs on top): a tab each, ⌘1–⌘8, + for another (⌘T). A tab's dot:
    blue while it works, amber while it waits on you, grey when idle. Always shown, with + at its end.
@@ -122,7 +125,7 @@ button { font: inherit; color: inherit; }
 .fuel.live .left { position: relative; overflow: hidden; }
 .fuel.live .left::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: shine 1.6s linear infinite; }
 @keyframes shine { to { left: 100%; } }
-.ucard { position: absolute; top: 58px; left: 14px; width: min(600px, calc(100% - 28px)); background: #202023; border: 1px solid var(--hair2); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.5); padding: 14px 16px 12px; z-index: 7; font: 12.5px/1.5 var(--mono); color: var(--dim); }
+.ucard { position: absolute; top: 50px; left: 14px; width: min(600px, calc(100% - 28px)); background: #202023; border: 1px solid var(--hair2); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.5); padding: 14px 16px 12px; z-index: 7; font: 12.5px/1.5 var(--mono); color: var(--dim); }
 .ucard .hd { display: flex; align-items: baseline; gap: 8px; font: 600 13px var(--sans); color: var(--text); padding-bottom: 10px; border-bottom: 1px solid var(--hair); margin-bottom: 10px; }
 .ucard .hd .m { color: var(--faint); font-weight: 400; } .ucard .hd .r { margin-left: auto; color: var(--faint); font: 12px var(--mono); }
 .ucard .ln { display: flex; align-items: baseline; gap: 10px; min-height: 21px; }
@@ -179,41 +182,9 @@ button { font: inherit; color: inherit; }
 .convo:hover::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,.26); }
 @supports not selector(::-webkit-scrollbar) { .convo { scrollbar-width: thin; scrollbar-color: transparent transparent; } .convo:hover, .convo.scrolling { scrollbar-color: rgba(255,255,255,.14) transparent; } }
 .bot { image-rendering: pixelated; flex-shrink: 0; }
-/* The side bar of the app's places (5 Dec 2026, the owner's pick "the new home"): on a window 1000 px wide or more it
-   takes the title bar's Chats · New · Remote · Loops · Help, with their names always shown, and Memory and Settings. */
-.rail { display: none; position: fixed; left: 0; top: 90px; bottom: 0; width: 160px; z-index: 5; flex-direction: column; gap: 2px; padding: 12px 8px; background: #1b1b1e; border-right: 1px solid var(--hair); }
-.rail .brand { display: flex; align-items: center; gap: 8px; padding: 2px 8px 12px; font: 650 12.5px var(--sans); color: var(--text); white-space: nowrap; }
-.rail .brand .dot { width: 8px; height: 8px; }
-.rail button { height: 32px; border: 0; background: none; border-radius: 8px; display: flex; align-items: center; gap: 10px; padding: 0 8px; font: 13px var(--sans); color: var(--dim); cursor: pointer; text-align: left; white-space: nowrap; width: 100%; }
-.rail button:hover { background: var(--raise2); color: var(--text); }
-.rail button svg { flex-shrink: 0; }
-.rail button .k { margin-left: auto; font: 11px var(--mono); color: var(--label); }
-.rail .grow { flex: 1; }
-/* One side bar, the same everywhere (6 Dec 2026, the owner's pick "1 · Tidy"): on a window 1000 px wide or more it stays,
-   with the workbench's tools in it under a line (placeAct moves its bar here); beside an open file it keeps only its
-   icons, so the editor has its room and the window does not change shape. Narrower, the title bar's buttons are back. */
-.rail > .wbx-act { width: auto; flex-shrink: 0; border: 0; border-top: 1px solid var(--hair); background: none; padding: 8px 0 0; margin-top: 8px; align-items: stretch; gap: 2px; }
-.rail > .wbx-act::before { content: 'Workbench'; font: 600 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--label); padding: 2px 8px 6px; }
-.rail > .wbx-act .gap { display: none; }
-.rail > .wbx-act button { width: 100%; height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 8px; color: var(--dim); font: 13px var(--sans); }
-.rail > .wbx-act button:hover { background: var(--raise2); color: var(--text); }
-.rail > .wbx-act button.on { color: var(--accent); }
-/* the name after the icon (160 px holds the longest, "Run and debug"), cut short with … rather than pass the bar's edge; a
-   count (Source control's changes) on the icon's corner, as beside an open file, so it never takes the name's room */
-.rail > .wbx-act button::after { content: attr(data-name); position: static; transform: none; opacity: 1; visibility: visible; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; order: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail > .wbx-act button { overflow: hidden; position: relative; }
-.rail > .wbx-act .wbx-badge { position: absolute; left: 17px; bottom: 3px; right: auto; }
-@media (min-width: 1000px) {
-  .rail { display: flex; } .wbrow { margin-left: 160px; } .tb .l > .bb, .tb .l > .seg { display: none; }
-  body:has(.wbrow.ed) .rail { width: 52px; padding: 12px 6px; }
-  body:has(.wbrow.ed) .wbrow { margin-left: 52px; }
-  body:has(.wbrow.ed) .rail .brand { font-size: 0; gap: 0; justify-content: center; padding: 2px 0 12px; }
-  body:has(.wbrow.ed) .rail button { font-size: 0; gap: 0; width: 40px; height: 36px; margin: 0 auto; padding: 0; justify-content: center; position: relative; }
-  body:has(.wbrow.ed) .rail button .k, body:has(.wbrow.ed) .rail > .wbx-act::before { display: none; }
-  body:has(.wbrow.ed) .rail > .wbx-act button::after { content: none; }
-  body:has(.wbrow.ed) .rail > .wbx-act .wbx-badge { position: absolute; right: 2px; bottom: 2px; }
-  .wbrow.ed > .body { flex-basis: clamp(360px, var(--chatw, clamp(420px, 38vw, 700px)), calc(100vw - 472px)); }
-}
+/* The rail (places.css, 11 Dec 2026) stands in for the side bar of 5-6 Dec 2026; with a file open beside the chat the
+   chat keeps its column, the editor at least 420 px (the rail's width is counted in the window's). */
+@media (min-width: 1000px) { .wbrow.ed > .body { flex-basis: clamp(360px, var(--chatw, clamp(420px, 38vw, 700px)), calc(100vw - 420px - var(--railw, 0px))); } }
 /* Your message in a box of its own on the right, the model's answer in one on the left (5 Dec 2026, the owner's pick) */
 .you { margin: 16px 0 10px auto; width: fit-content; max-width: min(760px, 88%); padding: 8px 14px; background: var(--raise2); border-radius: 14px 14px 4px 14px; font: 14.5px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; display: flex; gap: 10px; }
 .you .m { display: none; }
@@ -482,7 +453,7 @@ button { font: inherit; color: inherit; }
 .card:hover { border-color: var(--accent-line); }
 .card .val { font: 13px/1.4 var(--sans); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* side bar, drop-downs, toasts */
-.side { position: absolute; top: 52px; bottom: 0; left: 0; width: 330px; background: #202023; border-right: 1px solid var(--hair2); box-shadow: 18px 0 40px rgba(0,0,0,.35); transform: translateX(-104%); transition: transform .18s ease; display: flex; flex-direction: column; z-index: 6; }
+.side { position: absolute; top: 44px; bottom: 0; left: var(--railw, 0px); width: 330px; background: #202023; border-right: 1px solid var(--hair2); box-shadow: 18px 0 40px rgba(0,0,0,.35); transform: translateX(-104%); transition: transform .18s ease; display: flex; flex-direction: column; z-index: 6; }
 .side.open { transform: none; }
 .side .in { flex: 1; overflow-y: auto; padding: 16px; }
 .sect { display: flex; align-items: baseline; gap: 10px; padding: 14px 2px 8px; border-bottom: 1px solid var(--hair); margin-bottom: 4px; }
@@ -495,12 +466,12 @@ button { font: inherit; color: inherit; }
 /* a conversation's "open in a new window" button: faint, clear on the row's hover */
 .row .nw { flex-shrink: 0; align-self: center; border: 0; background: transparent; color: var(--faint); opacity: .45; padding: 0 4px; border-radius: 6px; cursor: pointer; font: 13px var(--sans); line-height: 20px; }
 .row:hover .nw, .row:focus .nw { opacity: 1; } .row .nw:hover { background: var(--hair2); color: var(--text); }
-.drop { position: absolute; top: 58px; right: 14px; width: min(440px, calc(100% - 28px)); background: #202023; border: 1px solid var(--hair2); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.5); padding: 10px; z-index: 7; }
+.drop { position: absolute; top: 50px; right: 14px; width: min(440px, calc(100% - 28px)); background: #202023; border: 1px solid var(--hair2); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.5); padding: 10px; z-index: 7; }
 .drop.left { right: auto; }
 .search { height: 34px; border-radius: 8px; background: var(--raise); border: 1px solid var(--hair2); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--faint); }
 .search input { flex: 1; background: transparent; border: 0; outline: 0; color: var(--text); font: 13px var(--sans); }
 .list { max-height: 420px; overflow-y: auto; margin-top: 6px; }
-.toast { position: absolute; left: 50%; top: 62px; transform: translateX(-50%); background: #2d2d31; border: 1px solid var(--hair2); color: var(--text); border-radius: 9px; padding: 7px 14px; font: 13px var(--sans); box-shadow: 0 10px 30px rgba(0,0,0,.45); z-index: 9; }
+.toast { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); background: #2d2d31; border: 1px solid var(--hair2); color: var(--text); border-radius: 9px; padding: 7px 14px; font: 13px var(--sans); box-shadow: 0 10px 30px rgba(0,0,0,.45); z-index: 9; }
 .screen { white-space: pre; font: 12.5px/1.35 var(--mono); padding: 14px 22px; overflow: auto; flex: 1; }
 .screen div { min-height: 1.35em; }
 .gone { flex: 1; display: grid; place-items: center; color: var(--dim); font: 14px var(--sans); }
@@ -526,22 +497,21 @@ button:focus-visible, .row:focus-visible, .card:focus-visible { outline: 2px sol
 </style>
 </head>
 <body>
-<nav class="rail" id="rail" aria-label="Agentic Coder"></nav>
 <div class="tb" id="tb" data-tauri-drag-region>
-  <div class="l" data-tauri-drag-region>
-    <button class="bb" data-act="side" title="Chats ⌘B">ICON_SIDE<span class="tx">Chats</span><span class="k">⌘B</span></button>
-    <button class="bb" data-act="newwin" title="New chat in a new window, this one keeps going ⌘N">ICON_PLUS<span class="tx">New</span></button>
-    <div class="seg"><button data-run="/connections" title="Connections: every service, key and tool, and how each is">ICON_REMOTE<span class="tx">Connections</span></button><button data-run="/loop" title="Loops">ICON_LOOP<span class="tx">Loops</span></button><button data-run="/help" title="Help">ICON_HELP<span class="tx">Help</span></button></div>
-  </div>
+  <div class="l" data-tauri-drag-region><span class="lsp"></span></div>
   <div class="c" data-tauri-drag-region><span id="aslot"></span><span class="pill" id="pill" data-run="/model"><span class="dot" id="pilldot"></span><span id="pillname">Agentic Coder</span></span><span id="uslot"></span></div>
   <div class="r" data-tauri-drag-region>
-    <button class="bb sq" data-run="/settings" title="Settings">ICON_GEAR</button>
-    <button class="bb sq" data-act="folder" id="folderbtn" title="">ICON_FOLDER</button>
-    <button class="bb sq" data-act="find" title="Search ⌘K">ICON_SEARCH</button>
+    <button class="kbtn" data-act="find" title="Search chats, commands, places and files ⌘K">ICON_SEARCH<span class="tx">Search or run a command</span><kbd>⌘K</kbd></button>
   </div>
 </div>
+<div class="shell" id="shell">
+<nav class="rail" id="rail" aria-label="Agentic Coder"></nav>
+<div class="mainc" id="mainc">
 <nav class="ctabs" id="ctabs" aria-label="Conversations"></nav>
 <div class="wbrow" id="wbrow"><div id="wb"></div><div id="chatgrip"></div><div class="body" id="body"></div></div>
+<section class="pview" id="pview" hidden></section>
+</div>
+</div>
 <aside class="side" id="side"></aside>
 <div id="drops"></div>
 <script>
@@ -556,27 +526,17 @@ const I = {
   folder: svg('<path d="M2.5 4.5h4l1.2 1.5h5.8v6.5h-11z"/>'), search: svg('<circle cx="7" cy="7" r="4"/><path d="M10 10l3 3"/>', 14),
 };
 const tb = document.getElementById('tb');
-tb.innerHTML = tb.innerHTML.replace('ICON_SIDE', I.side).replace('ICON_PLUS', I.plus).replace('ICON_REMOTE', I.remote).replace('ICON_LOOP', I.loop).replace('ICON_HELP', I.help).replace('ICON_GEAR', I.gear).replace('ICON_FOLDER', I.folder).replace('ICON_SEARCH', I.search);
+tb.innerHTML = tb.innerHTML.replace('ICON_SEARCH', I.search);
 const body = document.getElementById('body'), side = document.getElementById('side'), drops = document.getElementById('drops');
-// The side bar (.rail): the same actions as the title bar's buttons it stands in for, and where the app's other places are.
+// The rail (places.js draws it, 11 Dec 2026): every place of the app, on the left of the tabs, under the title bar.
 const rail = document.getElementById('rail');
-rail.innerHTML = '<div class="brand"><span class="dot" id="raildot"></span>Agentic Coder</div>'
-  + '<button data-act="newwin" title="New chat in a new window, this one keeps going ⌘N">' + I.plus + 'New chat<span class="k">⌘N</span></button>'
-  + '<button data-act="side" title="Chats ⌘B">' + I.side + 'Chats<span class="k">⌘B</span></button>'
-  + '<button data-run="/loop" title="Loops">' + I.loop + 'Loops</button>'
-  + '<button data-run="/connections" title="Connections: every service, key and tool, and how each is">' + I.remote + 'Connections</button>'
-  + '<button data-run="/memory" title="Memory">' + svg('<path d="M4.5 2.5h7v11L8 11l-3.5 2.5z"/>') + 'Memory</button>'
-  + '<div class="grow"></div>'
-  + '<button data-run="/settings" title="Settings">' + I.gear + 'Settings</button>'
-  + '<button data-run="/help" title="Help">' + I.help + 'Help</button>';
-// it starts where the conversation does, under the title bar and the tabs
-function placeRail() { const r = document.getElementById('wbrow')?.getBoundingClientRect(); if (r) rail.style.top = Math.round(r.top) + 'px'; placeAct(); }
-// The workbench's tools in the side bar while it shows (the same bar, moved: the workbench keeps drawing it); back at the
-// workbench's left edge on a narrow window, where the side bar is not shown. workbench-host.js calls it once it is mounted.
+function placeRail() { window.railFit?.(); placeAct(); }
+// The workbench's tools in the rail, under Code (the same bar, moved: the workbench keeps drawing it).
+// workbench-host.js calls it once it is mounted.
 function placeAct() {
-  const act = document.querySelector('.wbx-act'), wb = document.getElementById('wb');
+  const act = document.querySelector('.wbx-act'), wb = document.getElementById('wb'), at = rail.querySelector('.codeat');
   if (!act || !wb) return;
-  if (getComputedStyle(rail).display !== 'none') { if (act.parentElement !== rail) rail.insertBefore(act, rail.querySelector('.grow')); }
+  if (at) { if (act.parentElement !== rail || act.nextElementSibling !== at) rail.insertBefore(act, at); }
   else if (act.parentElement !== wb) wb.prepend(act);
 }
 window.placeAct = placeAct;
@@ -598,12 +558,31 @@ function connect() {
     else if (m.t === 'tabs') { if (m.why) toast(m.why); }
     else if (m.t === 'screen') { S.screen = m; if (!S.last) render(); }
     else if (m.t === 'exit') { S.gone = true; render(); }
-    else if (typeof m.t === 'string' && m.t.startsWith('wbx-')) window.WBHOST?.on(m);
+    else if (typeof m.t === 'string' && m.t.startsWith('wbx-')) { window.WBHOST?.on(m); if (m.t === 'wbx-fs') window.placesFs?.(); }
     else if (m.t === 'error') console.error('bridge:', m.text);
   };
-  ws.onopen = () => { S.down = false; downBar(); for (const m of S.held.splice(0)) ws.send(JSON.stringify(m)); ws.send(JSON.stringify({ t: 'focus', on: document.hasFocus() })); };
-  ws.onclose = () => { if (S.gone) return; S.down = true; downBar(); setTimeout(connect, 500); };
+  ws.onopen = () => { S.down = false; S.tries = 0; downBar(); for (const m of S.held.splice(0)) ws.send(JSON.stringify(m)); ws.send(JSON.stringify({ t: 'focus', on: document.hasFocus() })); };
+  ws.onclose = () => { if (S.gone) return; S.down = true; redial(); };
 }
+// Reconnecting (11 Dec 2026, the redesign's "stable reconnects"): before, a dropped link was dialled again every 500 ms
+// for as long as it took, with nothing said of when. Now each try waits longer (0.5 s, 1, 2, 4, then every 8 s, a little
+// apart so many windows do not dial together), the bar says when the next one is, and the Mac waking, the network coming
+// back or the window coming to the front tries at once.
+S.tries = 0;
+let redialTimer = null;
+function redial(now = false) {
+  clearTimeout(redialTimer);
+  if (S.gone || S.alone || ws?.readyState === 0 || ws?.readyState === 1) return;
+  const wait = now ? 0 : Math.min(8000, 500 * 2 ** S.tries) * (0.85 + Math.random() * 0.3);
+  S.tries++;
+  S.retryAt = Date.now() + wait;
+  downBar();
+  redialTimer = setTimeout(connect, wait);
+}
+addEventListener('online', () => { if (S.down) redial(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.down) redial(true); });
+addEventListener('focus', () => { if (S.down) redial(true); });
+setInterval(() => { if (S.down && !S.gone) downBar(); }, 1000);
 // While the link to the app is down (the Mac slept, the window sat in the background), what you click or type is held
 // and sent the moment it is back, with a bar saying so (9 Dec 2026, the owner: "clicks did nothing"; their pick "Hold it
 // and send"). Before, it went nowhere and nothing said so. Only the newest 200 are held; a resize needs no holding.
@@ -618,7 +597,8 @@ function downBar() {
   let el = document.getElementById('downbar');
   if (!S.down) { el?.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'downbar'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99;padding:6px 14px;border-radius:999px;font:13px var(--sans,system-ui);background:var(--warn,#c98a00);color:#111;box-shadow:0 2px 10px rgba(0,0,0,.25)'; document.body.append(el); }
-  el.textContent = S.held.length ? 'Reconnecting… your ' + (S.held.some((m) => m.t === 'act') ? 'answer goes' : 'typing goes') + ' the moment it is back' : 'Reconnecting to Agentic Coder…';
+  const left = Math.ceil(((S.retryAt || 0) - Date.now()) / 1000);
+  el.textContent = (S.held.length ? 'Reconnecting… your ' + (S.held.some((m) => m.t === 'act') ? 'answer goes' : 'typing goes') + ' the moment it is back' : 'Reconnecting to Agentic Coder…') + (S.tries > 1 && left > 0 ? ' · trying again in ' + left + ' s' : '');
 }
 let screenWanted = null;
 function wantScreen() { const w = !S.last; if (w !== screenWanted) { screenWanted = w; send({ t: 'screen', on: w }); } }
@@ -1350,7 +1330,7 @@ function render() {
   if (pn.textContent !== name) { pn.textContent = name; pn.parentElement.title = st?.served && shownModel(st.served.model) !== st.modelName ? 'Asked for ' + st.modelName + ' · answered by ' + shownModel(st.served.model) + (st.served.door ? ' on ' + doorName(st.served.door) : '') : name; fitBar(); }
   const dot = modelNow(st).dot;
   document.getElementById('pilldot').className = 'dot' + (dot ? ' ' + dot : '');
-  document.getElementById('folderbtn').title = S.folder;
+  window.railWho?.();
   renderUsage(st);
   if (S.usageCard || S.find || S.modeMenu || S.keyMenu) renderDrops();
   if (S.side) renderSide();
@@ -1365,7 +1345,7 @@ function render() {
   top.className = home ? 'fill' : '';
   body.classList.toggle('homepage', Boolean(home));
   put('homeafter', home ? homeAfterHtml(st) : '');
-  document.getElementById('raildot').className = 'dot' + (dot ? ' ' + dot : '');
+  const rd = document.getElementById('raildot'); if (rd) rd.className = 'dot' + (dot ? ' ' + dot : '');
   // over a conversation nothing (6 Dec 2026, "1 · Tidy"): the tab, the title bar and the footer say what the header said
   put('top', home ? homeHtml(st) : '');
   // the conversation with its timeline (steps-page.js, 27 Oct 2026): the parts of each reply, the one under way among them
@@ -1436,15 +1416,7 @@ function renderSide() {
 }
 function renderDrops() {
   let h = '';
-  if (S.find) {
-    const q = S.q.trim().toLowerCase();
-    const chats = (S.sessions ?? []).filter((c) => !q || String(c.title).toLowerCase().includes(q)).slice(0, q ? 12 : 6);
-    const files = (S.last?.files ?? []).filter((f) => !q || f.name.toLowerCase().includes(q)).slice(0, 6);
-    h += '<div class="drop"><div class="search">' + I.search + '<input id="fq" placeholder="Search conversations, files…" value="' + esc(S.q) + '"><span style="color:var(--faint);font-size:11px">esc</span></div><div class="list">'
-      + '<div class="lbl" style="padding:10px 8px 4px">' + (q ? 'Conversations' : 'Recent conversations') + '</div>' + (chats.length ? chats.map(chatRow).join('') : '<div class="row static"><span class="t" style="color:var(--faint)">' + (S.sessions == null ? 'Loading…' : q ? 'None match “' + esc(S.q.trim()) + '”' : 'None saved in this folder yet') + '</span></div>')
-      + (files.length ? '<div class="lbl" style="padding:10px 8px 4px">Files changed</div>' + files.map((f) => '<div class="row static"><span class="t">✎ ' + esc(f.name) + '</span></div>').join('') : '') + '</div></div>';
-  }
-  if (S.folderMenu) h += '<div class="drop" style="width:360px"><div class="lbl" style="padding:4px 8px 6px">This window works in</div><div class="row static"><span class="t" style="font-family:var(--mono)">' + esc(S.folder) + '</span></div><div class="row" tabindex="0" role="button" data-act="reveal"><span class="t">Show in Finder</span></div><div class="row" tabindex="0" role="button" data-act="other"><span class="t">Open another folder…</span><span class="a">a new window</span></div></div>';
+  if (S.folderMenu) h += '<div class="drop atrail" style="width:360px"><div class="lbl" style="padding:4px 8px 6px">This window works in</div><div class="row static"><span class="t" style="font-family:var(--mono)">' + esc(S.folder) + '</span></div><div class="row" tabindex="0" role="button" data-act="reveal"><span class="t">Show in Finder</span></div><div class="row" tabindex="0" role="button" data-act="other"><span class="t">Open another folder…</span><span class="a">a new window</span></div></div>';
   if (S.usageCard && S.last?.usage) h += usageCardHtml(S.last.usage, S.last.live?.phase === 'working');
   else if (S.usageCard && S.last?.meter) h += meterCardHtml(S.last.meter);
   if (S.modeMenu && S.last) h += modeMenuHtml();
@@ -1453,8 +1425,8 @@ function renderDrops() {
   if (h !== dropsHtml) {
     dropsHtml = h;
     // A key being named keeps its caret, as the search box does (the list is drawn again when the app's state changes).
-    const field = S.keyRename && S.keyMenu ? 'krn' : 'fq';
-    const opening = field === 'krn' ? S.krnOpening : S.find && !document.getElementById('fq');
+    const field = S.keyRename && S.keyMenu ? 'krn' : 'none';
+    const opening = field === 'krn' ? S.krnOpening : false;
     S.krnOpening = false;
     keepField(field, () => { drops.innerHTML = h; }, opening);
   }
@@ -1497,17 +1469,31 @@ const tabWait = (t) => { const s = Math.max(0, Math.round((Date.now() - (t.since
 // What a tab's colour means, on hover: why it stopped, that it waits on you (and how long), or that it is done.
 const tabWhy = (t) => t.alert === 'needs' || t.state === 'asks' ? ' · waiting for your answer' + (tabWait(t) ? ' ' + tabWait(t) : '')
   : t.alert ? ' · ' + (t.why || (t.alert === 'error' ? 'stopped' : 'done')) + (t.seen ? '' : ' (not looked at yet)') : '';
+// A sleeping tab (server.mjs sleepRun, 11 Dec 2026): its app ended to give its memory back; zz on it, a click wakes it.
+function tabHtml(t, i) {
+  return '<button class="ctab ' + esc(t.state) + (t.alert ? ' al-' + esc(t.alert) + (t.seen ? '' : ' flash') : '') + (t.id === S.tabActive ? ' on' : '') + '" data-tab="' + t.id + '" title="' + esc(t.title) + (t.asleep ? ' · asleep: its app ended to free memory; a click wakes it' : tabWhy(t)) + ' (⌘' + (i + 1) + ' · drag to move)"><span class="d ' + esc(t.state) + '"></span><span class="t">' + esc(t.title) + '</span>'
+    + (t.asleep ? '<span class="zz">zz</span>' : i < 9 ? '<span class="k">⌘' + (i + 1) + '</span>' : '') + (S.tabs.length > 1 || t.state === 'gone' ? '<span class="x" data-tabclose="' + t.id + '" title="' + (t.state === 'gone' ? 'Close this tab' : 'Close (⌘W): it saves first') + '">×</span>' : '') + '</button>';
+}
+// Only a tab that changed is drawn again (11 Dec 2026: every tab message drew the whole strip, and each flashing tab's
+// animation started over); a new order, a tab more or less draws it all.
 function renderTabs() {
   const el = document.getElementById('ctabs');
   if (!el) return;
   // a tab being moved, or gliding into its place: the strip is drawn again once it lands (tabDragEnd), with what came meanwhile
   if (tabDrag?.on) { tabDrag.later = true; return; }
-  el.innerHTML = S.tabs.map((t, i) => '<button class="ctab ' + esc(t.state) + (t.alert ? ' al-' + esc(t.alert) + (t.seen ? '' : ' flash') : '') + (t.id === S.tabActive ? ' on' : '') + '" data-tab="' + t.id + '" title="' + esc(t.title) + tabWhy(t) + ' (⌘' + (i + 1) + ' · drag to move)"><span class="d ' + esc(t.state) + '"></span><span class="t">' + esc(t.title) + '</span>' + (i < 9 ? '<span class="k">⌘' + (i + 1) + '</span>' : '') + (S.tabs.length > 1 || t.state === 'gone' ? '<span class="x" data-tabclose="' + t.id + '" title="' + (t.state === 'gone' ? 'Close this tab' : 'Close (⌘W): it saves first') + '">×</span>' : '') + '</button>').join('')
-    + '<button class="add" data-act="newtab" title="Another conversation in this window (⌘T)">+</button>';
+  const want = S.tabs.map(tabHtml);
+  const kids = [...el.querySelectorAll('.ctab')];
+  if (kids.length === want.length && el.querySelector('.add') && kids.every((k, i) => Number(k.dataset.tab) === S.tabs[i].id && k.style.transform === '')) {
+    kids.forEach((k, i) => { if (k.__h === want[i]) return; const tpl = document.createElement('template'); tpl.innerHTML = want[i]; const n = tpl.content.firstElementChild; n.__h = want[i]; k.replaceWith(n); });
+    return;
+  }
+  el.innerHTML = want.join('') + '<button class="add" data-act="newtab" title="Another conversation in this window (⌘T)">+</button>';
+  el.querySelectorAll('.ctab').forEach((k, i) => { k.__h = want[i]; });
 }
 // The question's head says how long it has waited, from the shown tab's own clock.
 const askWaited = () => { const t = S.tabs.find((x) => x.id === S.tabActive); return t && t.state === 'asks' && tabWait(t) ? ' <span class="wt">· waiting ' + tabWait(t) + '</span>' : ''; };
 setInterval(() => { if (S.tabs.some((t) => t.state === 'asks')) renderTabs(); }, 30000);
+// a sleeping tab's tint is its own: its words fainter
 function newTab(resume) { S.find = false; S.side = false; renderSide(); send({ t: 'tab', op: 'new', ...(resume ? { resume } : {}) }); }
 function goTab(id) { if (id != null && id !== S.tabActive) send({ t: 'tab', op: 'go', id }); }
 function closeTab(id) { send({ t: 'tab', op: 'close', id }); }
@@ -1638,6 +1624,8 @@ addEventListener('keydown', (e) => {
   // The workbench's own (workbench.js): a key typed in its editor, its terminal, a box of its panes or its palette is
   // that part's, never the app's.
   if (window.WB?.owns(e)) return;
+  // ⌘K's palette has the keys while it is open (places.js)
+  if (window.palKey?.(e)) return;
   // a tab being moved: esc puts it back where it was
   if (tabDrag?.on) { if (e.key === 'Escape') { e.preventDefault(); tabDragEnd(true); } return; }
   // The keys' list (keyMenuHtml): Enter saves a name being typed, esc drops it, then closes the list; Enter or space on a
@@ -1658,13 +1646,13 @@ addEventListener('keydown', (e) => {
   // a card picked with the keyboard opens with Enter or space, as a click does
   if ((e.key === 'Enter' || e.key === ' ') && !e.metaKey && fo?.dataset?.ccard) { e.preventDefault(); send({ t: 'act', do: 'conn-card', id: fo.dataset.ccard, open: true }); return; }
   const inField = document.activeElement?.tagName === 'INPUT';
-  if (e.metaKey && e.key.toLowerCase() === 'b') { e.preventDefault(); S.side = !S.side; if (S.side) loadSessions().then(renderSide); renderSide(); return; }
+  if (e.metaKey && e.key.toLowerCase() === 'b') { e.preventDefault(); window.railFold?.(); return; }
   if (e.metaKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newWindow(); return; }
   if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 't') { e.preventDefault(); newTab(); return; }
   if (e.ctrlKey && e.shiftKey && !e.metaKey && (e.key === 'PageUp' || e.key === 'PageDown')) { e.preventDefault(); const at = S.tabs.findIndex((t) => t.id === S.tabActive); if (at >= 0) tabMoveTo(S.tabActive, at + (e.key === 'PageUp' ? -1 : 1)); return; }
-  if (e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key) && S.tabs[Number(e.key) - 1]) { e.preventDefault(); goTab(S.tabs[Number(e.key) - 1].id); return; }
+  if (e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key) && S.tabs[Number(e.key) - 1]) { e.preventDefault(); goTab(S.tabs[Number(e.key) - 1].id); window.placeGo?.('chat'); return; }
   if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'w' && (S.tabs.length > 1 || S.tabs.find((t) => t.id === S.tabActive)?.state === 'gone')) { e.preventDefault(); closeTab(S.tabActive); return; }
-  if (e.metaKey && e.key.toLowerCase() === 'k') { e.preventDefault(); S.find = !S.find; S.folderMenu = false; if (S.find) loadSessions().then(renderDrops); renderDrops(); return; }
+  if (e.metaKey && e.key.toLowerCase() === 'k') { e.preventDefault(); S.folderMenu = false; renderDrops(); window.palToggle?.(); return; }
   if (e.key === 'Escape' && closePicFull()) { e.preventDefault(); return; }
   if (S.modeMenu && !e.metaKey) {
     const n = MODE_MENU.length;
@@ -1689,12 +1677,15 @@ addEventListener('keydown', (e) => {
     if (row) { e.preventDefault(); row.click(); return; }
   }
   if (inField || panel) return;
+  // a place other than the chat in front (Agents, Review, Git, a page): the keys are not the conversation's; esc goes back
+  if (window.PL && PL.view !== 'chat') { if (e.key === 'Escape' && !e.metaKey) { e.preventDefault(); window.placeGo('chat'); } return; }
   if (e.metaKey) return; // ⌘C copies, ⌘V pastes (the paste event), ⌘Q quits: the Mac's own
   const b = keyBytes(e);
   if (b != null) { e.preventDefault(); keys(b); }
 });
 addEventListener('paste', (e) => {
-  if (document.activeElement?.tagName === 'INPUT' || window.WB?.owns(e)) return;
+  if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA' || window.WB?.owns(e)) return;
+  if (window.PL && PL.view !== 'chat') return;
   // A picture on the clipboard (a screenshot copied with ctrl+shift+⌘4, a picture copied in Finder or a browser) goes as
   // ctrl+v, the app's own key for it (app-keys.mjs attachClipboard): the app reads the Mac's clipboard and attaches it
   // as [Image #n], its card over the box. Before (19 Nov 2026), ⌘V of a screenshot did nothing in the window.
@@ -1712,12 +1703,13 @@ function pastedPicture(cd) {
 window.agenticDropped = (paths) => {
   if (!Array.isArray(paths) || !paths.length) return;
   if (!S.last) return toast('Agentic Coder is still starting');
+  window.placeGo?.('chat');
   send({ t: 'drop', paths });
 };
 document.addEventListener('input', (e) => {
   // Both keep the box's caret where it was (keepField).
   if (e.target.id === 'krn') { S.krnValue = e.target.value; return; }
-  if (e.target.id === 'fq' || e.target.id === 'sq') { S.q = e.target.value; if (e.target.id === 'fq') renderDrops(); else renderSide(); }
+  if (e.target.id === 'sq') { S.q = e.target.value; renderSide(); }
 });
 // The live part is drawn again as the reply streams, up to 30 times a second, so a row pressed there is mostly gone by
 // the release and the click lands on the part around it: 0 of 8 clicks at a person's speed opened or closed the
@@ -1755,10 +1747,10 @@ document.addEventListener('click', (e) => {
   { const cc = t.closest('[data-ccard]'); if (cc) { send({ t: 'act', do: 'conn-card', id: cc.dataset.ccard, open: true }); return; } }
   // the ctx pop-up's sizes: the window changes at once (bridge.mjs act ctx-set)
   { const cs = t.closest('[data-ctxset]'); if (cs) { if (!cs.disabled && !cs.classList.contains('on')) send({ t: 'act', do: 'ctx-set', n: Number(cs.dataset.ctxset) }); return; } }
-  const runBtn = t.closest('[data-run]'); if (runBtn) { if (S.usageCard) { S.usageCard = false; renderUsage(S.last); renderDrops(); } return run(runBtn.dataset.run); }
+  const runBtn = t.closest('[data-run]'); if (runBtn) { if (S.usageCard) { S.usageCard = false; renderUsage(S.last); renderDrops(); } if (runBtn.closest('#rail')) window.placeGo?.('chat'); return run(runBtn.dataset.run); }
   const act = t.closest('[data-act]')?.dataset.act;
   if (act === 'side') { S.side = !S.side; if (S.side) loadSessions().then(renderSide); renderSide(); return; }
-  if (act === 'find') { S.find = !S.find; S.folderMenu = false; if (S.find) loadSessions().then(renderDrops); renderDrops(); return; }
+  if (act === 'find') { S.folderMenu = false; renderDrops(); window.palToggle?.(); return; }
   if (act === 'folder') { S.folderMenu = !S.folderMenu; S.find = false; S.usageCard = false; renderUsage(S.last); renderDrops(); return; }
   if (act === 'usage') { S.usageCard = !S.usageCard; S.find = false; S.folderMenu = false; renderUsage(S.last); renderDrops(); return; }
   if (act === 'reveal') { fetch('/reveal?t=' + T); S.folderMenu = false; renderDrops(); return; }
@@ -1774,9 +1766,9 @@ document.addEventListener('click', (e) => {
     setTimeout(() => { b.textContent = 'Copy'; }, 1800); return;
   }
   if (act === 'newwin') { newWindow(); return; }
-  if (act === 'newtab') { newTab(); return; }
+  if (act === 'newtab') { newTab(); window.placeGo?.('chat'); return; }
   const tc = t.closest('[data-tabclose]'); if (tc) { closeTab(Number(tc.dataset.tabclose)); return; }
-  const tg = t.closest('[data-tab]'); if (tg) { if (Date.now() - (S.tabDropped || 0) > 400) goTab(Number(tg.dataset.tab)); return; } // a tab just moved: its release is no click
+  const tg = t.closest('[data-tab]'); if (tg) { if (Date.now() - (S.tabDropped || 0) > 400) { goTab(Number(tg.dataset.tab)); window.placeGo?.('chat'); } return; } // a tab just moved: its release is no click
   const nw = t.closest('[data-newwin]'); if (nw) { newWindow(nw.dataset.newwin); return; }
   // a quick start on the home page: its words typed into the empty chat box, to finish and send
   const qs = t.closest('[data-start]'); if (qs) { const w = HOME_STARTS[Number(qs.dataset.start)]?.[1]; if (!w) return; if (S.last?.input?.value) { toast('Your prompt has text: send it or clear it first'); return; } keys(w); return; }
@@ -1795,7 +1787,7 @@ document.addEventListener('click', (e) => {
   const opt = t.closest('[data-opt]'); if (opt && S.last?.perm) { send({ t: 'act', do: 'pick', id: pid, row: Number(opt.dataset.opt) }); return; }
   const pr = t.closest('[data-prow]'); if (pr && S.last?.panel) { const ch = panelChoices(S.last.panel.rows), to = ch ? ch.rows.indexOf(Number(pr.dataset.prow)) : -1; if (to < 0) return; const d = to - ch.rows.indexOf(ch.at); if (d === 0) keys('\r'); else moveThen(d, ''); return; }
   const mi = t.closest('[data-menu]'); if (mi && S.last?.menu) { moveThen(Number(mi.dataset.menu) - S.last.menu.index, '\t'); return; }
-  if ((S.find || S.folderMenu || S.usageCard) && !t.closest('.drop') && !t.closest('.ucard')) { S.find = false; S.folderMenu = false; S.usageCard = false; renderUsage(S.last); renderDrops(); }
+  if ((S.find || S.folderMenu || S.usageCard) && !t.closest('.drop') && !t.closest('.ucard') && !t.closest('[data-act="folder"]')) { S.find = false; S.folderMenu = false; S.usageCard = false; renderUsage(S.last); renderDrops(); }
   // The Chats side bar too, on a click outside it (the conversation, the prompt): as Search and the folder menu.
   if (S.side && !t.closest('#side')) { S.side = false; S.q = ''; renderSide(); }
 });
@@ -1812,6 +1804,7 @@ placeRail();
 new ResizeObserver(() => fitModes()).observe(body);
 connect();
 </script>
+<!--places-->
 <!--steps-page-->
 <!--workbench-->
 </body></html>

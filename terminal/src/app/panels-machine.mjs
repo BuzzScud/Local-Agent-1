@@ -41,9 +41,14 @@ export function panelsMachine(self, own) {
         self.renewRef.current = preloadOllama({ url: self.psConn.url, model: name, numCtx: ep.numCtx ?? null, keepAlive: OPEN_KEEP, timeoutMs: 10_000 }).catch(() => {}).finally(() => { self.renewRef.current = null; });
       }
     };
-    read();
-    const id = setInterval(read, Number(process.env.AGENTIC_PS_EVERY) || 30_000); // ms; the tests read it faster
-    return () => { on = false; clearInterval(id); };
+    // Once a service, then every 30 s; not again on hearth (11 Dec 2026, the window's speed round: its door never gives
+    // the GPU's numbers and keeps the model itself, so each tab's look every 30 s was a request for nothing), and a service
+    // that gives no answer is asked half as often each time, every 5 minutes at the least often.
+    const every = Number(process.env.AGENTIC_PS_EVERY) || 30_000; // ms; the tests read it faster
+    let wait = every, id = null;
+    const next = () => { if (!on) return; id = setTimeout(async () => { await read(); wait = self.psRef.current ? every : Math.min(wait * 2, Math.max(every, 300_000)); next(); }, wait); };
+    read().then(() => { if (!endpointOf(self.psConn?.url)?.hearth) next(); });
+    return () => { on = false; clearTimeout(id); };
   };
 
   const saveNowFn = () => {
