@@ -196,6 +196,7 @@ export function readCopies(kind) {
 
 const SESSIONS = join(HOME, 'sessions');
 const slug = (cwd) => cwd.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(-100) || 'root';
+export const slugOf = slug;
 export const newSessionId = () => new Date().toISOString().replace(/[:.]/g, '-');
 // Where a folder's conversations are saved.
 export const sessionsDirOf = (cwd) => join(SESSIONS, slug(cwd));
@@ -225,13 +226,37 @@ export function logAppError(what, e) {
   } catch { /* nowhere to write it */ }
 }
 
+// A Mac by the name you gave it in settings.json's macNames ({ "server-1": "M2" }), else its own name.
+export function macName(host, names) {
+  if (!host) return null;
+  let n = names;
+  if (n === undefined) { try { n = readSettingsFile().data?.macNames; } catch { n = null; } }
+  return String(n?.[host] ?? host);
+}
+
+// What your other Mac has open in a window now (conv-sync.mjs noteTheirOpen, written by the door): id → its name there.
+function openThere() {
+  const out = new Map();
+  try {
+    for (const [host, o] of Object.entries(JSON.parse(readFileSync(join(HOME, 'shared', 'open.json'), 'utf8')))) {
+      if (Date.now() - (o?.at ?? 0) < 90_000) for (const id of o.ids ?? []) out.set(id, host);
+    }
+  } catch {}
+  return out;
+}
+
 export function listSessions(cwd) {
   const dir = join(SESSIONS, slug(cwd));
   if (!existsSync(dir)) return [];
+  let names = null;
+  try { names = readSettingsFile().data?.macNames ?? null; } catch {}
+  const there = openThere();
   return readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => {
     try {
       const s = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-      return { id: s.id, title: s.title ?? '(untitled)', updated: s.updated, turns: (s.messages ?? []).filter((m) => m.role === 'user').length, ...(s.movedTo ? { movedTo: s.movedTo } : {}) };
+      // mac: the Mac it was last worked on, when that is your other Mac (a copy, conv-sync.mjs); openOn: a window there
+      // has it open now.
+      return { id: s.id, title: s.title ?? '(untitled)', updated: s.updated, turns: (s.messages ?? []).filter((m) => m.role === 'user').length, ...(s.movedTo ? { movedTo: s.movedTo } : {}), ...(s.mac ? { mac: macName(s.mac, names) } : {}), ...(there.has(s.id) ? { openOn: { mac: macName(there.get(s.id), names), host: there.get(s.id) } } : {}) };
     } catch { return null; }
   }).filter(Boolean).sort((a, b) => b.updated.localeCompare(a.updated));
 }

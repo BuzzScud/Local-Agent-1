@@ -20,6 +20,8 @@ import { askState } from '../app/app-ask.mjs';
 import { shortName, sizeLine } from '../app/attach.mjs';
 import { wbTurn, wbAct } from './bridge-wb.mjs';
 import { callWords } from './call-words.mjs';
+import { menuModels, menuEfforts } from '../app/model-menu.mjs';
+import { sharedLine, takeOverId } from '../app/app-shared.mjs';
 
 // The question box as it stands (app-ask.mjs): every tab, the row you are on, the ticks, what you typed and the answers
 // so far (19 Nov 2026, the owner: "i also cant select the answer correctly"). Before, the window drew the request's
@@ -136,7 +138,8 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       // the app's one gate (app-run.mjs canStartTurn: a reply, a ! command, /agents), which says why itself
       if (self.canStartTurn ? !self.canStartTurn() : self.agent?.busy) { if (!self.canStartTurn) self.flash?.('Wait for Agentic Coder to finish, or press esc first'); return; }
       if (self.holdRef) self.holdRef.current = false;
-      self.resumeSession?.(m.id);
+      // Ask first's yes in the window's own card (a conversation open on the other Mac): taken over, then opened.
+      if (m.takeOver) takeOverId(self, m.id); else self.resumeSession?.(m.id);
     }
     // /connections' cards, its fix, a check, the key field (panels-connections.mjs connectionsAct)
     else if (typeof m.do === 'string' && m.do.startsWith('conn-')) self.connectionsAct?.(m);
@@ -259,9 +262,11 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       input: { value: app.input?.value ?? '', cursor: app.input?.cursor ?? 0 }, tray: trayOf(app.tray), placeholder: app.placeholder ?? '', inputMode: app.inputMode ?? 'prompt', argHint: app.argHint ?? null,
       menu: app.menu ? { kind: app.menu.kind, index: app.menu.index ?? 0, items: (app.menu.items ?? []).slice(0, 60).map((x) => ({ label: x.label, desc: x.desc ?? '' })) } : null,
       perm, panel, full,
+      // the model button's menu (model-menu.mjs) and the Chats list's "Shared with M2" line (app-shared.mjs)
+      models: menuModels(self?.settings, self?.model), ...menuEfforts(self?.model, self?.agent?.thinking, self?.agent?.effort), shared: sharedLine(self?.settings),
       mode: app.mode, subagents: app.subagents !== false, modelName: app.modelName, modelOff: Boolean(app.modelOff), starting: Boolean(app.starting), cwd: app.cwd, cwdShort: app.cwdShort,
       model: modelNowOf(app.modelState),
-      hold: Boolean(app.hold), start: app.hold ? { model: app.start?.model, effort: effortWords(knownOf(app.start).effort), cwd: app.start?.cwd, git: app.start?.git ?? null, recent: (app.start?.recent ?? []).slice(0, 12).map((r) => ({ id: r.id, title: String(r.title ?? '').replace(/\s+/g, ' ').slice(0, 140), updated: r.updated ?? null, turns: r.turns ?? 0 })), convs: (app.start?.recent ?? []).length, memory: app.start?.memory ?? null } : null,
+      hold: Boolean(app.hold), start: app.hold ? { model: app.start?.model, effort: effortWords(knownOf(app.start).effort), cwd: app.start?.cwd, git: app.start?.git ?? null, recent: (app.start?.recent ?? []).slice(0, 12).map((r) => ({ id: r.id, title: String(r.title ?? '').replace(/\s+/g, ' ').slice(0, 140), updated: r.updated ?? null, turns: r.turns ?? 0, ...(r.mac ? { mac: r.mac } : {}), ...(r.openOn ? { openOn: r.openOn } : {}) })), convs: (app.start?.recent ?? []).length, theirs: (app.start?.recent ?? []).filter((r) => r.mac).length, memory: app.start?.memory ?? null } : null,
       queued: app.queued?.length ? app.queued.join(' · ') : null, notice: app.notice ?? null, tip: app.tip ?? null, usageText, usage, meter, acct: app.acct ?? null, files, todos, spend: app.spend ?? '', loopsBadge: app.loopsBadge ?? null,
       stats: { ctxUsed: app.stats?.ctxUsed ?? null, ctx: app.ctx ?? null },
       // the last reply's changed files, for the workbench's review (bridge-wb.mjs)

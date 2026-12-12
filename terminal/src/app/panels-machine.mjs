@@ -2,6 +2,7 @@
 // Moved from app-panels.mjs word for word; a name from another part is read through own.
 import { preloadOllama, endpointOf, macMemory, ollamaPs, OPEN_KEEP, OPEN_KEEP_MS } from '../../../models/index.mjs';
 import { saveSession, lastSessionSave, noteSessionSave } from './store.mjs';
+import { shouldSave } from './app-shared.mjs';
 
 export function panelsMachine(self, own) {
   const readMacMemory = () => {
@@ -53,7 +54,7 @@ export function panelsMachine(self, own) {
 
   const saveNowFn = () => {
     const s = self.sessionRef.current;
-    if (!s.title) return;
+    if (!s.title || !shouldSave(self)) return;
     // lessons: what happened in each turn, for the memory's review at night.
     const slimImages = (m) => (m.images ? { ...m, images: m.images.map(({ data, ...rest }) => rest) } : m);
     // What was pushed but not drawn yet (pushFn adds it a moment later, and s.items follows only after the render).

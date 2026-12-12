@@ -331,6 +331,19 @@ button { font: inherit; color: inherit; }
 .mpop .it .n { color: #5d5d64; font: 11px var(--mono); } .mpop .it .l { color: var(--text); font-size: 13px; } .mpop .it .d { grid-column: 2; color: var(--faint); font-size: 11.5px; line-height: 1.4; }
 .mpop .it .c { grid-row: 1; grid-column: 3; color: var(--accent); font-size: 12px; } .mpop .it.bypass .l, .mpop .it.bypass .c { color: var(--bad); }
 .mpop .sep { height: 1px; background: var(--hair); margin: 4px 8px; } .mpop .ft { color: #6d6d74; font-size: 11px; padding: 6px 10px 4px; }
+/* The model button's menu (12 Dec 2026, the owner: "when i click on the middle button, i want it to bring up a dropdown
+   menu too"): the models saved on this Mac with where each runs, the effort, and /model and /connections a row away. */
+.pill .car { font-size: 10px; opacity: .8; margin-left: 1px; } .pill.open { background: rgba(95,175,255,.2); border-color: var(--accent); }
+#mdrop { width: 360px; }
+#mdrop .it .c { color: var(--accent); }
+#mdrop .it.more .l { color: var(--dim); } #mdrop .it.more .c { color: var(--faint); font: 11px var(--mono); grid-column: 3 / span 1; white-space: nowrap; justify-self: end; }
+#mdrop .it.more { grid-template-columns: 18px 1fr auto; }
+#mdrop .eff { display: flex; align-items: center; gap: 12px; padding: 7px 10px; }
+#mdrop .eff .k { color: var(--faint); font-size: 11.5px; width: 46px; }
+#mdrop .seg { display: inline-flex; border: 1px solid var(--hair2); border-radius: 7px; overflow: hidden; }
+#mdrop .seg button { border: 0; border-left: 1px solid var(--hair2); background: none; color: var(--dim); font: 12px var(--sans); padding: 3px 12px; cursor: pointer; }
+#mdrop .seg button:first-child { border-left: 0; } #mdrop .seg button:hover { color: var(--text); }
+#mdrop .seg button.on { background: var(--accent-bg); color: var(--accent); }
 /* the keys under the account box (the mode menu's look): one row a key, its account and month; ✓ the one in use */
 .kpop { width: 380px; max-width: calc(100vw - 28px); }
 .kpop .it { grid-template-columns: 16px minmax(0, 1fr) auto; }
@@ -466,6 +479,19 @@ button { font: inherit; color: inherit; }
 /* a conversation's "open in a new window" button: faint, clear on the row's hover */
 .row .nw { flex-shrink: 0; align-self: center; border: 0; background: transparent; color: var(--faint); opacity: .45; padding: 0 4px; border-radius: 6px; cursor: pointer; font: 13px var(--sans); line-height: 20px; }
 .row:hover .nw, .row:focus .nw { opacity: 1; } .row .nw:hover { background: var(--hair2); color: var(--text); }
+/* A conversation your other Mac has too (shared between your Macs): that Mac's name as a tag; amber while a window there
+   has it open. The line under the search says whether the two are in step. */
+.mtag { display: inline-block; font: 600 10.5px/16px var(--sans); letter-spacing: .02em; padding: 0 6px; border-radius: 5px; color: var(--accent); background: var(--accent-bg); margin-right: 7px; vertical-align: 1px; white-space: nowrap; }
+.mtag.open { color: var(--warn); background: rgba(255,175,95,.12); }
+.shared { display: flex; align-items: center; gap: 7px; margin: 10px 2px 2px; font: 12px var(--sans); color: var(--dim); }
+.shared .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.shared.off .dot { background: var(--warn); }
+/* Ask first: a conversation open on the other Mac, taken over only after a yes */
+.drop.take { position: fixed; top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); width: min(470px, calc(100% - 40px)); padding: 18px 18px 14px; }
+.take h3 { margin: 0 0 8px; font: 600 15px var(--sans); color: var(--text); }
+.take p { margin: 0 0 8px; font: 13px/1.55 var(--sans); color: var(--dim); }
+.take p b { color: var(--text); font-weight: 500; }
+.take .bts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 .drop { position: absolute; top: 50px; right: 14px; width: min(440px, calc(100% - 28px)); background: #202023; border: 1px solid var(--hair2); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.5); padding: 10px; z-index: 7; }
 .drop.left { right: auto; }
 .search { height: 34px; border-radius: 8px; background: var(--raise); border: 1px solid var(--hair2); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--faint); }
@@ -499,7 +525,7 @@ button:focus-visible, .row:focus-visible, .card:focus-visible { outline: 2px sol
 <body>
 <div class="tb" id="tb" data-tauri-drag-region>
   <div class="l" data-tauri-drag-region><span class="lsp"></span></div>
-  <div class="c" data-tauri-drag-region><span id="aslot"></span><span class="pill" id="pill" data-run="/model"><span class="dot" id="pilldot"></span><span id="pillname">Agentic Coder</span></span><span id="uslot"></span></div>
+  <div class="c" data-tauri-drag-region><span id="aslot"></span><span class="pill" id="pill" data-act="modelmenu" role="button" aria-haspopup="menu" aria-expanded="false" title="Model, where it runs, effort"><span class="dot" id="pilldot"></span><span id="pillname">Agentic Coder</span><span class="car">▾</span></span><span id="uslot"></span></div>
   <div class="r" data-tauri-drag-region>
     <button class="kbtn" data-act="find" title="Search chats, commands, places and files ⌘K">ICON_SEARCH<span class="tx">Search or run a command</span><kbd>⌘K</kbd></button>
   </div>
@@ -623,6 +649,7 @@ function run(cmd) {
   if (S.last.menu?.items?.length) return toast('Close the / menu first: esc');
   if (S.last.input?.value) return toast('Your prompt has text: send it or clear it first');
   keys(cmd + '\r');
+  return true;
 }
 let toastTimer = null;
 function toast(t) { S.toast = t; renderDrops(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; renderDrops(); }, 2400); }
@@ -986,6 +1013,34 @@ function placeModeMenu() {
   pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px';
   pop.style.bottom = (innerHeight - r.top + 6) + 'px';
 }
+// The model button's menu: the set-ups saved on this Mac, each { id, word, name, where, on }, and the efforts of the
+// model in use (model-menu.mjs). A pick runs /remote <word> or /effort <id>, as typed.
+function modelMenuHtml() {
+  const ms = S.last?.models ?? [], efs = S.last?.efforts ?? [], lv = S.effortNow ?? S.last?.effortLevel ?? null;
+  let h = '<div class="mpop" id="mdrop" role="menu"><div class="hd">Model<span>' + (ms.length ? ms.length + ' saved on this Mac' : '') + '</span></div>';
+  h += ms.length ? ms.map((m, i) => '<div class="it' + (i === S.modelCur ? ' cur' : '') + '" role="menuitemradio" aria-checked="' + Boolean(m.on) + '" data-model="' + esc(m.id) + '"><span class="n">' + (i + 1) + '</span><span class="l">' + esc(m.name) + '</span><span class="c">' + (m.on ? '✓' : '') + '</span><span class="d">' + esc(m.where) + '</span></div>').join('')
+    : '<div class="it more" data-run="/remote"><span class="n"></span><span class="l">No model saved yet: connect one</span><span class="c">/remote</span></div>';
+  if (efs.length > 1) h += '<div class="sep"></div><div class="eff"><span class="k">Effort</span><span class="seg">' + efs.map((l) => '<button data-effort="' + esc(l.id) + '" class="' + (l.id === lv ? 'on' : '') + '">' + esc(l.label) + '</button>').join('') + '</span></div>';
+  h += '<div class="sep"></div><div class="it more" data-run="/model"><span class="n"></span><span class="l">Every model and its settings…</span><span class="c">/model</span></div>'
+    + '<div class="it more" data-run="/connections"><span class="n"></span><span class="l">Connections…</span><span class="c">/connections</span></div>';
+  return h + '<div class="ft">↑↓ choose · enter or 1–' + Math.max(1, ms.length) + ' switches · esc closes</div></div>';
+}
+// It hangs under the button, centred on it, inside the window.
+function placeModelMenu() {
+  const pop = document.getElementById('mdrop'), b = document.getElementById('pill');
+  if (!pop || !b) return;
+  const r = b.getBoundingClientRect();
+  pop.style.top = (r.bottom + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8)) + 'px';
+}
+function openModelMenu(on) {
+  S.modelMenu = on; S.effortNow = null;
+  const b = document.getElementById('pill'); b?.classList.toggle('open', on); b?.setAttribute('aria-expanded', String(on));
+  if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; if (S.modeMenu) openModeMenu(false); S.modelCur = Math.max(0, (S.last?.models ?? []).findIndex((m) => m.on)); renderUsage(S.last); }
+  renderDrops();
+}
+function pickModel(id) { const m = (S.last?.models ?? []).find((x) => x.id === id); openModelMenu(false); if (m && !m.on) run('/remote ' + m.word); }
+function pickEffort(l) { if (l !== (S.effortNow ?? S.last?.effortLevel) && run('/effort ' + l)) { S.effortNow = l; renderDrops(); } }
 function openModeMenu(on) {
   S.modeMenu = on;
   if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; S.modeCur = Math.max(0, MODE_MENU.findIndex(([k]) => k === S.last?.mode)); renderUsage(S.last); }
@@ -1008,16 +1063,17 @@ function gitFact(git) {
 }
 function homeAfterHtml(st) {
   const s = st.start ?? {}, recent = (s.recent ?? []).slice(0, 5), [branch, changes] = gitFact(s.git);
-  const rows = recent.length ? recent.map((r) => '<div class="hses" tabindex="0" role="button" data-resume="' + esc(r.id) + '"><span class="t">' + esc(r.title || 'Untitled chat') + '</span><span class="m">' + plural(r.turns || 0, 'message') + '</span><span class="a">' + (r.updated ? esc(ago(r.updated)) + ' ago' : '—') + '</span></div>').join('')
+  const rows = recent.length ? recent.map((r) => '<div class="hses" tabindex="0" role="button" data-resume="' + esc(r.id) + '"' + openAttr(r) + '><span class="t">' + esc(r.title || 'Untitled chat') + '</span><span class="m">' + macTag(r) + plural(r.turns || 0, 'message') + '</span><span class="a">' + (r.updated ? esc(ago(r.updated)) + ' ago' : '—') + '</span></div>').join('')
     : '<div class="hempty">No chats in this folder yet: type in the box above to start one.</div>';
   const mem = s.memory ? plural(s.memory.project ?? 0, 'fact') + ' about this folder' : 'Off';
   const convs = s.convs ?? (s.recent ?? []).length;
+  const theirs = (s.recent ?? []).filter((r) => r.mac), from = theirs[0]?.mac, nTheirs = s.theirs ?? theirs.length;
   return '<div class="hstarts">' + HOME_STARTS.map(([l], i) => '<button class="hstart" data-start="' + i + '">' + esc(l) + '</button>').join('') + '</div>'
     + '<div class="hgrid"><div class="hcard"><span class="hl">Pick up where you left off</span>' + rows + '</div>'
     + '<div class="hcard"><span class="hl">This folder</span>'
     + '<div class="hfact"><span class="k">Git</span><span class="v">' + esc(branch) + '<small>' + esc(changes) + '</small></span></div>'
     + '<div class="hfact"><span class="k">Memory</span><span class="v">' + esc(mem) + '<small>' + (s.memory ? plural(s.memory.you ?? 0, 'fact') + ' about you' : 'Nothing is remembered') + '</small></span></div>'
-    + '<div class="hfact"><span class="k">Chats</span><span class="v">' + plural(convs, 'chat') + ' here<small>⌘B lists them all</small></span></div></div></div>';
+    + '<div class="hfact"><span class="k">Chats</span><span class="v">' + plural(convs, 'chat') + ' here<small>' + (from ? nTheirs + ' from ' + esc(from) + ' · ' : '') + '⌘B lists them all</small></span></div></div></div>';
 }
 // ---- the pill beside the model (12 Oct 2026, the owner's pick "2 · Gauge + card") --------------------------------
 // On the Claude API, "paused" at the cap and nothing else (no "$ left" since 19 Nov 2026, usagePill), the numbers
@@ -1332,7 +1388,7 @@ function render() {
   document.getElementById('pilldot').className = 'dot' + (dot ? ' ' + dot : '');
   window.railWho?.();
   renderUsage(st);
-  if (S.usageCard || S.find || S.modeMenu || S.keyMenu) renderDrops();
+  if (S.usageCard || S.find || S.modeMenu || S.modelMenu || S.keyMenu) renderDrops();
   if (S.side) renderSide();
   // Before the app draws as data (the folder question, the safety check): its own screen, as drawn.
   if (!st) return frameOf('screen', '<div class="screen">' + (S.screen ? runsHtml(S.screen.rows) : '<span style="color:var(--faint)">Starting Agentic Coder…</span>') + '</div>');
@@ -1406,7 +1462,9 @@ function renderSide() {
   const files = S.last?.files ?? [], todos = S.last?.todos ?? [];
   const done = todos.filter((t) => t.status === 'done' || t.status === 'completed').length;
   // Only a conversation opens on a click; the files and to-dos are lists to read (row static: no hand, no hover).
-  const h = '<div class="in"><div class="search">' + I.search + '<input id="sq" placeholder="Search conversations" value="' + esc(S.q) + '"></div>'
+  const sh = S.last?.shared;
+  const shared = sh?.with ? '<div class="shared' + (sh.ok ? '' : ' off') + '"><span class="dot"></span>' + (sh.ok ? 'Shared with ' + esc(sh.with) + ' · up to date' : esc(sh.with) + ' not reached · its chats as last copied') + '</div>' : '';
+  const h = '<div class="in"><div class="search">' + I.search + '<input id="sq" placeholder="Search conversations" value="' + esc(S.q) + '"></div>' + shared
     + '<div class="sect"><span class="lbl">Conversations</span><span class="r">' + chats.length + '</span></div>' + (chats.length ? chats.map(chatRow).join('') : '<div class="row static"><span class="t" style="color:var(--faint)">' + (S.sessions == null ? 'Loading…' : q ? 'None match “' + esc(S.q.trim()) + '”' : 'None saved in this folder yet') + '</span></div>')
     + '<div class="sect"><span class="lbl">Files changed</span><span class="r">' + files.length + '</span></div>' + (files.length ? files.map((f) => '<div class="row static"><span class="t">✎ ' + esc(f.name) + '</span><span class="a"><span style="color:var(--accent)">+' + f.add + '</span> <span style="color:var(--bad)">−' + f.del + '</span></span></div>').join('') : '<div class="row static"><span class="t" style="color:var(--faint)">None in this conversation yet</span></div>')
     + '<div class="sect"><span class="lbl">To-do</span><span class="r">' + done + '/' + todos.length + '</span></div>' + (todos.length ? todos.map((t) => { const ok = t.status === 'done' || t.status === 'completed'; return '<div class="row static"><span class="a" style="color:' + (ok ? 'var(--accent)' : 'var(--faint)') + '">' + (ok ? '✓' : t.status === 'in_progress' ? '◐' : '○') + '</span><span class="t">' + esc(t.text) + '</span></div>'; }).join('') : '<div class="row static"><span class="t" style="color:var(--faint)">No to-do list yet</span></div>') + '</div>';
@@ -1420,7 +1478,9 @@ function renderDrops() {
   if (S.usageCard && S.last?.usage) h += usageCardHtml(S.last.usage, S.last.live?.phase === 'working');
   else if (S.usageCard && S.last?.meter) h += meterCardHtml(S.last.meter);
   if (S.modeMenu && S.last) h += modeMenuHtml();
+  if (S.modelMenu && S.last) h += modelMenuHtml();
   if (S.keyMenu && (S.last?.usage?.keys?.length || S.last?.acct?.on)) h += keyMenuHtml(S.last?.acct?.on ? null : S.last.usage, S.last?.acct);
+  if (S.take) h += takeCardHtml(S.take);
   if (S.toast) h += '<div class="toast">' + esc(S.toast) + '</div>';
   if (h !== dropsHtml) {
     dropsHtml = h;
@@ -1432,12 +1492,25 @@ function renderDrops() {
   }
   placeCard();
   placeModeMenu();
+  placeModelMenu();
   placeKeyMenu();
+}
+// Your other Mac's mark on a conversation it has too: its name, or "● open on M2" while a window there has it open.
+function macTag(c) { return c.openOn ? '<span class="mtag open">● open on ' + esc(c.openOn.mac) + '</span>' : c.mac ? '<span class="mtag">' + esc(c.mac) + '</span>' : ''; }
+const openAttr = (c) => (c.openOn ? ' data-openon="' + esc(c.openOn.mac) + '"' : '');
+const convById = (id) => (S.sessions ?? []).find((c) => c.id === id) ?? (S.last?.start?.recent ?? []).find((c) => c.id === id) ?? null;
+// Ask first (the owner's pick): a conversation open in a window on the other Mac is taken over only after a yes.
+function takeCardHtml(k) {
+  const me = S.last?.shared?.me || 'this Mac';
+  return '<div class="drop take" role="dialog" aria-label="Open on ' + esc(k.mac) + '"><h3>Open on ' + esc(k.mac) + ' right now</h3>'
+    + '<p><b>' + esc(k.title) + '</b> is open in a window on ' + esc(k.mac) + (k.updated ? ', last saved ' + esc(ago(k.updated)) + ' ago' : '') + '.</p>'
+    + '<p>Take it over here? ' + esc(k.mac) + '’s window stops saving it and says it continued on ' + esc(me) + '. Everything up to its last save comes with it.</p>'
+    + '<div class="bts"><button class="btn" data-take="no">Cancel</button><button class="btn pri" data-take="yes">Take it over</button></div></div>';
 }
 async function loadSessions() { try { S.sessions = await (await fetch('/sessions?t=' + T)).json(); } catch { S.sessions = []; } }
 // A saved conversation in the lists: a click picks it up here; ↗ (or ⌘Enter on the row) opens it in a window of its own.
 function chatRow(c) {
-  return '<div class="row" tabindex="0" role="button" data-resume="' + esc(c.id) + '"><span class="t">' + esc(c.title) + '</span><span class="a">' + esc(ago(c.updated)) + '</span>'
+  return '<div class="row" tabindex="0" role="button" data-resume="' + esc(c.id) + '"' + openAttr(c) + '><span class="t">' + esc(c.title) + '</span><span class="a">' + macTag(c) + esc(ago(c.updated)) + '</span>'
     + '<button class="nw" tabindex="-1" data-newwin="' + esc(c.id) + '" title="Open in a new window (⌘Enter)">↗</button></div>';
 }
 // Another window on this folder (19 Nov 2026, the owner: "open more than 1 chat and use more than 1 agentic coder at a
@@ -1636,6 +1709,7 @@ addEventListener('keydown', (e) => {
     else if (e.key === 'Escape') { e.preventDefault(); S.keyRename = null; S.krnValue = null; renderDrops(); }
     return;
   }
+  if (S.take && e.key === 'Escape') { e.preventDefault(); S.take = null; renderDrops(); return; }
   if (S.keyMenu && e.key === 'Escape') { e.preventDefault(); openKeyMenu(false); document.querySelector('#aslot .abox')?.focus(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && !e.metaKey && (fo?.dataset?.kuse || fo?.dataset?.khearth || fo?.dataset?.kclaude || fo?.dataset?.act === 'keys' || fo?.dataset?.resume)) { e.preventDefault(); fo.click(); return; } // a chat on home, picked by its keys too
   // /connections' key field: Enter checks and saves the key, Escape goes back to the board.
@@ -1654,6 +1728,14 @@ addEventListener('keydown', (e) => {
   if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'w' && (S.tabs.length > 1 || S.tabs.find((t) => t.id === S.tabActive)?.state === 'gone')) { e.preventDefault(); closeTab(S.tabActive); return; }
   if (e.metaKey && e.key.toLowerCase() === 'k') { e.preventDefault(); S.folderMenu = false; renderDrops(); window.palToggle?.(); return; }
   if (e.key === 'Escape' && closePicFull()) { e.preventDefault(); return; }
+  if (S.modelMenu && !e.metaKey) {
+    const ms = S.last?.models ?? [], n = Math.max(1, ms.length);
+    if (e.key === 'Escape') { e.preventDefault(); openModelMenu(false); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.modelCur = (S.modelCur + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; renderDrops(); return; }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (ms[S.modelCur]) pickModel(ms[S.modelCur].id); return; }
+    if (/^[1-9]$/.test(e.key) && Number(e.key) <= ms.length && !e.ctrlKey && !e.altKey) { e.preventDefault(); pickModel(ms[Number(e.key) - 1].id); return; }
+    openModelMenu(false);
+  }
   if (S.modeMenu && !e.metaKey) {
     const n = MODE_MENU.length;
     if (e.key === 'Escape') { e.preventDefault(); openModeMenu(false); return; }
@@ -1728,6 +1810,10 @@ document.addEventListener('click', (e) => {
   if (S.alone && !t.closest('[data-act="copycmd"]')) { if (t.closest('button, [data-act], [data-run]')) toast('Opened on its own: type coding in Terminal to start Agentic Coder'); return; }
   // the mode's pop-up closes on a click anywhere outside it (its own button toggles it)
   if (S.modeMenu && !t.closest('#mpop') && !t.closest('[data-act="modes"]')) openModeMenu(false);
+  if (S.modelMenu && !t.closest('#mdrop') && !t.closest('#pill')) openModelMenu(false);
+  const mdl = t.closest('[data-model]'); if (mdl) { pickModel(mdl.dataset.model); return; }
+  const eff = t.closest('[data-effort]'); if (eff) { pickEffort(eff.dataset.effort); return; }
+  if (S.modelMenu && t.closest('#mdrop [data-run]')) openModelMenu(false);
   if (t.closest('#picfull')) { closePicFull(); return; }
   const pic = t.closest('[data-pic]'); if (pic) { picFull(pic.dataset.pic); return; }
   // The account box and its keys (accountBoxHtml): a click outside closes the list (a name being typed is dropped).
@@ -1756,6 +1842,7 @@ document.addEventListener('click', (e) => {
   if (act === 'reveal') { fetch('/reveal?t=' + T); S.folderMenu = false; renderDrops(); return; }
   if (act === 'other') { S.folderMenu = false; renderDrops(); fetch('/other-folder?t=' + T).then((r) => r.json()).then((r) => { if (r.ok) toast('Opening ' + r.folder + ' in a new window'); }); return; }
   if (act === 'modes') { openModeMenu(!S.modeMenu); return; }
+  if (act === 'modelmenu') { openModelMenu(!S.modelMenu); return; }
   if (act === 'subagents') { send({ t: 'act', do: 'subagents', on: S.last?.subagents === false }); return; }
   if (act === 'send') { if (S.last?.input?.value) keys('\r'); return; }
   if (act === 'copycmd') {
@@ -1772,7 +1859,9 @@ document.addEventListener('click', (e) => {
   const nw = t.closest('[data-newwin]'); if (nw) { newWindow(nw.dataset.newwin); return; }
   // a quick start on the home page: its words typed into the empty chat box, to finish and send
   const qs = t.closest('[data-start]'); if (qs) { const w = HOME_STARTS[Number(qs.dataset.start)]?.[1]; if (!w) return; if (S.last?.input?.value) { toast('Your prompt has text: send it or clear it first'); return; } keys(w); return; }
-  const res = t.closest('[data-resume]'); if (res) { send({ t: 'act', do: 'resume', id: res.dataset.resume }); S.find = false; S.side = false; S.q = ''; renderDrops(); renderSide(); return; }
+  const tk = t.closest('[data-take]'); if (tk) { const k = S.take; S.take = null; if (tk.dataset.take === 'yes' && k) { send({ t: 'act', do: 'resume', id: k.id, takeOver: true }); S.find = false; S.side = false; S.q = ''; renderSide(); } renderDrops(); return; }
+  const res = t.closest('[data-resume]'); if (res && res.dataset.openon) { const c = convById(res.dataset.resume); S.take = { id: res.dataset.resume, mac: res.dataset.openon, title: c?.title ?? res.querySelector('.t')?.textContent ?? '', updated: c?.updated ?? null }; renderDrops(); return; }
+  if (res) { send({ t: 'act', do: 'resume', id: res.dataset.resume }); S.find = false; S.side = false; S.q = ''; renderDrops(); renderSide(); return; }
   const md_ = t.closest('[data-mode]'); if (md_) { pickMode(md_.dataset.mode); return; }
   if (t.closest(LIVE_TOGGLES)) return; // done on the press (liveToggle)
   const task = t.closest('[data-task]'); if (task) { send({ t: 'act', do: 'toggle', id: task.dataset.task }); return; }

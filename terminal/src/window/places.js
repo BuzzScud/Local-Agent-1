@@ -301,7 +301,7 @@
     for (const r of [...RAIL, ...END]) if (r.tx && r.act !== 'fold') out.push({ g: 'Go to', w: r.tx, why: whyOf(r) === r.tx ? '' : whyOf(r), go: () => (r.id ? placeGo(r.id) : r.act === 'side' ? (S.side = true, loadSessions().then(renderSide), renderSide()) : (placeGo('chat'), run(r.run))) });
     S.tabs.forEach((t, i) => out.push({ g: 'Tabs', w: t.title, why: (t.asleep ? 'asleep · ' : '') + 'tab ' + (i + 1), k: i < 9 ? '⌘' + (i + 1) : '', go: () => { goTab(t.id); placeGo('chat'); } }));
     out.push(...ACTIONS);
-    for (const c of (S.sessions ?? [])) out.push({ g: 'Chats', w: c.title, why: ago(c.updated), attr: 'data-resume="' + esc(c.id) + '"', resume: c.id });
+    for (const c of (S.sessions ?? [])) out.push({ g: 'Chats', w: c.title, why: (c.openOn ? 'open on ' + c.openOn.mac + ' · ' : c.mac ? c.mac + ' · ' : '') + ago(c.updated), attr: 'data-resume="' + esc(c.id) + '"', resume: c.id });
     for (const c of PL.commands ?? []) out.push({ g: 'Commands', w: '/' + c.name, why: c.desc, cmd: c });
     for (const f of q ? PL.files : []) out.push({ g: 'Files', w: f, file: f });
     return out;

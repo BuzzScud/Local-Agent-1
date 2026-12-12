@@ -5,6 +5,7 @@
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { heldRows, holdRoom, stepRuns, printedAt, pieceAt } from './screen.jsx';
+import { takeOver } from './app-shared.mjs';
 import { runWords, rowWords } from './task-rows.jsx';
 import { homeItems } from './home-looks.jsx';
 import { homeNav, itemAt, lookOf } from './home-nav.mjs';
@@ -439,6 +440,8 @@ export function keysPart(self) {
       else if (key.escape || (key.ctrl && ch === 'c')) self.setPicker(null);
       else if (key.return) {
         const id = pk.items[pk.index].key;
+        // Ask first (app-shared.mjs): Take it over, or Cancel.
+        if (id === 'cancel' || String(id).startsWith('take:')) { self.setPicker(null); if (id !== 'cancel') takeOver(self, id); return; }
         // A line about another Mac (still looking, or not reached) opens nothing; a conversation there moves here first.
         if (String(id).startsWith('note:')) return;
         self.setPicker(null);

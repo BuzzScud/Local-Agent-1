@@ -18,6 +18,7 @@ import { kindWord } from './remote-form.mjs';
 import { runCommand } from '../tools/run.mjs';
 import { listSessions, loadSession, findSession } from './store.mjs';
 import { takeFromMac } from './door.mjs';
+import { askTakeOver, sharedTick, letGoBlocks } from './app-shared.mjs';
 import { macKey } from './conv-move.mjs';
 import { pruneRewind } from './rewind.mjs';
 import { newUi as newLoopsUi, openFromChat as openLoopsFrom, showReply as loopsReply, handleKey as loopsHandleKey, handlePaste as loopsHandlePaste } from './loops-board.mjs';
@@ -109,6 +110,7 @@ export function runPart(self) {
     try { sendPromptNow(value, shown, opts); } catch (e) { sendFailed(e); }
   };
   const sendPromptNow = (value, shown = value, { visionAsked = false, mcpRead = null, fromServer = null } = {}) => {
+    if (letGoBlocks(self)) return;
     // The model is off: the message waits (the Queued line) and goes once /start has loaded it.
     if (self.modelOffNow()) {
       const had = self.queuedRef.current;
@@ -613,8 +615,8 @@ export function runPart(self) {
 
   // Not while anything runs (canStartTurn), and only a file that holds a conversation (sessionProblem): a file
   // without its messages left the agent with none, and every message after failed. true when it opened.
-  const resumeSession = (id) => {
-    if (!canStartTurnFn()) return false;
+  const resumeSession = (id, { takeOver = false } = {}) => {
+    if (!canStartTurnFn() || (!takeOver && askTakeOver(self, id))) return false;
     try {
       let s;
       let elsewhere = false;
@@ -639,6 +641,7 @@ export function runPart(self) {
       self.agent.startSession('resume').catch(() => {});
       self.push({ type: 'divider', text: `resumed: ${s.title}` }, ...replayed(s.items ?? []));
       if (s.mode) self.setMode(s.mode);
+      sharedTick(self);
       return true;
     } catch (e) { self.push({ type: 'note', text: `Could not open that conversation: ${e.message}`, tone: 'error' }); return false; }
   };

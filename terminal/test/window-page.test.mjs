@@ -1190,3 +1190,57 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the rail opens Agen
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 90_000);
+
+// 12 Dec 2026 (the owner: "when i click on the middle button, i want it to bring up a dropdown menu too" and "make it so
+// the 2 agentic coders share conversations"): the model button opens a menu of the saved models and the efforts, a pick
+// typed as /remote and /effort are; the Chats list tags the other Mac's conversations, says it is shared, and asks first
+// before taking over one open in a window there.
+test.skipIf(needs('chrome', findChrome))('in a real browser: the model button opens its menu, and a pick runs /remote or /effort; the other Mac\'s chats are tagged and one open there asks first', async () => {
+  const p = await openPage();
+  const { noteTheirOpen } = await import('../src/app/conv-sync.mjs');
+  try {
+    saveSession(p.folder, 'conv-m2', { title: 'Fix the login page', messages: [{ role: 'user', content: 'a' }], mac: 'M2' });
+    noteTheirOpen('M2', ['conv-tax']);
+    const models = [{ id: 'hearth', word: 'hearth', name: 'hearth', where: 'employee.hearth.monster', on: true }, { id: 'claude', word: 'claude', name: 'claude-opus-5-5', where: 'Claude API', on: false }];
+    await p.say({ ...base, models, efforts: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High' }], effortLevel: 'high', shared: { with: 'M2', me: 'M4', ok: true, why: null } });
+    const sent = () => p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('');
+    const menu = () => p.js(`(() => { const m = document.getElementById('mdrop'); return m ? [...m.querySelectorAll('[data-model]')].map((i) => i.querySelector('.l').textContent + (i.querySelector('.c').textContent ? ' ✓' : '')) : null; })()`);
+    expect(await menu()).toBe(null);
+    await p.click('#pill');
+    expect(await menu()).toEqual(['hearth ✓', 'claude-opus-5-5']);
+    // it hangs under the button, centred on it
+    expect(await p.js(`(() => { const m = document.getElementById('mdrop').getBoundingClientRect(), b = document.getElementById('pill').getBoundingClientRect(); return m.top >= b.bottom && Math.abs((m.left + m.right) / 2 - (b.left + b.right) / 2) < 2; })()`)).toBe(true);
+    expect(await p.js(`[...document.querySelectorAll('#mdrop [data-effort]')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : ''))`)).toEqual(['Low', 'High*']);
+    await p.click('[data-model="claude"]');
+    expect([sent(), await menu()]).toEqual(['/remote claude\r', null]);
+    // the one in use changes nothing; an effort is run and the menu stays
+    await p.click('#pill');
+    await p.click('[data-model="hearth"]');
+    expect(sent()).toBe('/remote claude\r');
+    await p.click('#pill');
+    await p.click('[data-effort="low"]');
+    expect(sent()).toBe('/remote claude\r/effort low\r');
+    expect(await p.js(`document.querySelector('#mdrop [data-effort="low"]').classList.contains('on')`)).toBe(true);
+    await p.press('Escape', 27);
+    expect(await menu()).toBe(null);
+    // the Chats list: shared with M2, M2's tagged, the one open there marked; a click on it asks first, Cancel does nothing
+    await p.click('[data-act="side"]');
+    expect(await p.js(`document.querySelector('.side .shared').textContent`)).toBe('Shared with M2 · up to date');
+    const rows = () => p.js(`[...document.querySelectorAll('.side .row[data-resume]')].map((r) => r.dataset.resume + ':' + (r.querySelector('.mtag')?.textContent ?? ''))`);
+    expect((await rows()).sort()).toEqual(['conv-docs:', 'conv-m2:M2', 'conv-tax:● open on M2']);
+    await p.click('.side .row[data-openon]');
+    expect(await p.js(`document.querySelector('.take h3').textContent`)).toBe('Open on M2 right now');
+    expect(await p.js(`document.querySelector('.take').textContent.includes('says it continued on M4')`)).toBe(true);
+    const resumes = () => p.got().filter((m) => m.from === 'socket' && m.do === 'resume').map((m) => `${m.id}${m.takeOver ? ' take' : ''}`);
+    await p.click('[data-take="no"]');
+    expect([resumes(), await p.js(`Boolean(document.querySelector('.take'))`)]).toEqual([[], false]);
+    await p.click('.side .row[data-openon]');
+    await p.click('[data-take="yes"]');
+    expect(resumes()).toEqual(['conv-tax take']);
+    // M2's own (not open there) simply opens
+    await p.click('[data-act="side"]');
+    await p.click('.side .row[data-resume="conv-m2"]');
+    expect(resumes()).toEqual(['conv-tax take', 'conv-m2']);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 90_000);

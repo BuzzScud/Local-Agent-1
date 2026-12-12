@@ -163,3 +163,14 @@ test('the real window opens on the Menu: tab picks, the arrows move, enter does 
   expect(r.snapshots.opened).toContain('resumed: Add a --since flag to export.mjs'); // as /resume 1 opens it
   expect(JSON.parse(readFileSync(join(home, 'settings.json'), 'utf8')).homeLook).toBe('menu');
 }, 120_000);
+
+// 12 Dec 2026 (shared conversations, conv-sync.mjs): your other Mac's conversations sit among this Mac's, its name before
+// the time, and one open in a window there says so in amber.
+test("the Menu tags your other Mac's conversations, and one open there", () => {
+  const s = { ...START, room: 24, recent: [{ ...START.recent[0], openOn: { mac: 'M2', host: 'server-1' }, mac: 'M2' }, { ...START.recent[1], mac: 'M2' }, ...START.recent.slice(2)] };
+  const lines = draw({ width: 100, start: s }, 100);
+  expect(lines.find((l) => l.includes('Add a --since flag'))).toMatch(/● open on M2\s+30m ago/);
+  expect(lines.find((l) => l.includes('Why does toCsv'))).toMatch(/M2 · 3h ago/);
+  expect(lines.find((l) => l.includes('Write tests for the price'))).not.toContain('M2');
+  for (const l of lines) expect(l.length).toBeLessThanOrEqual(100);
+});

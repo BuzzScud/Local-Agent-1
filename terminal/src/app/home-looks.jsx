@@ -23,6 +23,7 @@ export { HOME_LOOKS, lookOf, nextLook, itemAt, homeNav } from './home-nav.mjs';
 
 // Colours by xterm-256 number. SEL: the row or button picked (the prompt's own selection blue).
 const WHITE = 255, LIGHT = 252, PATH = 250, DIM = 245, FAINT = 240, EDGE = 238, SEL = 24;
+const WARN = 215; // the app's warnings (theme.mjs)
 
 // A row is a list of pieces { t, fg, bg, b }; every glyph used here is one cell wide.
 const P = (t, fg, o = {}) => ({ t: String(t), fg, ...o });
@@ -198,7 +199,10 @@ function menu({ s, width, room, loading, k, walk, focus }) {
   const row = (parts, on = false) => [P('│ ', EDGE), ...lit(fit(parts, inner), on), P(' │', EDGE)];
   const title = mid([P('Agentic Coder', WHITE, { b: true }), P('    '), P(s.model ?? 'the model', LIGHT), P('  '), ...chipParts(state, loading, k, walk)]);
   const sub = mid([P(fitPath(where(s.cwd), Math.floor(BW / 2)), PATH), P('  ·  ', FAINT), P(gitShort(s), DIM), P('  ·  ', FAINT), P(notesWords(s.notes), DIM)]);
-  const convRow = (r, i, on) => spread([P(on ? '❯ ' : '  ', HUE.accent), P(String(i + 1).padStart(2), WHITE), P('  '), P(subject(r), on ? WHITE : PATH, { b: on })], [P(ago(r.updated, now), on ? LIGHT : FAINT)], inner);
+  // Your other Mac's conversation (shared between your Macs): its name before the time, amber "● open on M2" while a
+  // window there has it open.
+  const macParts = (r) => (r.openOn ? [P(`● open on ${r.openOn.mac}`, WARN), P('  ')] : r.mac ? [P(r.mac, HUE.accent), P(' · ', FAINT)] : []);
+  const convRow = (r, i, on) => spread([P(on ? '❯ ' : '  ', HUE.accent), P(String(i + 1).padStart(2), WHITE), P('  '), P(subject(r), on ? WHITE : PATH, { b: on })], [...macParts(r), P(ago(r.updated, now), on ? LIGHT : FAINT)], inner);
   const actRow = (a, on) => spread([P(on ? '❯ ' : '  ', HUE.accent), P('    '), P(a.label, a.busy ? HUE.bright : a.tone ?? WHITE, { b: on }), ...(a.after ? [P(a.after, on ? LIGHT : DIM)] : [])], a.busy ? barParts(loading, Math.min(32, inner - 30)) : [P(a.key, on ? LIGHT : FAINT)], inner);
   const page = (on, n) => {
     const out = [];

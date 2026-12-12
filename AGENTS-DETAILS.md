@@ -2772,6 +2772,46 @@ into AGENTS.md: keep a part to one bullet paragraph under its heading, so it com
   said as "runs an older Agentic Coder". Tests: `terminal/test/conv-move.test.mjs` (the folders, the move, the rows,
   a real door on this Mac).
 
+## Your Macs share their conversations, and the model button's menu (12 Dec 2026)
+
+- **What and why.** The owner: "make it so the 2 agentic coders share conversations? so i can resume on one if i need
+  to", picking one shared library (every conversation on both Macs, so one can be resumed while the other is off), Ask
+  first before taking over one open in a window on the other Mac, every folder matched by name, and the tags on the
+  start page and in the window's lists; then "when i click on the middle button, i want it to bring up a dropdown menu
+  too". Both were shown live first (the real window page and start page on their own conversations, a stand-in app).
+- **The library** (`terminal/src/app/conv-sync.mjs`; door.mjs ops `sync-list`, `sync-get`, `sync-poke`, `let-go`,
+  `pullFrom`, `startSharing`, `pokeMacs`, `letGoFromMac`): the door (`runDoor`) asks each saved Mac every `SYNC_MS`
+  (20 s), and 1.5 s after that Mac pokes it (the app pokes after a save, `pokeMacs`, one every 4 s at most), for its own
+  conversations (`ownIndex`: not a copy, not moved, at most 7 MB, not under the temp folders; read from each file's last
+  4 KB, cached by time and size), and keeps what is new (`wanted`, `keepCopy`, `BATCH` 6 MB an answer) with `mac`, the
+  Mac it was last worked on, just before the folder in the file. A save here drops `mac` (saveSession writes from
+  memory), so a tag always says where a conversation was last worked on and only own ones are offered. Its folder
+  here (`folderFor`, kept in `shared/folders.json`): the same path, else a folder of the same name with conversations,
+  else ~/x, ~/Desktop/x, ~/Desktop/*/x, ~/Documents/x. Typed lines go to ↑ once. Two Macs' clocks are never compared:
+  `shared/state.json` keeps `got` (their time of the copy here) and each offer carries `base` (their `got` for ours).
+  Nothing new since the copy: nothing asked; theirs went on from our latest (`base` ≥ ours): kept over ours; both went
+  on (`clash`): the messages decide: one holding the other's as its start is the same conversation further on, else
+  theirs is kept beside ours as `<id>.<mac>`, "(M2's version)". Nothing is deleted. `shared/status.json` is the last
+  look's answer per Mac.
+- **Open windows and Ask first** (`terminal/src/app/app-shared.mjs`): each window writes `open/<pid>.json` with the
+  conversation it has open (each second and at each save; a gone pid is not counted); `sync-list` sends them, kept in
+  `shared/open.json` for 90 s, and the lists say "● open on M2" (store.mjs `listSessions` `openOn`). Opening one asks
+  first: the window's own card, the app's picker (`kind: 'take'`, `askTakeOver` in resumeSession, `takeOver`). Yes sends
+  `let-go`: that Mac's door leaves `open/letgo-<id>.json`, its window takes it within a second (`sharedTick`), stops
+  any reply, stops saving it (`shouldSave`), says "Continued on M4 at …" and sends nothing more into it (`letGoBlocks`;
+  /resume brings it back, asking first); then the door sends its last save, kept here (as a clash, so both are kept if
+  both went on), and it opens. Not reached: the copy here opens, said so.
+- **Names**: settings.json `macNames` ({ "server-1": "M2" }, store.mjs `macName`) and `thisMac` ("M4"); else a Mac's
+  own name. The window's Chats list: "Shared with M2 · up to date" or "M2 not reached" (`sharedLine`, the state's
+  `shared`); the tags in its home rows, the Chats list and ⌘K; the Menu's rows (home-looks.jsx).
+- **The model button's menu** (`terminal/src/app/model-menu.mjs`, ui.html `#mdrop`): the set-ups saved in settings.json
+  `remotes`, each with where it runs and a ✓ on the one in use, the model's efforts, and /model and /connections a row
+  away; ↑↓, enter, 1–9, esc. A pick runs `/remote <word>` (hearth · claude · service · computer) or `/effort <id>` as
+  typed, so its questions and notes come as they do for the command.
+- **Tests**: `terminal/test/conv-sync.test.mjs` (the offer, the rules, a copy, a clash both ways, folders, open
+  windows, the take-over's mark, the line and the menu's list, and two homes through a real door), window-page.test
+  (the menu, the tags, the line, Ask first in a real browser), home-looks.test (the Menu's tags).
+
 ## Tasks from hearth's Orchestrate (10 Dec 2026)
 hearth's staff window has an Orchestrate panel where an operator can give this Agentic Coder a task. A window that runs on
 hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s with that same key (`terminal/src/app/hearth-tasks.mjs`,

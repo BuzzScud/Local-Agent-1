@@ -23,6 +23,7 @@ import { F, PROTO, BG_DIR, DETACH_LABEL, HELLO_MAX, frame, frameReader, json, li
 import { recentFolders, saveSettings, loadSettings } from './store.mjs';
 import { MAC_NAME } from './jump-box.mjs';
 import { convsHere, takeHere, keepHere } from './conv-move.mjs';
+import { SYNC_MS, BATCH, throwaway, ownIndex, openHere, sessionsFor, wanted, keepCopy, noteTheirOpen, noteStatus, markLetGo, letGoFile } from './conv-sync.mjs';
 import { versionText } from './update.mjs';
 
 const home = () => process.env.AGENTIC_HOME ?? HOME;
@@ -204,7 +205,9 @@ export function appVersion(file = join(homedir(), '.agentic-coder', 'app', 'agen
 // Connections that have not given the key yet, at once: past this, a new one is let go at once (18 Nov 2026: each
 // could hold 8 MB for 10 s, and there was no limit to how many).
 const UNKNOWN_MAX = 16;
-export function openDoor({ host, port = DOOR_PORT, key = null, startEnv = process.env, log = () => {}, mac = '', peerName = tailscalePeer, show = showHere, start = startHost, folders = doorFolders, staleMs = 35_000, foldersMs = 4000, version = appVersion, unknownMax = UNKNOWN_MAX }) {
+export function openDoor({ host, port = DOOR_PORT, key = null, startEnv = process.env, log = () => {}, mac = '', peerName = tailscalePeer, show = showHere, start = startHost, folders = doorFolders, staleMs = 35_000, foldersMs = 4000, version = appVersion, unknownMax = UNKNOWN_MAX, share: shareOpt = {} }) {
+  // Sharing (conv-sync.mjs): whose home is read, which folders are left out, what a poke starts.
+  const share = { home: home(), skip: throwaway, onPoke: () => {}, ...shareOpt };
   const recentHere = () => limited(Promise.resolve().then(() => folders()), foldersMs, []);
   const limit = limiter();
   let unknown = 0;
@@ -263,6 +266,35 @@ export function openDoor({ host, port = DOOR_PORT, key = null, startEnv = proces
           const r = takeHere(String(h.id ?? ''), who);
           if (r.session) log(`${who} took the conversation ${h.id}`);
           if (!sock.destroyed) sock.end(r.session ? frame(F.LIST, { v: PROTO, mac, session: r.session, typed: r.typed }) : frame(F.NOTE, { text: r.why }));
+        });
+        return;
+      }
+      // Shared conversations (conv-sync.mjs): this Mac's own conversations and the windows open here; the ones asked for,
+      // whole; a poke when the other Mac saved one; and one taken over (Ask first's yes there), its window here told first.
+      if (h.op === 'sync-list') {
+        let convs = [], open = [];
+        try { convs = ownIndex(share); open = openHere(share); } catch (e) { log(`listing for sharing failed: ${e.message}`); }
+        sock.end(frame(F.LIST, { v: PROTO, mac, convs, open }));
+        return;
+      }
+      if (h.op === 'sync-get') {
+        let sessions = [];
+        try { sessions = sessionsFor(h.ids, share); } catch (e) { log(`sending for sharing failed: ${e.message}`); }
+        sock.end(frame(F.LIST, { v: PROTO, mac, sessions }));
+        return;
+      }
+      if (h.op === 'sync-poke') { sock.end(frame(F.LIST, { v: PROTO, mac })); try { share.onPoke(); } catch {} return; }
+      if (h.op === 'let-go') {
+        Promise.resolve(peerName(from)).catch(() => from).then(async (who) => {
+          const id = String(h.id ?? '');
+          // The window that has it open stops saving it first (app-shared.mjs takes the mark), so its last save is the one sent.
+          if (openHere(share).includes(id)) {
+            markLetGo(id, who, share);
+            for (let i = 0; i < 25 && existsSync(letGoFile(id, share.home)); i++) await new Promise((r) => setTimeout(r, 100));
+            log(`${who} took over the conversation ${id}`);
+          }
+          const [got] = sessionsFor([id], share);
+          if (!sock.destroyed) sock.end(got ? frame(F.LIST, { v: PROTO, mac, ...got }) : frame(F.NOTE, { text: 'That conversation is not on this Mac.' }));
         });
         return;
       }
@@ -373,9 +405,11 @@ export async function runDoor({ port = readState().port ?? DOOR_PORT } = {}) {
     const at = tailscaleAddress();
     if (!at) { await wait(); continue; }
     let server;
-    try { server = await openDoor({ host: at, port, startEnv, log, mac: tailscaleName() }); } catch (e) { log(`could not listen on ${at}:${port}: ${e.message}`); await wait(); continue; }
+    const sharing = startSharing({ log });
+    try { server = await openDoor({ host: at, port, startEnv, log, mac: tailscaleName(), share: { onPoke: sharing.soon } }); } catch (e) { sharing.stop(); log(`could not listen on ${at}:${port}: ${e.message}`); await wait(); continue; }
     log(`open on ${at}:${port}`);
     while (tailscaleAddress() === at && built() === at0) await wait();
+    sharing.stop();
     await new Promise((r) => server.close(r));
     if (built() !== at0) again();
     log(`Tailscale address ${at} gone; closing`);
@@ -599,6 +633,94 @@ export async function takeFromMac(host, id, folder, { port = DOOR_PORT, timeoutM
   try { r = await ask({ host, port, hello: { key, op: 'take', v: PROTO, id }, timeoutMs }); } catch (e) { throw new Error(reachProblem(e, host)); }
   if (r.kind !== F.LIST) throw new Error(String(r.body?.text ?? `${host} answered something odd`));
   return keepHere(r.body, folder, { from: host });
+}
+
+// ── Sharing (conv-sync.mjs) ───────────────────────────────────────────────────────────────────────────────────────────
+const older = (r, host) => (r.body?.text === 'the door does not know that' ? `${host} runs an older Agentic Coder (it updates at its next start)` : String(r.body?.text ?? `${host} answered something odd`));
+// The other Mac's new conversations kept here, and the windows open there noted. { host, copied, both } or { host, why }.
+export async function pullFrom(host, { port = DOOR_PORT, home: h = home(), timeoutMs = 8000, names } = {}) {
+  const key = readKey(keyIdFor(host));
+  if (!key) { const why = `no key for ${host}'s door kept here yet (coding sessions ${host} asks for it once)`; noteStatus(host, { ok: false, why }, { home: h }); return { host, why }; }
+  let nm = names;
+  if (nm === undefined) { try { nm = loadSettings().macNames ?? null; } catch { nm = null; } }
+  try {
+    const r = await ask({ host, port, hello: { key, op: 'sync-list', v: PROTO }, timeoutMs });
+    if (r.kind !== F.LIST) throw Object.assign(new Error(older(r, host)), { said: true });
+    noteTheirOpen(host, r.body.open, { home: h });
+    const plan = wanted(r.body.convs, { home: h });
+    let copied = 0, both = 0;
+    while (plan.length) {
+      const batch = [];
+      let size = 0;
+      // At most 100 ids an ask: a door takes 4 KB (HELLO_MAX) before the key is checked.
+      while (plan.length && batch.length < 100 && (!batch.length || size + (plan[0].size ?? 0) <= BATCH)) { const p = plan.shift(); batch.push(p); size += p.size ?? 0; }
+      const g = await ask({ host, port, hello: { key, op: 'sync-get', v: PROTO, ids: batch.map((p) => p.id) }, timeoutMs: 60_000 });
+      if (g.kind !== F.LIST) throw Object.assign(new Error(older(g, host)), { said: true });
+      const how = new Map(batch.map((p) => [p.id, p.how]));
+      for (const it of g.body.sessions ?? []) {
+        try { const k = keepCopy(it, host, how.get(it.session?.id) ?? 'new', { home: h, names: nm }); if (k === 'kept') copied++; else if (k === 'both') both++; } catch {}
+      }
+    }
+    noteStatus(host, { ok: true, why: null }, { home: h });
+    return { host, copied, both };
+  } catch (e) { const why = e.said ? e.message : reachProblem(e, host); noteStatus(host, { ok: false, why }, { home: h }); return { host, why }; }
+}
+export const pullAll = async ({ macs = savedMacs(), ...o } = {}) => { const out = []; for (const host of macs) out.push(await pullFrom(host, o)); return out; };
+
+// The door's sharing: every SYNC_MS, and 1.5 s after a poke, each saved Mac's new conversations are kept here. One
+// line in the door's log for what was kept, and one when a Mac's answer changes (not reached, back).
+export function startSharing({ log = () => {}, every = SYNC_MS, pull = pullAll } = {}) {
+  let busy = false, soonT = null, stopped = false;
+  const last = new Map();
+  const run = async () => {
+    if (busy || stopped) return;
+    busy = true;
+    try {
+      for (const r of await pull()) {
+        if ((r.why ?? null) !== (last.get(r.host) ?? null)) log(r.why ? `sharing with ${r.host}: ${r.why}` : `sharing with ${r.host}: answering`);
+        else if (r.copied || r.both) log(`sharing with ${r.host}: ${r.copied} kept${r.both ? `, ${r.both} kept beside ours (both went on)` : ''}`);
+        last.set(r.host, r.why ?? null);
+      }
+    } catch (e) { log(`sharing failed: ${e.message}`); }
+    busy = false;
+  };
+  const t = setInterval(run, every); t.unref?.();
+  const first = setTimeout(run, 3000); first.unref?.();
+  return { run, soon: () => { if (!soonT && !stopped) { soonT = setTimeout(() => { soonT = null; run(); }, 1500); soonT.unref?.(); } }, stop: () => { stopped = true; clearInterval(t); clearTimeout(first); clearTimeout(soonT); } };
+}
+
+// After a save here, the other Macs are told, so they keep it within seconds. One poke every POKE_MS at most; nothing
+// waits on it, and a Mac that does not answer is not said.
+const POKE_MS = 4000;
+let pokedAt = 0, pokeTimer = null;
+const pokeKeys = new Map();
+export function pokeMacs({ port = DOOR_PORT } = {}) {
+  if (pokeTimer || process.env.AGENTIC_OTHER_MACS === 'off') return;
+  pokeTimer = setTimeout(() => {
+    pokeTimer = null;
+    pokedAt = Date.now();
+    let macs = [];
+    try { macs = savedMacs(); } catch {}
+    for (const host of macs) {
+      let k = pokeKeys.get(host);
+      if (!k || Date.now() - k.at > 300_000) { k = { key: readKey(keyIdFor(host)), at: Date.now() }; pokeKeys.set(host, k); }
+      if (k.key) ask({ host, port, hello: { key: k.key, op: 'sync-poke', v: PROTO }, timeoutMs: 3000 }).catch(() => {});
+    }
+  }, Math.max(0, pokedAt + POKE_MS - Date.now()));
+  pokeTimer.unref?.();
+}
+
+// Ask first's yes: the other Mac's window lets the conversation go (stops saving it, says where it went) and its last
+// save is kept here; if both went on while apart, both are kept (keepCopy's clash). Throws with words for you.
+export async function letGoFromMac(host, id, { port = DOOR_PORT, timeoutMs = 20_000 } = {}) {
+  const key = readKey(keyIdFor(host));
+  if (!key) throw new Error(`no key for ${host}'s door is kept here yet`);
+  let r;
+  try { r = await ask({ host, port, hello: { key, op: 'let-go', v: PROTO, id }, timeoutMs }); } catch (e) { throw new Error(reachProblem(e, host)); }
+  if (r.kind !== F.LIST) throw new Error(older(r, host));
+  let names = null;
+  try { names = loadSettings().macNames ?? null; } catch {}
+  return keepCopy(r.body, host, 'clash', { names });
 }
 
 // A Mac that takes the connection and then says nothing (3 Oct 2026, the first try between two
