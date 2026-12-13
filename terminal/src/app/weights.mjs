@@ -24,6 +24,8 @@
 //   /bonsai, /bonsai.json, /bonsai/…   the Bonsai tab: Bonsai 2 9B on this Mac's Ollama, live (bonsai-hub.mjs)
 //   /remote, /remote.json, /remote/…   the Remote tab: the models on the services saved with /remote, a card each,
 //                     one model in full, and Try it · Load · Unload (remote-hub.mjs)
+//   /command          the Command Center: Set up and Lab on one page, a card each, its state read in the browser from
+//                     each page's own JSON above (command-hub.mjs, command.html)
 //   /favicon.ico      the tab icon every page asks for: the Visor bot (favicon.mjs)
 // The DOCS folder is the repo's docs/ (the main folder's, from a worktree),
 // with the owner's own things in docs/private/: see docs-dir.mjs.
@@ -47,6 +49,7 @@ import { bonsaiHub } from './bonsai-hub.mjs';
 import { profilesHub } from './profiles-hub.mjs';
 import { harnessRoute } from './harness-hub.mjs';
 import { flowRoute } from './flow-hub.mjs';
+import { commandRoute } from './command-hub.mjs';
 import { helpData, VERSION, setupModels } from './help.mjs';
 import { MODELS, DEFAULT_MODEL, LINGER_SECS, MODELS_DIR, modelPath, readEdited, readEditedAll, writeEdited, removeEdited, editedFileName, recordData, startBattle } from '../../../models/index.mjs';
 import { loadSettings } from './store.mjs';
@@ -186,6 +189,7 @@ export function startWeightsServer({ path, models = Object.values(MODELS).filter
       if (url.pathname === '/') return page(hubHtml);
       if (url.pathname === '/weights') return page(html);
       if (url.pathname === '/help') return page(helpHtml);
+      if (url.pathname === '/command') return commandRoute(url);
       if (url.pathname === '/flow' || url.pathname === '/flow.json') return flowRoute(url, cwd);
       if (url.pathname === '/harness' || url.pathname === '/harness.json') return harnessRoute(url, cwd);
       if (url.pathname === '/tests') return page(testsHtml);

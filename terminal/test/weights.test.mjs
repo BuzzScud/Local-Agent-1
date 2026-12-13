@@ -333,3 +333,20 @@ test('every model: /models.json lists each with its tags, /model/<id> gives that
   expect(out.after).toEqual({ all: ['k2'], files: [`${Q}.gguf`, 'edited-k2.json', `${K2}-edited.gguf`, `${K2}.gguf`].sort(), k2CopyIntact: true });
   expect(out.told).toEqual([['save', 'qwen'], ['save', 'k2'], ['revert', 'qwen']]);
 });
+
+test('the Command Center: GET /command answers 200 with the ten cards in Set up and Lab, each reading its page\'s own JSON', async () => {
+  const { path } = standIn();
+  const s = startWeightsServer({ path, docsDir: null, port: 0 });
+  try {
+    const r = await fetch(s.url + 'command');
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toContain('text/html');
+    const html = await r.text();
+    for (const name of ['Connections', 'Profiles', 'Instructions', 'Harness', 'Remote models', 'Arena', 'Flow', 'Test builder', 'Bonsai', 'All docs']) expect(html).toContain('<h3>' + name + '</h3>');
+    expect(html).toContain('Set up <span class="n">5</span>');
+    expect(html).toContain('Lab <span class="n">5</span>');
+    expect(html.match(/class="card"/g).length).toBe(10);
+    for (const j of ['/profiles.json', '/instructions.json', '/harness.json', '/remote.json', '/tests.json', '/flow.json', '/builder.json', '/bonsai.json', '/docs.json']) expect(html).toContain('data-json="' + j + '"');
+    expect(html).not.toContain('<!--CARDS-->');
+  } finally { s.stop(); }
+});

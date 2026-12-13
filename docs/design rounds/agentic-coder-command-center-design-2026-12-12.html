@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command Center — design · Agentic Coder</title>
+<style>
+:root{
+  --win:#161618; --raise:#1f1f22; --raise2:#29292d;
+  --hair:rgba(255,255,255,.07); --hair2:rgba(255,255,255,.12);
+  --text:#e8e8ea; --dim:#a0a0a7; --faint:#96969d; --label:#8c8c93;
+  --accent:#5fafff; --accent-bg:rgba(95,175,255,.11); --accent-line:rgba(95,175,255,.5);
+  --ok:#4fb59a; --bad:#ff6b6b; --sand:#e2c08d; --warn:#ffaf5f;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;
+  --radius:10px; color-scheme:dark;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{height:100%;}
+body{
+  background:var(--win); color:var(--text); font-family:var(--sans);
+  font-size:13px; line-height:1.45; -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+/* ---- the window ---- */
+.win{height:100%; display:flex; flex-direction:column;}
+.tb{
+  height:44px; flex:0 0 44px; display:flex; align-items:center; gap:8px;
+  background:var(--raise); border-bottom:1px solid var(--hair);
+  padding:0 16px; user-select:none;
+}
+.tb .lights{display:flex; gap:6px; flex:0 0 auto;}
+.tb .lights i{width:10px; height:10px; border-radius:50%;}
+.tb .lights i:first-child{background:#ff5f57;}
+.tb .lights i:nth-child(2){background:#febc2e;}
+.tb .lights i:last-child{background:#28c840;}
+.tb .mid{flex:1 1 auto; display:flex; align-items:center; justify-content:center; gap:10px; font-size:12px; color:var(--dim);}
+.tb .mid .mname{color:var(--text); font-weight:600; letter-spacing:.2px;}
+.tb .mid .macct{font-family:var(--mono); font-size:11px; color:var(--faint); border:1px solid var(--hair); border-radius:999px; padding:2px 8px;}
+.tb .right{flex:0 0 auto; display:flex; align-items:center; gap:12px;}
+.tb .folder{font-family:var(--mono); font-size:11px; color:var(--faint); white-space:nowrap;}
+.tb .kb{font-family:var(--mono); font-size:11px; color:var(--label); border:1px solid var(--hair); border-radius:6px; padding:3px 7px;}
+/* ---- the layout ---- */
+.body{flex:1 1 auto; display:flex; min-height:0;}
+.rail{
+  flex:0 0 208px; width:208px; background:var(--raise); border-right:1px solid var(--hair);
+  overflow-y:auto; padding:12px 10px;
+}
+.content{flex:1 1 auto; min-width:0; overflow-y:auto; padding:20px 28px 40px;}
+/* ---- rail items ---- */
+.rail .new{width:100%; display:flex; align-items:center; gap:9px; background:none; border:0; color:var(--text);
+  font-family:var(--sans); font-size:13px; font-weight:600; padding:8px 8px; border-radius:8px; cursor:pointer; margin-bottom:2px;}
+.rail .new:hover{background:var(--raise2);}
+.rail .sec{width:100%; display:flex; align-items:center; gap:7px; background:none; border:0; color:var(--label);
+  font-family:var(--sans); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.7px;
+  padding:10px 8px 6px; cursor:default;}
+.rail .sec svg{opacity:.7;}
+.rail .it{width:100%; display:flex; align-items:center; gap:9px; background:none; border:0; color:var(--dim);
+  font-family:var(--sans); font-size:13px; padding:7px 8px; border-radius:8px; cursor:pointer; position:relative; text-align:left;}
+.rail .it:hover{background:var(--raise2); color:var(--text);}
+.rail .it .tx{flex:1 1 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.rail .it .k{font-family:var(--mono); font-size:10px; color:var(--label); flex:0 0 auto;}
+.rail .it svg{width:16px; height:16px; flex:0 0 auto; opacity:.9;}
+.rail .it.on{background:var(--accent-bg); color:var(--text);}
+.rail .it.on svg{color:var(--accent); opacity:1;}
+.rail .it.on .tx{font-weight:600;}
+.rail .it .rdot{width:7px; height:7px; border-radius:50%; background:var(--bad); flex:0 0 auto; box-shadow:0 0 0 3px rgba(255,107,107,.18);}
+.rail .grow{flex:1 1 auto;}
+.rail .rend{margin-top:14px; border-top:1px solid var(--hair); padding-top:10px;}
+.rail .who{width:100%; display:flex; align-items:center; gap:9px; background:none; border:0; color:var(--dim);
+  font-family:var(--sans); font-size:12px; padding:7px 8px; border-radius:8px; cursor:pointer; text-align:left;}
+.rail .who:hover{background:var(--raise2); color:var(--text);}
+.rail .who .dot{width:9px; height:9px; border-radius:50%; background:var(--ok); flex:0 0 auto;}
+.rail .who .wt{flex:1 1 auto; min-width:0;}
+.rail .who .wt b{display:block; color:var(--text); font-weight:600; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.rail .who .wt small{display:block; color:var(--faint); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+/* ---- the command center page ---- */
+.page{max-width:980px; width:100%;}
+.page-head{margin-bottom:18px;}
+.page-head .crumb{font-family:var(--mono); font-size:11px; color:var(--label); margin-bottom:8px;}
+.page-head h1{font-size:24px; font-weight:700; letter-spacing:-.2px; margin-bottom:6px;}
+.page-head .sub{color:var(--dim); font-size:13px; max-width:640px;}
+/* status bar */
+.statusbar{display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 26px;}
+.chip{display:inline-flex; align-items:center; gap:7px; background:var(--raise); border:1px solid var(--hair);
+  border-radius:999px; padding:5px 12px; font-size:12px; color:var(--dim); font-family:var(--mono); font-size:11.5px;}
+.chip b{color:var(--text); font-weight:700;}
+.dot{width:8px; height:8px; border-radius:50%; background:var(--ok); flex:0 0 auto;}
+.dot.warn{background:var(--warn);}
+.dot.bad{background:var(--bad);}
+.dot.ok{background:var(--ok);}
+/* groups */
+.group{margin-bottom:30px;}
+.group h2{font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; color:var(--label);
+  margin-bottom:12px; display:flex; align-items:center; gap:8px;}
+.group h2 .n{font-family:var(--mono); font-size:11px; color:var(--faint); font-weight:400;}
+.grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:12px;}
+/* cards */
+.card{background:var(--raise); border:1px solid var(--hair); border-radius:var(--radius);
+  padding:14px 14px 13px; cursor:pointer; transition:background .12s ease, border-color .12s ease; position:relative;}
+.card:hover{background:var(--raise2); border-color:var(--hair2);}
+.card .c-top{display:flex; align-items:center; gap:10px; margin-bottom:8px;}
+.card .c-ic{width:30px; height:30px; flex:0 0 30px; border-radius:8px; background:var(--raise2);
+  border:1px solid var(--hair); display:flex; align-items:center; justify-content:center; color:var(--dim);}
+.card .c-ic svg{width:16px; height:16px;}
+.card .c-top h3{flex:1 1 auto; font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.card .c-dot{width:8px; height:8px; border-radius:50%; flex:0 0 auto;}
+.card .c-sub{color:var(--dim); font-size:12.5px; line-height:1.4; margin-bottom:8px;}
+.card .c-state{font-family:var(--mono); font-size:11px; color:var(--faint);}
+.card .c-state .g{color:var(--ok);}
+.card .c-state .w{color:var(--warn);}
+.card .c-state .b{color:var(--bad);}
+.card .c-state .n{color:var(--label);}
+.card .go{position:absolute; top:12px; right:12px; opacity:0; transform:translateX(-4px);
+  font-family:var(--mono); font-size:11px; color:var(--accent); transition:opacity .12s ease, transform .12s ease; pointer-events:none;}
+.card:hover .go{opacity:1; transform:translateX(0);}
+.card .c-dot.ok{background:var(--ok);}
+.card .c-dot.warn{background:var(--warn);}
+.card .c-dot.bad{background:var(--bad);}
+.card .c-dot.neutral{background:var(--label);}
+/* footer note */
+.foot{margin-top:8px; color:var(--faint); font-size:12px; border-top:1px solid var(--hair); padding-top:14px;}
+.foot b{color:var(--dim); font-weight:600;}
+/* design annotations */
+.annos{flex:0 0 auto; background:rgba(22,22,24,.92); border-top:1px solid var(--hair);
+  padding:12px 28px; font-size:12px; color:var(--dim); max-height:38%; overflow-y:auto;}
+.annos .h{font-family:var(--mono); font-size:11px; color:var(--label); text-transform:uppercase; letter-spacing:.7px; margin-bottom:6px;}
+.annos p{margin-bottom:4px; max-width:900px;}
+.annos b{color:var(--text); font-weight:600;}
+.annos .a{display:flex; gap:10px; align-items:flex-start;}
+.annos .a .n{flex:0 0 20px; font-family:var(--mono); font-size:11px; color:var(--accent); text-align:right;}
+@media (max-width:1000px){
+  .rail{display:none;}
+  .content{padding:16px 16px 40px;}
+}
+</style>
+</head>
+<body>
+<div class="win">
+  <header class="tb">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="mid"><span class="mname">qwen</span><span class="macct">hearth</span></div>
+    <div class="right"><span class="folder">…/agentic-coder</span><span class="kb">⌘K</span></div>
+  </header>
+  <div class="body">
+    <aside class="rail">
+      <button class="new">＋<span class="tx">New chat</span><span class="k">⌘T</span></button>
+      <button class="sec">Work <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5l3 3 3-3"/></svg></button>
+      <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10v7H7l-3 2.5V11H3z"/></svg><span class="tx">Chat</span></button>
+      <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M6.5 3v10"/></svg><span class="tx">Chats</span></button>
+      <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg><span class="tx">Agents</span></button>
+      <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h5l3 3v8H4z"/><path d="M6 8h4M8 6v4"/></svg><span class="tx">Review</span></button>
+      <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="4" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="11" cy="7" r="1.5"/><path d="M5 5.5v5M11 8.5c0 2-6 1-6 2"/></svg><span class="tx">Git</span></button>
+      <button class="sec">Code</button>
+      <button class="sec">Automate</button>
+      <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 7A4.5 4.5 0 0 0 4 5.2M3.5 9A4.5 4.5 0 0 0 12 10.8"/><path d="M4 2.8v2.6h2.6M12 13.2v-2.6H9.4"/></svg><span class="tx">Loops</span></button>
+      <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h7v11L8 11l-3.5 2.5z"/></svg><span class="tx">Memory</span></button>
+      <button class="it on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M2.5 8h11M8 2.5v11"/></svg><span class="tx">Command Center</span><span class="rdot"></span></button>
+      <div class="grow"></div>
+      <div class="rend">
+        <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v3M8 10.5v3M2.5 8h3M10.5 8h3"/><circle cx="8" cy="8" r="2.5"/></svg><span class="tx">Settings</span></button>
+        <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3a5 5 0 1 0 0 10M8 8.5v1.5M8 11.5h.01"/></svg><span class="tx">Help</span></button>
+        <button class="it"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M6.5 3v10"/></svg><span class="tx">Fold the rail</span><span class="k">⌘B</span></button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="page">
+        <header class="page-head">
+          <div class="crumb">Set up · Lab</div>
+          <h1>Command Center</h1>
+          <p class="sub">Everything in Set up and Lab, on one page — each service, model and test tool, with how it's standing. Jump in from any card.</p>
+        </header>
+
+        <div class="statusbar">
+          <span class="chip"><i class="dot bad"></i><b>1</b>&nbsp;down</span>
+          <span class="chip"><i class="dot warn"></i><b>2</b>&nbsp;need attention</span>
+          <span class="chip"><i class="dot ok"></i><b>7</b>&nbsp;ok</span>
+        </div>
+
+        <section class="group">
+          <h2>Set up <span class="n">5</span></h2>
+          <div class="grid">
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h9.5l-2.5-2.5M13 10H3.5L6 12.5"/></svg></span><h3>Connections</h3><i class="c-dot warn"></i></div>
+              <p class="c-sub">Every service, key and tool, and how each is standing</p>
+              <p class="c-state"><span class="n">3 remotes · 2 MCP</span> · <span class="w">1 offline</span></p>
+              <span class="go">Go →</span>
+            </article>
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.5" r="2.5"/><path d="M3.5 13.5c.8-2.5 2.5-3.5 4.5-3.5s3.7 1 4.5 3.5"/></svg></span><h3>Profiles</h3><i class="c-dot neutral"></i></div>
+              <p class="c-sub">Which server and model each AI, task type and skill uses</p>
+              <p class="c-state"><span class="n">5 profiles</span> · Main, Vision, Fast, Search, Claude</p>
+              <span class="go">Go →</span>
+            </article>
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h8M4 6.5h8M4 10h5M4 13.5h6"/></svg></span><h3>Instructions</h3><i class="c-dot neutral"></i></div>
+              <p class="c-sub">AGENTS.md, TOOLS.md, SKILLS.md and the remote set</p>
+              <p class="c-state"><span class="n">AGENTS · TOOLS · SKILLS</span> + 2 MCP servers</p>
+              <span class="go">Go →</span>
+            </article>
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v3M8 10.5v3M2.5 8h3M10.5 8h3"/><circle cx="8" cy="8" r="2.5"/></svg></span><h3>Harness</h3><i class="c-dot neutral"></i></div>
+              <p class="c-sub">One harness, every model beside the others</p>
+              <p class="c-state"><span class="n">4 local models</span> · qwen3.5-9b, k2-horizon-7b, bge-m3, reranker</p>
+              <span class="go">Go →</span>
+            </article>
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11"/></svg></span><h3>Remote models</h3><i class="c-dot warn"></i></div>
+              <p class="c-sub">The models on the services you connect to</p>
+              <p class="c-state"><span class="n">hearth · openai · claude</span> · <span class="w">1 offline</span></p>
+              <span class="go">Go →</span>
+            </article>
+          </div>
+        </section>
+
+        <section class="group">
+          <h2>Lab <span class="n">5</span></h2>
+          <div class="grid">
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l4-4M9 3l4 4-6 6-4-4z"/></svg></span><h3>Arena</h3><i class="c-dot ok"></i></div>
+              <p class="c-sub">Run a test on one model, or battle two; the test record</p>
+              <p class="c-state"><span class="g">164 runs</span> · last repo check Dec 7</p>
+              <span class="go">Go →</span>
+            </article>
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="12" r="1.5"/><path d="M5.5 4H10a2 2 0 0 1 2 2v4.5"/></svg></span><h3>Flow</h3><i class="c-dot neutral"></i></div>
+              <p class="c-sub">How a request moves through Agentic Coder</p>
+              <p class="c-state"><span class="n">request → model → tools → reply</span></p>
+              <span class="go">Go →</span>
+            </article>
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h10M5 13V7l3-3 3 3v6"/></svg></span><h3>Test builder</h3><i class="c-dot neutral"></i></div>
+              <p class="c-sub">Make your own tests: easy, medium, hard</p>
+              <p class="c-state"><span class="n">3 levels</span> · easy, medium, hard</p>
+              <span class="go">Go →</span>
+            </article>
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14V8M8 8c-3 0-4.5-2-4.5-4C6 4 8 5.5 8 8zM8 9.5c2.5 0 4-1.5 4-3.5-2.5 0-4 1.5-4 3.5z"/></svg></span><h3>Bonsai</h3><i class="c-dot bad"></i></div>
+              <p class="c-sub">Bonsai on this Mac, live</p>
+              <p class="c-state"><span class="b">Ollama offline</span> · no model loaded</p>
+              <span class="go">Go →</span>
+            </article>
+            <article class="card">
+              <div class="c-top"><span class="c-ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3M6 9h4M6 11.5h3"/></svg></span><h3>All docs</h3><i class="c-dot ok"></i></div>
+              <p class="c-sub">Every page about Agentic Coder: reports, diagrams, tests</p>
+              <p class="c-state"><span class="g">189 pages</span> · reports, diagrams, tests, design</p>
+              <span class="go">Go →</span>
+            </article>
+          </div>
+        </section>
+
+        <div class="foot">
+          <b>Status is live.</b> Each card reads the real state of that place — the same data each page already shows, surfaced at a glance. Open a card to go into the full page; nothing is duplicated, the pages just move under one roof.
+        </div>
+      </div>
+    </main>
+  </div>
+  <div class="annos">
+    <div class="h">Design notes</div>
+    <div class="a"><span class="n">1</span><p><b>The rail consolidates.</b> The two Set up and Lab sections (10 entries) collapse into a single <b>Command Center</b> entry. It carries a status dot — red here because Bonsai is offline — so you can see health before you open it.</p></div>
+    <div class="a"><span class="n">2</span><p><b>One page, two groups.</b> The page keeps the Set up / Lab grouping, but every place is a card with its live state, so you see the whole picture at once and jump into any of the 10.</p></div>
+    <div class="a"><span class="n">3</span><p><b>An at-a-glance summary.</b> The status bar (1 down · 2 need attention · 7 ok) is the "command center" core: a single glance tells you whether anything needs a human.</p></div>
+  </div>
+</div>
+</body>
+</html>

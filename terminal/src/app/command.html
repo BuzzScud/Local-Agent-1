@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command Center · Agentic Coder</title>
+<style>
+/* The approved design's own colours, type, corners and spacing (docs/design rounds/
+   agentic-coder-command-center-design-2026-12-12.html): its content column, without the window around it. */
+:root{
+  --win:#161618; --raise:#1f1f22; --raise2:#29292d;
+  --hair:rgba(255,255,255,.07); --hair2:rgba(255,255,255,.12);
+  --text:#e8e8ea; --dim:#a0a0a7; --faint:#96969d; --label:#8c8c93;
+  --accent:#5fafff; --accent-bg:rgba(95,175,255,.11); --accent-line:rgba(95,175,255,.5);
+  --ok:#4fb59a; --bad:#ff6b6b; --sand:#e2c08d; --warn:#ffaf5f;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;
+  --radius:10px; color-scheme:dark;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{
+  background:var(--win); color:var(--text); font-family:var(--sans);
+  font-size:13px; line-height:1.45; -webkit-font-smoothing:antialiased;
+  padding:20px 28px 40px;
+}
+.page{max-width:980px; width:100%;}
+.page-head{margin-bottom:18px;}
+.page-head .crumb{font-family:var(--mono); font-size:11px; color:var(--label); margin-bottom:8px;}
+.page-head h1{font-size:24px; font-weight:700; letter-spacing:-.2px; margin-bottom:6px;}
+.page-head .sub{color:var(--dim); font-size:13px; max-width:640px;}
+.statusbar{display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 26px;}
+.chip{display:inline-flex; align-items:center; gap:7px; background:var(--raise); border:1px solid var(--hair);
+  border-radius:999px; padding:5px 12px; color:var(--dim); font-family:var(--mono); font-size:11.5px;}
+.chip b{color:var(--text); font-weight:700;}
+.dot{width:8px; height:8px; border-radius:50%; background:var(--ok); flex:0 0 auto;}
+.dot.warn{background:var(--warn);}
+.dot.bad{background:var(--bad);}
+.dot.ok{background:var(--ok);}
+.dot.neutral{background:var(--label);}
+.group{margin-bottom:30px;}
+.group h2{font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; color:var(--label);
+  margin-bottom:12px; display:flex; align-items:center; gap:8px;}
+.group h2 .n{font-family:var(--mono); font-size:11px; color:var(--faint); font-weight:400;}
+.grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:12px;}
+.card{background:var(--raise); border:1px solid var(--hair); border-radius:var(--radius);
+  padding:14px 14px 13px; cursor:pointer; transition:background .12s ease, border-color .12s ease; position:relative;}
+.card:hover{background:var(--raise2); border-color:var(--hair2);}
+.card:focus-visible{outline:none; border-color:var(--accent-line);}
+.card .c-top{display:flex; align-items:center; gap:10px; margin-bottom:8px;}
+.card .c-ic{width:30px; height:30px; flex:0 0 30px; border-radius:8px; background:var(--raise2);
+  border:1px solid var(--hair); display:flex; align-items:center; justify-content:center; color:var(--dim);}
+.card .c-ic svg{width:16px; height:16px;}
+.card .c-top h3{flex:1 1 auto; font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.card .c-dot{width:8px; height:8px; border-radius:50%; flex:0 0 auto;}
+.card .c-sub{color:var(--dim); font-size:12.5px; line-height:1.4; margin-bottom:8px;}
+.card .c-state{font-family:var(--mono); font-size:11px; color:var(--faint);}
+.card .c-state .g{color:var(--ok);}
+.card .c-state .w{color:var(--warn);}
+.card .c-state .b{color:var(--bad);}
+.card .c-state .n{color:var(--label);}
+.card .go{position:absolute; top:12px; right:12px; opacity:0; transform:translateX(-4px);
+  font-family:var(--mono); font-size:11px; color:var(--accent); transition:opacity .12s ease, transform .12s ease; pointer-events:none;}
+.card:hover .go, .card:focus-visible .go{opacity:1; transform:translateX(0);}
+.card .c-dot.ok{background:var(--ok);}
+.card .c-dot.warn{background:var(--warn);}
+.card .c-dot.bad{background:var(--bad);}
+.card .c-dot.neutral{background:var(--label);}
+.foot{margin-top:8px; color:var(--faint); font-size:12px; border-top:1px solid var(--hair); padding-top:14px;}
+.foot b{color:var(--dim); font-weight:600;}
+@media (max-width:700px){ body{padding:16px 16px 40px;} }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <div class="crumb">Set up · Lab</div>
+    <h1>Command Center</h1>
+    <p class="sub">Everything in Set up and Lab, on one page — each service, model and test tool, with how it's standing. Jump in from any card.</p>
+  </header>
+  <div class="statusbar" id="status"></div>
+<!--CARDS-->
+  <div class="foot">
+    <b>Status is live.</b> Each card reads the real state of that place — the same data each page already shows, surfaced at a glance. Open a card to go into the full page; nothing is duplicated, the pages just move under one roof.
+  </div>
+</div>
+<script>
+(() => {
+  const cards = [...document.querySelectorAll('.card')];
+  const state = new Map(); // card → 'ok' | 'warn' | 'loading'
+  // "N items" from the JSON's main array (the longest), else its key count, else "ready".
+  const countOf = (d) => {
+    if (Array.isArray(d)) return d.length;
+    if (!d || typeof d !== 'object') return null;
+    const lists = Object.values(d).filter(Array.isArray);
+    if (lists.length) return Math.max(...lists.map((a) => a.length));
+    return Object.keys(d).length || null;
+  };
+  function chip(cls, n, words) { return '<span class="chip"><i class="dot ' + cls + '"></i><b>' + n + '</b>&nbsp;' + words + '</span>'; }
+  function drawStatus() {
+    const n = (s) => [...state.values()].filter((v) => v === s).length;
+    document.getElementById('status').innerHTML = chip('warn', n('warn'), 'need attention') + chip('ok', n('ok'), 'ok') + (n('loading') ? chip('neutral', n('loading'), 'loading') : '');
+  }
+  function set(card, s, words, cls) {
+    state.set(card, s);
+    card.querySelector('.c-dot').className = 'c-dot ' + (s === 'loading' ? 'neutral' : s);
+    const st = card.querySelector('.c-state'); st.textContent = '';
+    const sp = document.createElement('span'); sp.className = cls; sp.textContent = words; st.append(sp);
+    drawStatus();
+  }
+  async function load(card) {
+    const path = card.dataset.json;
+    if (!path) { set(card, 'ok', 'opens ' + card.dataset.place, 'n'); return; }
+    set(card, 'loading', 'loading…', 'n');
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 10000);
+    try {
+      const r = await fetch(path, { signal: stop.signal, cache: 'no-store' });
+      if (r.status !== 200) throw new Error(String(r.status));
+      const n = countOf(await r.json());
+      set(card, 'ok', n == null ? 'ready' : n + (n === 1 ? ' item' : ' items'), 'g');
+    } catch { set(card, 'warn', 'could not load', 'w'); }
+    finally { clearTimeout(timer); }
+  }
+  // A click opens the place the old rail entry opened: the window is told (it takes only these places); a page opened
+  // on its own goes to that page of the hub.
+  function open(card) {
+    if (window.parent !== window) { window.parent.postMessage({ place: card.dataset.place }, location.ancestorOrigins?.[0] || '*'); return; }
+    if (card.dataset.href) location.href = card.dataset.href;
+    else set(card, state.get(card) || 'ok', 'type ' + card.dataset.place + ' in the window', 'n');
+  }
+  for (const c of cards) {
+    c.addEventListener('click', () => open(c));
+    c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(c); } });
+  }
+  cards.forEach((c) => state.set(c, 'loading'));
+  drawStatus();
+  cards.forEach(load);
+})();
+</script>
+</body>
+</html>

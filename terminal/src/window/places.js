@@ -25,6 +25,7 @@
     ins: svg('<path d="M4 3h8M4 6.5h8M4 10h5M4 13.5h6"/>'), harn: svg('<path d="M8 2.5v3M8 10.5v3M2.5 8h3M10.5 8h3"/><circle cx="8" cy="8" r="2.5"/>'), remote: svg('<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11"/>'),
     arena: svg('<path d="M3 13l4-4M9 3l4 4-6 6-4-4z"/>'), flow: svg('<circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="12" r="1.5"/><path d="M5.5 4H10a2 2 0 0 1 2 2v4.5"/>'), build: svg('<path d="M3 13h10M5 13V7l3-3 3 3v6"/>'),
     bonsai: svg('<path d="M8 14V8M8 8c-3 0-4.5-2-4.5-4C6 4 8 5.5 8 8zM8 9.5c2.5 0 4-1.5 4-3.5-2.5 0-4 1.5-4 3.5z"/>'), docs: svg('<path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3M6 9h4M6 11.5h3"/>'),
+    cmd: svg('<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M2.5 8h11M8 2.5v11"/>'),
     gear: I.gear, help: I.help, plus: I.plus, caret: svg('<path d="M5 6.5l3 3 3-3"/>', 12), ext: svg('<path d="M9.5 3H13v3.5M13 3L7.5 8.5M11 9.5V13H3V5h3.5"/>', 13),
   };
   const PAGES = {
@@ -33,6 +34,7 @@
     remote: ['Remote models', 'the models on the services you connect to'], arena: ['Arena', 'run a test on one model, or battle two; the test record'],
     flow: ['Flow', 'how a request moves through Agentic Coder'], builder: ['Test builder', 'make your own tests: easy, medium, hard'],
     bonsai: ['Bonsai', 'Bonsai on this Mac, live'], help: ['Help', 'every command, key and setting'], hub: ['All docs', 'every page about Agentic Coder: reports, diagrams, tests'],
+    command: ['Command Center', 'Set up and Lab on one page: every service, profile and test page, and how each is standing'],
   };
   // Each place: id (a view of the window: chat, agents, review, git, p:<page>), act (ui.html's own: side, fold) or run
   // (a slash command the conversation draws: Loops, Connections, Settings).
@@ -47,10 +49,13 @@
     { sec: 'Automate', key: 'auto' },
     { run: '/loop', ic: 'loop', tx: 'Loops', why: 'The loops of this conversation: the board and the Library', badge: 'loops' },
     { id: 'p:memory', ic: 'mem', tx: 'Memory' },
-    { sec: 'Set up', key: 'setup' },
+    { id: 'p:command', ic: 'cmd', tx: 'Command Center', why: 'Set up and Lab: every service, profile and test page in one place' },
+  ];
+  // Set up and Lab moved into the Command Center (12 Dec 2026, the owner's pick: docs/design rounds/
+  // agentic-coder-command-center-design-2026-12-12.html). Each is still a place: a card there opens it, and ⌘K finds it.
+  const MOVED = [
     { run: '/connections', ic: 'conn', tx: 'Connections', why: 'Every service, key and tool, and how each is' },
     { id: 'p:profiles', ic: 'prof', tx: 'Profiles' }, { id: 'p:instructions', ic: 'ins', tx: 'Instructions' }, { id: 'p:harness', ic: 'harn', tx: 'Harness' }, { id: 'p:remote', ic: 'remote', tx: 'Remote models' },
-    { sec: 'Lab', key: 'lab' },
     { id: 'p:arena', ic: 'arena', tx: 'Arena' }, { id: 'p:flow', ic: 'flow', tx: 'Flow' }, { id: 'p:builder', ic: 'build', tx: 'Test builder' }, { id: 'p:bonsai', ic: 'bonsai', tx: 'Bonsai' }, { id: 'p:hub', ic: 'docs', tx: 'All docs' },
   ];
   const END = [{ run: '/settings', ic: 'gear', tx: 'Settings', why: 'The app’s switches' }, { id: 'p:help', ic: 'help', tx: 'Help' }, { act: 'fold', ic: 'side', tx: 'Fold the rail', k: '⌘B', why: 'Icons only (⌘B)' }];
@@ -265,6 +270,14 @@
   }
   // A message to the conversation, as if typed (only into an empty prompt, as run does), then the chat.
   function say(text) { placeGo('chat'); run(text); }
+  // A card of the Command Center (a hub page in its frame) asks for a place: only from a frame of ours, only a place
+  // that moved there (its own id, or Connections' /connections).
+  addEventListener('message', (e) => {
+    const go = e.data?.place;
+    if (typeof go !== 'string' || ![...pview.querySelectorAll('iframe')].some((f) => f.contentWindow === e.source)) return;
+    const r = MOVED.find((m) => m.id === go || m.run === go);
+    if (r) { if (r.id) placeGo(r.id); else say(r.run); }
+  });
 
   // ---- Git ----------------------------------------------------------------------------------------------------------
   function loadGit(fresh = false) {
@@ -298,7 +311,7 @@
   ];
   function palItems(q) {
     const out = [];
-    for (const r of [...RAIL, ...END]) if (r.tx && r.act !== 'fold') out.push({ g: 'Go to', w: r.tx, why: whyOf(r) === r.tx ? '' : whyOf(r), go: () => (r.id ? placeGo(r.id) : r.act === 'side' ? (S.side = true, loadSessions().then(renderSide), renderSide()) : (placeGo('chat'), run(r.run))) });
+    for (const r of [...RAIL, ...MOVED, ...END]) if (r.tx && r.act !== 'fold') out.push({ g: 'Go to', w: r.tx, why: whyOf(r) === r.tx ? '' : whyOf(r), go: () => (r.id ? placeGo(r.id) : r.act === 'side' ? (S.side = true, loadSessions().then(renderSide), renderSide()) : (placeGo('chat'), run(r.run))) });
     S.tabs.forEach((t, i) => out.push({ g: 'Tabs', w: t.title, why: (t.asleep ? 'asleep · ' : '') + 'tab ' + (i + 1), k: i < 9 ? '⌘' + (i + 1) : '', go: () => { goTab(t.id); placeGo('chat'); } }));
     out.push(...ACTIONS);
     for (const c of (S.sessions ?? [])) out.push({ g: 'Chats', w: c.title, why: (c.openOn ? 'open on ' + c.openOn.mac + ' · ' : c.mac ? c.mac + ' · ' : '') + ago(c.updated), attr: 'data-resume="' + esc(c.id) + '"', resume: c.id });
