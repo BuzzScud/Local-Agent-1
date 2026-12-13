@@ -24,10 +24,10 @@ const PLAN_KEEP = 16_000;
 // against a reply that never stops thinking, as on any Ollama service. Nor is thinking turned off half-way through a
 // request on hearth (serviceSteppedDown): in that run it was off from minute 7 of 47, and the model, no longer
 // thinking, ran about 30 near-identical searches.
-// What one reply on hearth may write on top of its thinking (21 Nov 2026: told to write a big file in parts, the 27b wrote a
-// 406-line page in one 4-minute call anyway). About 200 lines and under 3 minutes at its usual speed: a longer Write reaches
-// the limit, and the cut-off handling has it build the file in parts with Write's append (agent-said.mjs inParts).
-export const HEARTH_REPLY_ROOM = 3000;
+// A reply on hearth on auto Reply length: the service room (SERVICE_REPLY, 32k), as on any Ollama service. It was capped at
+// 3,000 past its thinking (21 Nov 2026: the 27b wrote a 406-line page in one 4-minute call), but that cut replies off again
+// and again ("Raise Reply length in /effort to keep it."); the owner, 12 Dec 2026: 32k, as the app's default for hearth.
+// A file cut off at the limit is still built in parts with Write's append (agent-said.mjs inParts).
 // The model's usual writing speed: the middle of its last replies' (stats.speeds), leaving out what no model writes
 // (21 Nov 2026: a one-token reply on hearth timed at 1,000,000 tokens a second). For the screen's "about N tokens so far".
 export const usualSpeed = (speeds) => { const ok = (speeds ?? []).filter((x) => x > 0.5 && x < 1000).sort((a, b) => a - b); return ok.length ? ok[Math.floor(ok.length / 2)] : null; };
@@ -298,8 +298,8 @@ export class ModelPart {
     const own = this.turn?.roomUp || this.model?.replyTokens || (this.model?.remote?.ollama ? SERVICE_REPLY : 0);
     const thinks = thinking && (this.model?.thinkingLevels?.length ?? 2) > 1;
     const room = own ? Math.max(2048, Math.min(own, Math.floor(this.ctx * this.roomAt) - this.estNow())) : replyRoom(thinks, this.model?.thinkingBudget);
-    // On hearth a reply writes at most HEARTH_REPLY_ROOM past its step's thinking (your own Reply length still wins when smaller).
-    const maxTokens = cap ?? (onHearth && !this.model?.replyTokens ? Math.min(room, HEARTH_REPLY_ROOM + (thinking ? this.model?.thinkingBudget ?? 4096 : 0)) : room);
+    // On hearth too: auto is the service room, 32k (12 Dec 2026); your own Reply length still wins.
+    const maxTokens = cap ?? room;
     this.lastRoom = maxTokens;
     // fitContext keeps the answer's 2,048 and this much thinking free: in a tight
     // memory the thinking shrinks (thinkRoom), not the answer.

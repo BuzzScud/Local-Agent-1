@@ -329,36 +329,36 @@ test('"desktop/x.html" written from the Desktop is the Desktop itself, not a fol
   expect(desktopDefault('notes/page.html', { cwd: desk, home, request: req })).toBeNull();
 });
 
-// A big file in parts, for real (21 Nov 2026: told to, the 27b still wrote a 406-line page in one 4-minute call). A reply on
-// hearth writes at most HEARTH_REPLY_ROOM past its thinking, so a longer Write reaches the limit, and the cut-off handling has
-// it build the file in parts with Write's append. And 80 steps there, since its steps are short now.
-test('on hearth a reply may write about 3,000 tokens past its thinking; elsewhere the service room, as before', async () => {
-  const { HEARTH_REPLY_ROOM } = await import('../src/agent/agent-model.mjs');
-  expect(HEARTH_REPLY_ROOM).toBe(3000);
+// Reply length on hearth (12 Dec 2026, the owner: replies were cut off again and again at the old 3,000 past the thinking):
+// auto is the service room, 32k, as on any Ollama service, never past what the context has left; your own still wins.
+test('on hearth a reply on auto gets the service room, 32k, as elsewhere; your own Reply length still wins', async () => {
+  const mod = await import('../src/agent/agent-model.mjs');
+  expect(mod.HEARTH_REPLY_ROOM).toBeUndefined();
   const svc = await fakeOllama();
   const other = await fakeOllama();
-  setEndpoint(svc.url, { remote: true, kind: 'openai', ollama: true, hearth: true, thinks: true, model: 'coder:30b', numCtx: 65536, free: true });
-  setEndpoint(other.url, { remote: true, kind: 'openai', ollama: true, thinks: true, model: 'coder:30b', numCtx: 65536, free: true });
+  setEndpoint(svc.url, { remote: true, kind: 'openai', ollama: true, hearth: true, thinks: true, model: 'coder:30b', numCtx: 131072, free: true });
+  setEndpoint(other.url, { remote: true, kind: 'openai', ollama: true, thinks: true, model: 'coder:30b', numCtx: 131072, free: true });
   try {
-    const mk = (url, more = {}) => new Agent({ url, model: { ...local, thinkingBudget: 4096, remote: { model: 'coder:30b', ollama: true }, ...more }, cwd: dir, system: 'x', memory: false, flows: false, mode: 'bypass', way: 'model', hooks: [], thinking: true, ctx: 65536 });
+    const mk = (url, more = {}) => new Agent({ url, model: { ...local, thinkingBudget: 4096, remote: { model: 'coder:30b', ollama: true }, ...more }, cwd: dir, system: 'x', memory: false, flows: false, mode: 'bypass', way: 'model', hooks: [], thinking: true, ctx: 131072 });
     const a = mk(svc.url);
     await a.send('hello');
     const sent = () => svc.seen.filter((x) => x.path === '/api/chat').map((x) => x.body.options.num_predict);
-    expect(sent()[0]).toBe(4096 + 3000); // every step: the model's thinking budget (3 Dec 2026: no step cap on hearth) and the reply
+    expect(sent()[0]).toBe(32768); // auto: 32k, thinking and answer together
     a.messages.push({ role: 'user', content: 'more' });
-    await a.generate();
-    expect(sent().at(-1)).toBe(4096 + 3000); // a later step the same
     a.thinking = false;
     await a.generate();
-    expect(sent().at(-1)).toBe(3000); // no thinking: the reply alone
-    // Your own Reply length, when smaller, still wins.
+    expect(sent().at(-1)).toBe(32768); // no thinking: the same room
+    // Your own Reply length wins, smaller or bigger.
     const b = mk(svc.url, { replyTokens: 2048 });
     await b.send('hello');
     expect(sent().at(-1)).toBe(2048);
-    // Any other Ollama service: the service room, as before.
+    const d = mk(svc.url, { replyTokens: 65536 });
+    await d.send('hello');
+    expect(sent().at(-1)).toBe(65536);
+    // Any other Ollama service: the same, as before.
     const c = mk(other.url);
     await c.send('hello');
-    expect(other.seen.filter((x) => x.path === '/api/chat')[0].body.options.num_predict).toBeGreaterThan(20000);
+    expect(other.seen.filter((x) => x.path === '/api/chat')[0].body.options.num_predict).toBe(32768);
   } finally { dropEndpoint?.(svc.url); dropEndpoint?.(other.url); await svc.close?.(); await other.close?.(); }
 });
 
