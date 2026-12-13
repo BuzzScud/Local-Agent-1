@@ -119,6 +119,14 @@ export const HEARTH_ORDER = {
 // reads, the 2b looks one thing up. Until then every helper here went to the 4b's list and in two days of the owner's
 // windows the 9b and the 4b were never asked once. The second opinion stays on the 9b and the summaries on the 2b.
 export const HEARTH_JOBS = { side: 'hearth-2b', btw: 'hearth-2b', review: 'hearth-9b', helpers: 'hearth-4b', worker: 'hearth-9b', lookup: 'hearth-2b' };
+// /btw on hearth (13 Dec 2026, the owner: "Bonsai 2 4b" for side questions, "add it to posidean too, as seats"): the one job
+// that may leave hearth 3.0. Poseidon runs bonsai-2:4b in 2 seats of 32,768 for it, and the door is asked for this list, first
+// choice first: the 4b, else (both seats busy, or the 4b gone) hearth's own 27b. As a list it passes hearthList untouched, so
+// HEARTH_ORDER keeps every other job on hearth 3.0. Measured that day on the live door, a 3,157-token side question: first word
+// 0.9-5.7 s, whole answer 3-8 s on the 4b; the 27b, asked the old way, first tried a 2b that was gone for 8 s and asked again.
+export const HEARTH_BTW = 'hearth-4b,hearth';
+// The window /btw's call names on hearth: the 4b's seats hold 32,768 each.
+export const HEARTH_BTW_CTX = 32_768;
 // The job of each kind of helper the Agent tool starts on hearth (agent.mjs runHelper): general → the 9b, explore → the
 // 4b, lookup → the 2b. Each goes to the door as hearth 3.0 alone (HEARTH_ORDER, since 11 Dec 2026).
 export const HEARTH_HELPERS = { general: 'worker', explore: 'helpers', lookup: 'lookup' };

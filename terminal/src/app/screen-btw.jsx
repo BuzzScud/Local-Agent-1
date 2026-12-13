@@ -62,11 +62,13 @@ export function btwLayout(app) {
   let text = b.text;
   if (b.phase === 'writing') { const last = text.slice(text.lastIndexOf('\n') + 1); if ((last.match(/\*\*/g) ?? []).length % 2) text += '**'; if ((last.match(/`/g) ?? []).length % 2) text += '`'; }
   const rows = b.phase === 'answering' ? [] : answerRows(text, app.width - 8);
-  const view = b.phase === 'answering' ? 1 : Math.max(3, Math.min(Math.max(1, rows.length), app.rows - 12 - question.length));
+  // While no answer has come: what it is doing now (statusNow, a row each, as many as the window holds) over the waiting line.
+  const status = b.phase === 'answering' ? (b.status ?? []).slice(0, Math.max(0, app.rows - 13 - question.length)) : [];
+  const view = b.phase === 'answering' ? 1 + status.length : Math.max(3, Math.min(Math.max(1, rows.length), app.rows - 12 - question.length));
   const maxOffset = Math.max(0, rows.length - view);
   // While it writes, the end shows; once done, the top, as you read it.
   const offset = b.scroll == null ? (b.phase === 'writing' ? maxOffset : 0) : Math.min(maxOffset, Math.max(0, b.scroll));
-  return { question, rows, view, offset, maxOffset, panelRows: 1 + 1 + question.length + 1 + view + 1 + 1 };
+  return { question, rows, status, view, offset, maxOffset, panelRows: 1 + 1 + question.length + 1 + view + 1 + 1 };
 }
 
 const PIECE = { bold: { bold: true }, italic: { italic: true }, code: { color: 'ansi256(152)' } };
@@ -88,7 +90,10 @@ export function BtwPanel({ app }) {
       ))}
       <Text> </Text>
       {b.phase === 'answering' ? (
-        <Box paddingX={4}><Text wrap="truncate-end"><Text color={icon.color}>{icon.glyph}</Text><Text color={C.accent}> {b.wait ?? 'Answering…'}</Text><Text color={C.dim}> ({fmtSecs(secs)})</Text></Text></Box>
+        <Box paddingX={4} flexDirection="column">
+          {L.status.map((l, i) => <Text key={i} wrap="truncate-end">{l}</Text>)}
+          <Text wrap="truncate-end"><Text color={icon.color}>{icon.glyph}</Text><Text color={C.accent}> {b.wait ?? 'Answering…'}</Text><Text color={C.dim}> ({fmtSecs(secs)})</Text></Text>
+        </Box>
       ) : (
         <Box paddingX={4} flexDirection="column" height={L.view} overflow="hidden">
           {L.rows.slice(L.offset, L.offset + L.view).map((r, i) => (

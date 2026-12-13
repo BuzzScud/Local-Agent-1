@@ -5,7 +5,7 @@
 // first side question re-read all 3,751 tokens), and answers on the side
 // lane while the main job goes on in lane 0.
 import { streamChat } from './client.mjs';
-import { CLAUDE_MODELS, claudeName, ollamaCatalog, authHeaders } from '../../../models/index.mjs';
+import { CLAUDE_MODELS, claudeName, ollamaCatalog, authHeaders, endpointOf, HEARTH_BTW, HEARTH_BTW_CTX } from '../../../models/index.mjs';
 import { HELPER_CTX, HELPER_KEEP } from './helper-models.mjs';
 
 const tokensOf = (s) => Math.ceil((s?.length ?? 0) / 3.6);
@@ -102,6 +102,33 @@ export function rightNow({ busy, live, todos, messages, now = Date.now() } = {})
   return lines.join('\n');
 }
 
+// What the /btw panel shows the moment the question is asked, before any model answers (13 Dec 2026, the owner's pick
+// "Status now, answer later"): what Agentic Coder is doing, from the window's own state, a short line each. The model's
+// answer takes its place when it comes. No model is asked for it, so it shows even while every seat is busy.
+export function statusNow({ busy, live, todos, messages, now = Date.now() } = {}) {
+  const lines = [];
+  const steps = stepsSoFar(messages);
+  if (!busy) {
+    lines.push('Idle: waiting for your next message.');
+    if (steps) lines.push(`Last request: "${cut(steps.request, 90)}"`);
+  } else {
+    const secs = Math.max(0, Math.round((now - (live?.turnStart ?? now)) / 1000));
+    const took = secs >= 60 ? `${Math.floor(secs / 60)}m ${secs % 60}s` : `${secs}s`;
+    lines.push(steps ? `Working on: "${cut(steps.request, 90)}" · ${took}` : `Working · ${took}`);
+    const doing = live?.running ? `running ${live.running.label}(${cut(oneLine(String(live.running.arg ?? '')), 70)})`
+      : live?.flowStep ? `step ${live.flowStep.index + 1} of ${live.flowStep.count}: ${cut(oneLine(String(live.flowStep.text ?? '')), 70)}`
+        : live?.text ? 'writing its reply' : live?.thinking ? 'thinking' : null;
+    if (doing) lines.push(`Now: ${doing}`);
+    if (steps?.calls.length) lines.push(`Last steps (${steps.calls.length} so far): ${steps.calls.slice(-3).join(' → ')}`);
+  }
+  if (todos?.length) {
+    const done = todos.filter((t) => t.status === 'done').length;
+    const at = todos.find((t) => t.status === 'in_progress');
+    lines.push(`To-do: ${done} of ${todos.length} done${at ? ` · doing: ${cut(oneLine(at.text ?? at.content ?? ''), 60)}` : ''}`);
+  }
+  return lines;
+}
+
 // Tokens the side question may use: the pool, less what the conversation
 // holds (and the room for its reply while it is writing one), the answer and
 // a margin. Lane 1's other jobs never overlap it: the server runs one
@@ -147,6 +174,9 @@ export function sideMessages({ messages, question, now, room }) {
 // Tokens of the conversation a side question on a remote carries at most: its own request, not a
 // share of the main one's memory, but a long copy is slow to read.
 export const SIDE_COPY = 12_000;
+// On hearth (13 Dec 2026): the copy the 4b reads, kept short so it answers in seconds (a 3,157-token copy: 0.9-5.7 s to
+// its first word on Poseidon's seats); the newest parts are kept, as everywhere.
+export const HEARTH_SIDE_COPY = 4_000;
 // How long the lowest model may take over its first word, the one time a session it is tried cold.
 const TRY_MS = 8000;
 // After this long with no word from a busy main model, the panel says what it waits for.
@@ -180,15 +210,17 @@ export function lowestClaude(main) {
 }
 
 // One answer, streamed. firstMs: no first word by then ends it as { timedOut: true }.
-async function stream({ agent, messages, use, signal, onText, firstMs = 0 }) {
+// onQueued(ev): hearth's door says why the call waits in its line ({ why, ahead }). onServed(served): who answers.
+async function stream({ agent, messages, use, signal, onText, onQueued, onServed, firstMs = 0 }) {
   const stop = new AbortController();
   const both = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
   let all = '';
   let late = false;
   const t = firstMs ? setTimeout(() => { if (!all) { late = true; stop.abort(); } }, firstMs) : null;
   try {
-    for await (const ev of streamChat({ url: agent.url, messages, model: agent.model, thinking: false, sampling: agent.model.sampling, maxTokens: ANSWER_TOKENS, slot: agent.slots?.side, signal: both, use })) {
+    for await (const ev of streamChat({ url: agent.url, messages, model: agent.model, thinking: false, sampling: agent.model.sampling, maxTokens: ANSWER_TOKENS, slot: agent.slots?.side, signal: both, use, onServed })) {
       if (ev.type === 'text') { all += ev.text; onText?.(all); }
+      else if (ev.type === 'queued' && !all) onQueued?.(ev);
     }
   } catch (e) {
     if (late) return { timedOut: true };
@@ -196,6 +228,13 @@ async function stream({ agent, messages, use, signal, onText, firstMs = 0 }) {
     throw e;
   } finally { clearTimeout(t); }
   return late && !all ? { timedOut: true } : { text: all.trim() };
+}
+
+// Who answered on hearth, by the model its door names ("bonsai-2:4b" → "hearth's 4b"); hearth's 27b, or a name it does not
+// give, is "hearth".
+export function hearthWho(model) {
+  const m = /bonsai-2:(2b|4b|9b)/i.exec(String(model ?? ''));
+  return m ? `hearth's ${m[1].toLowerCase()}` : 'hearth';
 }
 
 // Asks the side question and streams the answer. Answers { text, who } or { noRoom: true };
@@ -213,6 +252,23 @@ export async function askAside({ agent, question, live, signal, onText, onNote, 
     if (!messages) return { noRoom: true, room };
     const r = await stream({ agent, messages, use: agent.btwUse ? agent.btwUse() : agent.sideUse?.(), signal, onText });
     return { ...r, sent: messages };
+  }
+  // hearth (13 Dec 2026, the owner: "it spins, never answers"; picks: the Bonsai 2 4b, in seats on hearth): one call, a side
+  // job beside the conversation's step, to the 4b, else hearth's 27b (HEARTH_BTW: the door gives it whichever is free). No
+  // lowest model is tried first: the Ollama way below tried hearth-2b, gone since 10 Dec, for 8 s (in fact the 27b, as
+  // every size went since 11 Dec), threw it away and asked again, and the panel never said hearth's line was full.
+  if (endpointOf(agent.url)?.hearth) {
+    const messages = sideMessages({ messages: agent.messages, question, now: right, room: HEARTH_SIDE_COPY });
+    if (!messages) return { noRoom: true };
+    let who = 'hearth';
+    onNote?.("Asking hearth's 4b…");
+    const r = await stream({
+      agent, messages, signal, onText,
+      use: { model: HEARTH_BTW, numCtx: HEARTH_BTW_CTX, think: false, thinks: true, tools: true, family: '' },
+      onQueued: (ev) => onNote?.(`Waiting for a free seat on hearth${ev.ahead ? ` · ${ev.ahead} ahead` : ''}: ${ev.why}`),
+      onServed: (served) => { who = hearthWho(served?.model); },
+    });
+    return { ...r, who, sent: messages };
   }
   // A request of its own on the service: the copy is cut to what reads quickly, not to a shared memory.
   const messages = sideMessages({ messages: agent.messages, question, now: right, room: Math.min((agent.ctx || 32_768) - ANSWER_TOKENS - MARGIN, SIDE_COPY) });

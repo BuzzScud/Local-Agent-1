@@ -29,7 +29,7 @@ import { pictureFor } from '../tools/mcp.mjs';
 import { resourceMentions, resourceParts } from '../agent/mcp.mjs';
 import { countTries } from './live.mjs';
 import { canRestart, bringIn, folderArgs, notOnMain } from './update.mjs';
-import { askAside } from '../agent/btw.mjs';
+import { askAside, statusNow } from '../agent/btw.mjs';
 import { modelWithLimits, searchModels } from './limits.mjs';
 import { AgentsRun } from '../agent/agents-run.mjs';
 import { agentDriver } from '../agent/agents-driver.mjs';
@@ -809,7 +809,7 @@ export function runPart(self) {
     const ac = new AbortController();
     self.btwRef.current = { id, ac };
     const mine = (fn) => self.setBtw((b) => (b && b.id === id ? fn(b) : b));
-    self.setBtw({ id, question, text: '', phase: 'answering', startedAt: Date.now(), scroll: null });
+    self.setBtw({ id, question, text: '', phase: 'answering', startedAt: Date.now(), scroll: null, status: statusNow({ busy: self.agent.busy, live: self.S.current.live, todos: self.agent.todos, messages: self.agent.messages }) }); // what it does now, at once
     self.autoRef.current.cancel(); // the side lane is the memory save's too
     try {
       // On a remote: who answers is chosen there (the lowest model that is ready, else the main one).
