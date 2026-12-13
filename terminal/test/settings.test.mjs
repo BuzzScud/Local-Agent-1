@@ -111,3 +111,29 @@ test('a conversation save that fails is kept as the reason (cli.jsx says it in p
   logAppError('unhandled rejection', new Error('nobody waited'));
   expect(readFileSync(join(HOME, 'logs', 'app-errors.log'), 'utf8')).toMatch(/unhandled rejection: Error: nobody waited/);
 });
+
+// 12 Dec 2026 (the owner, on the M4 after it updated to the 128k default: "the context still shows 64k"): hearth's old
+// 64k, saved for it since the 7 Dec cap, is let go once, so the default and the door decide; a size picked after stays.
+test('a saved 65,536 for hearth is let go once; another size, another service and a size picked after it stay', async () => {
+  const { SETTINGS_FILE, loadSettings, saveService, forgetOldHearthCtx, HEARTH_CTX_STEP } = await import('../src/app/store.mjs');
+  const hearth = (ctx) => ({ source: 'hearth', kind: 'openai', model: 'hearth', contexts: { hearth: ctx, 'hearth-9b': 32768 } });
+  try {
+    writeFileSync(SETTINGS_FILE, JSON.stringify({ remote: hearth(65536), remotes: { hearth: hearth(65536), openai: { source: 'openai', kind: 'openai', contexts: { hearth: 65536 } } } }));
+    const s = loadSettings();
+    expect(s.hearthCtx).toBe(HEARTH_CTX_STEP);
+    expect(s.remote.contexts).toEqual({ 'hearth-9b': 32768 });
+    expect(s.remotes.hearth.contexts).toEqual({ 'hearth-9b': 32768 });
+    expect(s.remotes.openai.contexts).toEqual({ hearth: 65536 }); // not hearth's service: its own pick
+    // The next save keeps the step, so 64k picked again in the pop-up stays 64k.
+    saveService('hearth', (r) => ({ ...r, contexts: { ...r.contexts, hearth: 65536 } }));
+    const file = JSON.parse(readFileSync(SETTINGS_FILE, 'utf8'));
+    expect(file.hearthCtx).toBe(HEARTH_CTX_STEP);
+    expect(file.remote.contexts.hearth).toBe(65536);
+    expect(loadSettings().remotes.hearth.contexts.hearth).toBe(65536);
+    // Any other size saved before is kept as it was.
+    writeFileSync(SETTINGS_FILE, JSON.stringify({ remote: hearth(131072), remotes: { hearth: hearth(32768) } }));
+    expect(loadSettings().remote.contexts.hearth).toBe(131072);
+    expect(loadSettings().remotes.hearth.contexts.hearth).toBe(32768);
+    expect(forgetOldHearthCtx({})).toEqual({ hearthCtx: HEARTH_CTX_STEP });
+  } finally { rmSync(SETTINGS_FILE, { force: true }); }
+});

@@ -71,8 +71,29 @@ export function settingsProblem() {
   return `${SETTINGS.replace(homedir(), '~')} cannot be read (${broken}), so this window uses the defaults and saves nothing to it: fix or delete it, then start again.${copy ? ` A copy is kept in ${copy.replace(homedir(), '~')}.` : ''}`;
 }
 
+// hearth's old 64k, saved (12 Dec 2026, the owner, on the M4 after it updated to 128k: "the context still shows 64k /
+// its the actual ui / or code"): from 7 Dec hearth was held at 65,536 and that size was saved for it ("contexts":
+// { hearth: 65536 }, on the M4 by hand that day), and a size saved for a model wins over the default, so a Mac that
+// updated to the 128k default (HEARTH_CTX) still showed 64k. Once (hearthCtx: 2, kept with the next save), a saved
+// 65,536 for hearth on its own service is let go, so the default and the door's own word decide; a size picked after
+// this (the ctx pop-up, /context) is kept as picked, 64k included.
+export const HEARTH_CTX_STEP = 2;
+const OLD_HEARTH_CTX = 65_536;
+export function forgetOldHearthCtx(data) {
+  if (!data || typeof data !== 'object' || Number(data.hearthCtx) >= HEARTH_CTX_STEP) return data;
+  const drop = (r) => {
+    if (!r || sourceOf(r) !== 'hearth' || Number(r.contexts?.hearth) !== OLD_HEARTH_CTX) return r;
+    const { hearth: _old, ...contexts } = r.contexts;
+    return { ...r, contexts };
+  };
+  const out = { ...data, hearthCtx: HEARTH_CTX_STEP };
+  if (data.remote) out.remote = drop(data.remote);
+  if (data.remotes?.hearth) out.remotes = { ...data.remotes, hearth: drop(data.remotes.hearth) };
+  return out;
+}
+
 export function loadSettings(cwd) {
-  const global = { ...DEFAULTS, ...readSettingsFile().data };
+  const global = { ...DEFAULTS, ...forgetOldHearthCtx(readSettingsFile().data) };
   // The start-up mode saved with /permissions (its folder's, else everywhere's)
   // wins over the older settings files; modeFrom says which it was.
   const saved = cwd ? startModeFor(cwd) : null;

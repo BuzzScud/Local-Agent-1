@@ -843,8 +843,12 @@ into AGENTS.md: keep a part to one bullet paragraph under its heading, so it com
   endpoint (`hearthWindow`). `context-window.mjs limitOf` shows it as "hearth's most"; `hearthCleanAt(window)` (agent.mjs
   `cleanCap`; `HEARTH_CLEAN_AT` is its default, 126,976) and the door's own line (agent-room.mjs `doorCap`) follow that
   window, so a key held at 65,536 still cleans up at 61,440 and plans 64k, one at 200,000 offers up to it. A Mac that saved
-  a size keeps it (the two `contexts` entries in settings.json were 65,536 on 7 Dec). Tests: hearth-door ("hearth's window
-  is hearth's own word"), hearth-fit, context-window, window-page (the pop-up at 128k, and at a key held at 64k).
+  a size keeps it, but for hearth's old 64k: the same evening the M4, updated, still showed 64k (its two `contexts` entries
+  had held 65,536 since 7 Dec), so once (store.mjs `forgetOldHearthCtx`, settings.json `hearthCtx: 2`, kept with the next
+  save) a saved 65,536 for hearth on its own service is let go, and a size picked after it is kept as picked. The door's
+  key window is hearth's (a key held at 65,536 there still shows 64k). Tests: hearth-door ("hearth's window is hearth's
+  own word"), hearth-fit, context-window, window-page (the pop-up at 128k, and at a key held at 64k), settings (the old
+  64k let go once).
 - **A routine step thinks briefly** (10 Dec 2026, the owner: "agentic coder 1-3 tok/s … i have alot running"; pick "Full on
   hard steps"). hearth's door log that afternoon: four coding tools sharing five servers, 73% of what this app wrote each
   step was thinking, and 505 follow-up steps over 9-10 Dec thought a median of 206 tokens but a p90 of 2,048. Now
