@@ -473,6 +473,13 @@ export const CALL_MARK = /<tool_call>|<ifm\|tool_calls?>/;
 // What a service says when it cannot read the tool call a model wrote (Ollama's tool parsers).
 export const CALL_UNREADABLE = /\b(?:XML syntax error|error parsing tool call|failed to parse (?:the )?tool call|unexpected end of JSON input)\b/i;
 export const CALL_STOPS = ['<tool_call>', '<ifm|tool_calls>', '<ifm|tool_call>'];
+// hearth's door ending a step whose server went quiet mid-answer (its DOOR_STALL_MS, 2 minutes; hearth's own words end
+// "Ask again: hearth sends it to another server"). 13 Dec 2026: Neptune wrote 42 tokens of an M2 step, then nothing for
+// 128 s, and the step ended in an error the owner had to answer by asking again.
+export const STEP_STALLED = /stopped writing mid-answer/i;
+// Bun's words for a connection the other end had already closed: a request sent down a kept connection the web server in
+// front of hearth closed as the last answer ended (13 Dec 2026, M2: 0.04 s each time, and asked again it answered).
+export const SOCKET_CLOSED = /socket connection was closed unexpectedly/i;
 export const beforeCall = (s) => String(s ?? '').split(CALL_MARK)[0];
 
 // Thinking that came out in the answer's text: a reply that opens with <think> (after Qwen's own

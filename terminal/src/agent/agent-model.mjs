@@ -10,10 +10,12 @@ import { oldThinking } from '../flows/llm.mjs';
 import { replyTiming, keptOf, reusedWords, readAgain, compactTok } from './timing.mjs';
 import { freshIds } from './tool-ids.mjs';
 import { COOL_MS } from './profile-spill.mjs';
-import { CALL_STOPS, CALL_UNREADABLE, STEP_DOWN_CAP, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tailOf, tokensOf, toolCallInText } from './agent-said.mjs';
+import { CALL_STOPS, CALL_UNREADABLE, SOCKET_CLOSED, STEP_DOWN_CAP, STEP_STALLED, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tailOf, tokensOf, toolCallInText } from './agent-said.mjs';
 
 // The most of a reply's thinking kept when it passed the cap (keepPlan): about 4.5k tokens.
 const PLAN_KEEP = 16_000;
+// A connection that failed this soon, before any word, was one already closed: sent again with nothing said (SOCKET_CLOSED).
+const QUIET_RESEND_MS = 2_000;
 // Thinking on hearth is held by hearth (3 Dec 2026, the owner, after a 47-minute run: picks "Time rules fit hearth").
 // From 21 and 25 Nov the app cut a step's thinking itself, at 1,024 tokens (1,600 for a request's first step) or after
 // 60 s (90 s) of it, and asked again with thinking off. On hearth's busy shared seats that cut was what cost: the cut
@@ -284,7 +286,7 @@ export class ModelPart {
   }
 
   // One model reply, streamed.
-  async generate(signal, { retry = true, textOnly = false, maxTokens: cap, focus, noThink = false } = {}) {
+  async generate(signal, { retry = true, textOnly = false, maxTokens: cap, focus, noThink = false, resent = false } = {}) {
     // A retry after an answer that skipped the MCP tool its request is about (mcpFocus): this one
     // step offers only that tool, and thinks (a model that cannot think answers without it).
     if (focus === undefined) { focus = this.turn?.mcpFocus ?? null; if (this.turn) this.turn.mcpFocus = null; }
@@ -432,6 +434,18 @@ export class ModelPart {
         turn.secs = (Date.now() - t0) / 1000;
         turn.thinkSecs = thinkTime();
         return { ...turn, aborted: true };
+      }
+      // hearth's door ended the step because its server went quiet mid-answer (STEP_STALLED): the connection to hearth is
+      // fine, and hearth sends the step again to another server, so it is sent again once, with a line, and no reconnect.
+      // Before (13 Dec 2026), the step ended in an error and you had to ask again yourself.
+      else if (retry && STEP_STALLED.test(e.message)) {
+        this.emit('note', { text: 'hearth’s server stopped writing mid-answer; sending this step again (hearth picks another server)…', tone: 'warn' });
+        return this.generate(signal, { retry: false, textOnly, maxTokens: cap, focus, noThink });
+      }
+      // A kept connection the other end had already closed (SOCKET_CLOSED): it fails before any word, in well under a
+      // second, and sent again at once it answers. Sent again once with nothing said; a second failure is a real drop.
+      else if (!resent && !e.status && firstToken === null && Date.now() - t0 < QUIET_RESEND_MS && SOCKET_CLOSED.test(`${e.message} ${e.cause?.message ?? ''}`)) {
+        return this.generate(signal, { retry, textOnly, maxTokens: cap, focus, noThink, resent: true });
       }
       // The connection broke (not an answer from the server: one that says no carries its status,
       // and a service's "llama-server process has terminated" is such an answer).

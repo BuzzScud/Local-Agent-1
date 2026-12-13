@@ -494,7 +494,66 @@ test('the agent connects again only when the connection broke: a server that ans
     expect(waits).toBe(0);
     mode = 'drop';
     await agent.send('hello again');
-    expect(waits).toBe(1); // a dropped connection: once, as before
+    expect(waits).toBe(1); // a dropped connection: once, as before (after one quiet try: it is dropped every time)
+  } finally { s.close(); }
+});
+
+// 13 Dec 2026: the M2's steps on hearth ended in errors the owner had to answer by asking again.
+const STALL = 'The server stopped writing mid-answer (its connection dropped). Ask again: hearth sends it to another server.';
+const dropsAgent = async (url) => {
+  const { Agent } = await import('../src/agent/agent.mjs');
+  const { systemPrompt } = await import('../src/agent/prompt.mjs');
+  const { cpSync } = await import('node:fs');
+  const cwd = mkdtempSync(join(tmpdir(), 'agentic-drops-'));
+  cpSync(join(import.meta.dir, '..', 'demo-project'), cwd, { recursive: true });
+  let waits = 0;
+  const agent = new Agent({ url, model: MODELS.qwen, cwd, system: systemPrompt({ cwd, git: 'test' }), thinking: false, ctx: 32768, mode: 'edits', flows: false, ask: async () => ({ choice: 'yes' }), waitForServer: async () => { waits++; } });
+  const notes = [];
+  agent.on('note', (n) => notes.push(n));
+  return { agent, notes, waits: () => waits };
+};
+
+test('a step hearth ended because its server went quiet mid-answer is sent again once, with a line, and no reconnect', async () => {
+  const fake = await startFakeServer([{ error: STALL }, { text: 'Hello again.' }]);
+  try {
+    const { agent, notes, waits } = await dropsAgent(fake.url);
+    expect(await agent.send('hello')).toBe('done');
+    expect(fake.requests.filter((r) => r.stream).length).toBe(2);
+    expect(notes.filter((n) => /stopped writing mid-answer; sending this step again/.test(n.text)).length).toBe(1);
+    expect(notes.some((n) => n.tone === 'error')).toBe(false);
+    expect(waits()).toBe(0);
+  } finally { await fake.close(); }
+});
+
+test('a step that stalls twice ends in the error: sent again only once', async () => {
+  const fake = await startFakeServer([{ error: STALL }, { error: STALL }, { text: 'never asked for' }]);
+  try {
+    const { agent, notes } = await dropsAgent(fake.url);
+    expect(await agent.send('hello')).toBe('error');
+    expect(fake.requests.filter((r) => r.stream).length).toBe(2);
+    expect(notes.filter((n) => /sending this step again/.test(n.text)).length).toBe(1);
+    expect(notes.find((n) => n.tone === 'error')?.text).toMatch(/stopped writing mid-answer/);
+  } finally { await fake.close(); }
+});
+
+test('a kept connection already closed (fails at once, before any word) is sent again with nothing said', async () => {
+  let posts = 0;
+  const s = createServer(async (req, res) => {
+    for await (const _ of req);
+    if (req.method !== 'POST') { res.writeHead(404); res.end(); return; }
+    if (++posts === 1) { req.socket.destroy(); return; }
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'Hello.' }, finish_reason: null }] })}\n\n`);
+    res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\n`);
+    res.end('data: [DONE]\n\n');
+  });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  try {
+    const { agent, notes, waits } = await dropsAgent(`http://127.0.0.1:${s.address().port}`);
+    expect(await agent.send('hello')).toBe('done');
+    expect(posts).toBe(2);
+    expect(waits()).toBe(0);
+    expect(notes.some((n) => /stopped answering|restarting it|connecting again/.test(n.text))).toBe(false);
   } finally { s.close(); }
 });
 
