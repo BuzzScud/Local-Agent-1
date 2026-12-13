@@ -45,11 +45,17 @@ export const HEARTH_MODEL = 'hearth';
 //   list, first choice first: the door gives it whichever is free, so it waits only when all of them are busy;
 // - a side job or a helper's step says so (X-Hearth-Job: side) and runs beside the conversation's step instead of in its
 //   place (one job at a time a key, the newest winning, took the conversation's steps twice in one evening);
-// - the window is HEARTH_CTX, so a conversation the 27b no longer holds is read again in about 4 minutes at worst, not 6.
-// 7 Dec 2026 (the owner: "its still at 131 and needs to be at 64k"): hearth's 27b is loaded with a 65,536 window and the
-// door refuses past it (keys at 65,536, the owner's word that morning: "the cap is correct"); at 131,072 the window
-// showed "of 128k" and planned for room hearth does not have.
-export const HEARTH_CTX = 65_536;
+// - the window is HEARTH_CTX by default, so a conversation the 27b no longer holds is read again in about 6 minutes at worst.
+// 7 Dec 2026 (the owner: "its still at 131 and needs to be at 64k"): hearth's 27b was loaded with a 65,536 window and the
+// door refused past it (keys at 65,536, the owner's word that morning: "the cap is correct"); at 131,072 the window
+// showed "of 128k" and planned for room hearth did not have.
+// 12 Dec 2026 (the owner: "raise it to 131 as the default now / ensure i can change it here fully, based on hearth"):
+// back to 131,072 as the DEFAULT, and the most it takes is hearth's own word, not a constant. The door's /api/show says
+// the window this key can use (the longest copy's, kept to the key's own: shared/agent.mjs showOf), so a key held at
+// 65,536 still shows 64k as its most and plans for 64k, and one at 200,000 shows up to 200,000 (hearthWindowOf).
+export const HEARTH_CTX = 131_072;
+// The most hearth takes for this key: what its door says the model holds (ollama.ctx), else the default above.
+export const hearthWindowOf = (o) => (Number(o?.ctx) > 0 ? Number(o.ctx) : HEARTH_CTX);
 export const HEARTH_SIZES = ['hearth-2b', 'hearth-4b', 'hearth-9b'];
 // hearth's agents as a tool asks for them (hearth's API page: hearth Lite, hearth, hearth Code). A key made for them
 // lists the `ask` names; a key without agents lists hearth/<mode> and the GPU tags. Connect maps both, and never asks
@@ -821,13 +827,14 @@ export async function connectRemote(r, { signal, ssh = 'ssh', key = undefined, s
   try {
     const info = await probe({ url, kind: r.kind, key: secret, model: r.model, numCtx: r.kind === 'openai' ? ollamaCtxOf(r, r.model) : null, signal, hearth: sourceOf(r) === 'hearth' });
     if (!info.ok) throw new Error(info.error);
-    // hearth (HEARTH_CTX above): its 27b thinks and takes tools whatever an older door says, it works in HEARTH_CTX at
-    // most, and its small models are the sizes its door lists (none on a door from before them: no helper goes there).
+    // hearth (HEARTH_CTX above): its 27b thinks and takes tools whatever an older door says, it works in the window its door
+    // says at most (hearthWindowOf), and its small models are the sizes its door lists (none on a door from before them:
+    // no helper goes there).
     const hearth = sourceOf(r) === 'hearth';
+    const hearthWindow = hearth ? hearthWindowOf(info.ollama) : null;
     if (hearth && info.ollama) {
       info.ollama = hearthAbilities(info.ollama);
-      if (info.ollama.loadedCtx) info.ollama.loadedCtx = Math.min(info.ollama.loadedCtx, HEARTH_CTX);
-      if (info.ollama.ctx) info.ollama.ctx = Math.min(info.ollama.ctx, HEARTH_CTX);
+      if (info.ollama.loadedCtx) info.ollama.loadedCtx = Math.min(info.ollama.loadedCtx, hearthWindow);
     }
     const hearthSizes = hearth ? await hearthSizesOf(url, secret, signal) : null;
     const model = remoteModel(r, info);
@@ -838,8 +845,9 @@ export async function connectRemote(r, { signal, ssh = 'ssh', key = undefined, s
     // service's own 4k while the agent planned for 32k, and one loaded at 4k stayed at 4k.
     const loadedOk = o?.loaded && o.loadedCtx >= floorCtx(o) ? o.loadedCtx : null;
     const numCtx0 = o ? ollamaCtxOf(r, info.model) || loadedOk || (serviceSize && !o.loaded ? null : floorCtx(o)) : null;
-    // hearth: its door picks the copy and its window, so the room is the door's own (at most HEARTH_CTX), loaded or not.
-    const numCtx = hearth && o ? Math.min(ollamaCtxOf(r, info.model) || o.loadedCtx || o.ctx || HEARTH_CTX, HEARTH_CTX) : numCtx0;
+    // hearth: its door picks the copy and its window, so the room is the door's own: the size picked here (/context, the ctx
+    // pop-up) when there is one, else the default (HEARTH_CTX, or less when its door holds less), never past what its door says.
+    const numCtx = hearth && o ? Math.min(ollamaCtxOf(r, info.model) || Math.min(o.ctx || o.loadedCtx || HEARTH_CTX, HEARTH_CTX), hearthWindow) : numCtx0;
     // Claude: the server's own (1M today), kept to CLAUDE_CTX unless the form asks for more.
     const ctx = numCtx || r.context || (r.kind === 'claude' ? Math.min(info.ctx ?? CLAUDE_CTX, CLAUDE_CTX) : info.ctx) || 32_768;
     // price: dollars a million tokens, in and out (the cost meter, terminal spend.mjs); free: a service of your own.
@@ -847,7 +855,7 @@ export async function connectRemote(r, { signal, ssh = 'ssh', key = undefined, s
     const free = !price && (Boolean(o) || r.kind === 'llama' || isPrivateHost(parseAddress(r.address ?? '')?.host ?? ''));
     // OPEN_KEEP: the service keeps the model while the window is open (it asks again before that runs
     // out, and lets it go as it closes), not Ollama's 5 idle minutes (the user's pick, 2 Oct 2026).
-    setEndpoint(url, { remote: true, kind: r.kind, key: secret, model: info.model ?? 'coding', label: remoteLabel(r), price, free, ...(o ? { ollama: true, numCtx, thinks: o.thinking, tools: o.tools, family: o.family, keepAlive: OPEN_KEEP } : {}), ...(hearth ? { hearth: true, hearthSizes: hearthSizes ?? [] } : {}) });
+    setEndpoint(url, { remote: true, kind: r.kind, key: secret, model: info.model ?? 'coding', label: remoteLabel(r), price, free, ...(o ? { ollama: true, numCtx, thinks: o.thinking, tools: o.tools, family: o.family, keepAlive: OPEN_KEEP } : {}), ...(hearth ? { hearth: true, hearthSizes: hearthSizes ?? [], hearthWindow } : {}) });
     return {
       // vision: it can take a picture (a llama.cpp server says so; OpenAI-compatible and Claude: yes)
       url, ctx, numCtx, slots: r.kind === 'llama' ? info.slots : 1, model, info, tunnel, vision: info.vision !== false, hearth,

@@ -833,6 +833,18 @@ into AGENTS.md: keep a part to one bullet paragraph under its heading, so it com
   and no call to any server; today's conversation replayed through the old and new cleanup (875k tokens read again in 41
   cleanups → 585k in 22), and your use since the install against before once there are 20 steps of it. Tests:
   hearth-fit, no-rereads, hearth-tools-kept, mcp-agent, models/test/hearth-room-check.
+- **hearth's window is hearth's own word, 128k by default** (12 Dec 2026, the owner, with a picture of the ctx pop-up at
+  "hearth's limit 64k" and 128k crossed out: "raise it to 131 as the default now / ensure i can change it here fully,
+  based on hearth"). The 7 Dec cap was a constant (`HEARTH_CTX` 65,536) clamping everything, so no pick above 64k could
+  ever be made. Now `HEARTH_CTX` is the default only (131,072), and the most hearth takes is what its door says this key
+  can use: `/api/show`'s context (the longest copy's window, kept to the key's own: the door's `showOf`), read by
+  `hearthWindowOf` (remote.mjs). The connection plans for the size picked in the pop-up or `/context` (settings.json
+  contexts), else the default (or less when the door holds less), never past the door's word, and says its window on the
+  endpoint (`hearthWindow`). `context-window.mjs limitOf` shows it as "hearth's most"; `hearthCleanAt(window)` (agent.mjs
+  `cleanCap`; `HEARTH_CLEAN_AT` is its default, 126,976) and the door's own line (agent-room.mjs `doorCap`) follow that
+  window, so a key held at 65,536 still cleans up at 61,440 and plans 64k, one at 200,000 offers up to it. A Mac that saved
+  a size keeps it (the two `contexts` entries in settings.json were 65,536 on 7 Dec). Tests: hearth-door ("hearth's window
+  is hearth's own word"), hearth-fit, context-window, window-page (the pop-up at 128k, and at a key held at 64k).
 - **A routine step thinks briefly** (10 Dec 2026, the owner: "agentic coder 1-3 tok/s … i have alot running"; pick "Full on
   hard steps"). hearth's door log that afternoon: four coding tools sharing five servers, 73% of what this app wrote each
   step was thinking, and 505 follow-up steps over 9-10 Dec thought a median of 206 tokens but a p90 of 2,048. Now

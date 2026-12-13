@@ -5,8 +5,13 @@ import { limitOf, parseSize, sizeProblem, windowView, windowWords, stepSize, ctx
 import { HEARTH_CTX } from '../../models/index.mjs';
 
 test('the limit: hearth’s door, an Ollama model’s own, and none where it is changed elsewhere', () => {
-  expect(HEARTH_CTX).toBe(65536);
-  expect(limitOf({ source: 'hearth', ollama: { ctx: 262144 } })).toBe(65536);
+  // 12 Dec 2026 (the owner: "based on hearth"): hearth's limit is its door's own word for the key, 128k when it says nothing
+  expect(HEARTH_CTX).toBe(131072);
+  expect(limitOf({ source: 'hearth', ollama: { ctx: 262144 } })).toBe(262144);
+  expect(limitOf({ source: 'hearth', ollama: { ctx: 65536 } })).toBe(65536);
+  expect(limitOf({ source: 'hearth', ollama: { ctx: 131072 } })).toBe(131072);
+  expect(limitOf({ source: 'hearth', ollama: {} })).toBe(131072);
+  expect(limitOf({ source: 'hearth' })).toBe(131072);
   expect(limitOf({ source: 'openai', ollama: { ctx: 131072 } })).toBe(131072);
   expect(limitOf({ source: 'openai', ollama: {} })).toBe(262144);
   expect(limitOf({ source: 'claude' })).toBe(null);
@@ -37,6 +42,21 @@ test('the meter on hearth at 64k: used, to go before the cleanup, the sizes past
   expect(windowWords(small)).toBe('Cleans up at 25,559: each step reads less, replies start sooner. 64k is the most hearth takes.');
   // a size of its own is shown in its place
   expect(windowView({ ctx: 49152, used: 0, limit: 65536 }).sizes.map((s) => s.word)).toEqual(['16k', '32k', '48k', '64k', '128k', '256k']);
+});
+
+test('the meter on hearth at 128k, its default: every size to 128k can be picked, 256k is past what hearth takes', () => {
+  const v = windowView({ ctx: 131072, used: 40776, cleanAt: 114278, limit: 131072, service: 'employee.hearth.monster', hearth: true });
+  expect(v).toMatchObject({ pct: 31, left: 73502, limit: 131072 });
+  expect(v.sizes.map((s) => [s.word, s.ok, s.note, s.on])).toEqual([
+    ['16k', true, 'fastest', false], ['32k', true, 'faster', false], ['64k', true, 'faster', false],
+    ['128k', true, 'hearth’s most', true], ['256k', false, 'not on hearth', false],
+  ]);
+  expect(windowWords(v)).toBe('The most hearth takes. Smaller cleans up sooner and reads less each step, so replies start faster.');
+  // 64k picked on a 128k hearth: the way back down, and the words say what 128k is
+  expect(windowWords(windowView({ ctx: 65536, used: 0, cleanAt: 58982, limit: 131072, hearth: true }))).toBe('Cleans up at 58,982: each step reads less, replies start sooner. 128k is the most hearth takes.');
+  expect(sizeProblem(131072, 131072, 'hearth')).toBe(null);
+  expect(sizeProblem(262144, 131072, 'hearth')).toBe('hearth takes 128k at most');
+  expect(stepSize(v, 3, 1)).toBe(3); // 256k is past hearth's limit: the cursor stops at 128k
 });
 
 test('the cursor steps over the sizes that can be picked, and stops at the ends', () => {

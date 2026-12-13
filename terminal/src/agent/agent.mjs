@@ -2,7 +2,7 @@
 // back, run the tool it asks for (asking you first when needed), feed the
 // result back, and repeat until it answers without a tool.
 import { EventEmitter } from 'node:events';
-import { endpointOf, HEARTH_JOBS } from '../../../models/index.mjs';
+import { endpointOf, HEARTH_CTX, HEARTH_JOBS } from '../../../models/index.mjs';
 import { focusedInstructions, readInstructions, replaceInstructionBlock, withModelNotes } from './instructions.mjs';
 import { HEARTH_WRITE_DEF, resolvePath, toolSchemas } from './tools.mjs';
 import { DONT_ASK, isOwnOpen, isSelf, protectedBy, testRunOf } from './permissions.mjs';
@@ -37,7 +37,7 @@ import { complete } from '../flows/llm.mjs';
 import { changedLines } from '../tools/edit.mjs';
 import { helpersOn } from './helpers.mjs';
 import { useOf } from './helper-models.mjs';
-import { CHECK_INS, FULL, MAX_STEPS, RESULT_MAX, TRIM_AT, aboutTheCode, asksForWork, budgetFromEnv, helperPrompt, helperToolFilter, newConversation, systemNews, tokensOf } from './agent-said.mjs';
+import { CHECK_INS, DOOR_REPLY, FULL, MAX_STEPS, RESULT_MAX, TRIM_AT, aboutTheCode, asksForWork, budgetFromEnv, helperPrompt, helperToolFilter, newConversation, systemNews, tokensOf } from './agent-said.mjs';
 export { MAX_CALLS, MCP_BACKS, THINK_BUDGET_SECS, STEP_DOWN_CAP, RESULT_MAX, filesNamed, isLooping, AUTO, asksTheUser, announcesNextStep, claimsAlreadyThere, asksForWork, aboutTheCode, fullPathsIn, filesInAnswer, CHECK_IT, looksGood, wantsCheck, missingParts, claimsAllGood, claimsFound, severalAsks, wantsDesktop, claimsDone, keyLines, namesAFix, KEEP_FROM, keptPart, keptWriteNote, CALL_MARK, beforeCall, leakedThinking, leakedCall, toolCallInText, bareCallInText, safeArgs, READ_TIP, CHECK_INS, helperPrompt, helperToolFilter, requestReminder, planReminder } from './agent-said.mjs';
 import { McpPart } from './agent-mcp.mjs';
 import { MemoryPart } from './agent-memory.mjs';
@@ -56,14 +56,18 @@ import { AnswerPart } from './agent-answer.mjs';
 import { NotesPart } from './agent-notes.mjs';
 import { StartPart } from './agent-start.mjs';
 
-// Where the cleanup starts on hearth's API (cleanCap): its window (HEARTH_CTX, 65,536 since 7 Dec 2026; 131,072 before,
-// with 102,400 here). 45,056 for one evening (the window less a whole reply of 16,384 and the door's reply room of 4,096).
+// Where the cleanup starts on hearth's API (cleanCap): its window (HEARTH_CTX: 65,536 from 7 Dec 2026, 131,072 again from
+// 12 Dec; 102,400 here before 7 Dec). 45,056 for one evening (the window less a whole reply of 16,384 and the door's reply room of 4,096).
 // Since 7 Dec 2026 night (the owner's pick "Keep 64k, smarter cleanup") the door's own line, its window less the 4,096 it
 // adds to every prompt: a step on hearth thinks 2,048 at most now (HEARTH_THINK), and the door's count of the conversation
 // (agent-room.mjs doorCap, by characters) is what holds each request under that line. Each cleanup costs about one read of
 // what it keeps, so the room it buys is the line less that: at 45,056 a restart from notes (about 21k) left some 15k to
 // work in, and one afternoon's task at 64k filled up 10 times and trimmed 5.
-export const HEARTH_CLEAN_AT = 61_440;
+// 12 Dec 2026 (the owner: "raise it to 131 as the default"): HEARTH_CTX is 131,072 again, so the line is 126,976, and it
+// follows the window this connection was given (hearthCleanAt, from the door's own word: endpoint.hearthWindow), so a key
+// held at 65,536 still cleans up at 61,440.
+export const hearthCleanAt = (window = HEARTH_CTX) => window - DOOR_REPLY;
+export const HEARTH_CLEAN_AT = hearthCleanAt();
 
 export class Agent extends EventEmitter {
   // whenFull: what happens when the conversation fills the model's memory.
@@ -489,7 +493,7 @@ export class Agent extends EventEmitter {
   // so a long run met the door's 413 first (Cline on Neptune did, twice that morning). Since 7 Dec 2026 the door's own
   // count is held too (agent-room.mjs doorOver).
   get cleanCap() {
-    const room = this.workRoom > 0 ? this.workRoom : endpointOf(this.url)?.hearth ? HEARTH_CLEAN_AT : 0;
+    const room = this.workRoom > 0 ? this.workRoom : endpointOf(this.url)?.hearth ? hearthCleanAt(endpointOf(this.url).hearthWindow || HEARTH_CTX) : 0;
     return room > 0 && this.model?.remote ? Math.min(this.ctx, room) : this.ctx;
   }
   get lookSecsNow() { return this.lean ? 0 : lookSecs(this.look, { thinking: this.thinking, effort: this.effort }); }

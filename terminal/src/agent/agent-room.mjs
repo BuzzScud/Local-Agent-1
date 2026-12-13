@@ -206,7 +206,7 @@ export class RoomPart {
     if (!this.lateTidy() || this.workRoom > 0 || !(est > 0) || !(at > 0)) return Infinity;
     const count = this.doorCount();
     if (!(count > 0)) return Infinity;
-    const line = HEARTH_CTX - DOOR_REPLY - DOOR_MARGIN;
+    const line = (endpointOf(this.url)?.hearthWindow || HEARTH_CTX) - DOOR_REPLY - DOOR_MARGIN;
     const perToken = Math.max(1, count / est);
     return Math.floor((line / perToken + room) / at);
   }

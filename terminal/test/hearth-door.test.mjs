@@ -5,7 +5,7 @@
 // without side jobs, why a call waits, and which helper job goes to which size.
 import { test, expect, afterAll } from 'bun:test';
 import { createServer } from 'node:http';
-import { connectRemote, endpointOf, dropEndpoint, hearthList, remoteModel, remoteLevels, thinkingLevel, HEARTH_CTX, HEARTH_JOBS, DEFAULT_REMOTE, GENERIC_REMOTE } from '../../models/index.mjs';
+import { connectRemote, endpointOf, dropEndpoint, hearthList, remoteModel, remoteLevels, thinkingLevel, HEARTH_CTX, hearthWindowOf, HEARTH_JOBS, DEFAULT_REMOTE, GENERIC_REMOTE } from '../../models/index.mjs';
 import { streamChat, withTurn } from '../src/agent/client.mjs';
 import { Agent } from '../src/agent/agent.mjs';
 
@@ -14,8 +14,9 @@ const KEY = 'hk_test-hearth-door-key-0123456789abcdef';
 
 // The door: /door/api/… like Ollama's, behind the key. sizes: whether it lists hearth-2b … (the new door). slowMs: how long a
 // chat takes. waitFirst: a piece saying why it waits before the answer (the new door's line). seen: each chat's body, its
-// side-job header and when it came and ended.
-function door({ sizes = false, slowMs = 0, waitFirst = false } = {}) {
+// side-job header and when it came and ended. window: what its /api/show says the key can use (7 Dec 2026: a key held at
+// 65,536; 0: says nothing).
+function door({ sizes = false, slowMs = 0, waitFirst = false, window = 200000 } = {}) {
   const seen = [];
   const s = createServer(async (req, res) => {
     let b = ''; for await (const c of req) b += c;
@@ -29,8 +30,8 @@ function door({ sizes = false, slowMs = 0, waitFirst = false } = {}) {
     if (p === '/api/version') return json(200, { version: '0.40.0' });
     if (p === '/v1/models') return json(200, { object: 'list', data: names.map((id) => ({ id, object: 'model', owned_by: 'hearth', ...(sizes ? { role: roleOf(id), capabilities: capsOf(id) } : {}) })) });
     if (p === '/api/tags') return json(200, { models: names.map((name) => ({ name, model: name, size: 0, digest: '', details: { format: 'gguf', family: '', parameter_size: paramsOf(name) }, ...(sizes ? { role: roleOf(name), capabilities: capsOf(name) } : {}) })) });
-    if (p === '/api/ps') return json(200, { models: names.map((name) => ({ name, model: name, size: 0, digest: '', context_length: name === 'hearth' ? 200000 : 32768 })) });
-    if (p === '/api/show') return json(200, { details: {}, model_info: { 'general.basename': 'hearth', 'general.context_length': 200000 }, capabilities: sizes ? ['completion', 'tools', 'thinking'] : ['completion'] });
+    if (p === '/api/ps') return json(200, { models: names.map((name) => ({ name, model: name, size: 0, digest: '', context_length: name === 'hearth' ? window : 32768 })) });
+    if (p === '/api/show') return json(200, { details: {}, model_info: { 'general.basename': 'hearth', ...(window ? { 'general.context_length': window } : {}) }, capabilities: sizes ? ['completion', 'tools', 'thinking'] : ['completion'] });
     if (p === '/api/chat') {
       const body = JSON.parse(b || '{}');
       const row = { body, side: req.headers['x-hearth-job'] ?? null, at: Date.now(), end: null };
@@ -153,8 +154,29 @@ test('on the door with sizes: side jobs and helpers go to their size with the si
   } finally { c.stop(); }
 });
 
-test('hearth works in 64k (7 Dec 2026; 128k before), its levels are its four, and a model elsewhere is as before', () => {
-  expect(HEARTH_CTX).toBe(65536);
+// 12 Dec 2026 (the owner: "raise it to 131 as the default now / ensure i can change it here fully, based on hearth"): the
+// default is 128k, and the most it takes is what hearth's door says this key can use (its /api/show), not a constant.
+test("hearth's window is hearth's own word: held at 64k it plans for 64k, silent it is the default, at 200k the default is still 128k", async () => {
+  expect([hearthWindowOf({ ctx: 65536 }), hearthWindowOf({ ctx: 200000 }), hearthWindowOf({}), hearthWindowOf(null), hearthWindowOf({ ctx: null })]).toEqual([65536, 200000, 131072, 131072, 131072]);
+  for (const [window, ctx, most] of [[65536, 65536, 65536], [0, 131072, 131072], [200000, 131072, 200000]]) {
+    const d = await door({ window });
+    open.push(d);
+    const c = await connectRemote(hearthRemote(d.base), { key: KEY });
+    try {
+      expect({ window, ctx: c.ctx, most: endpointOf(c.url).hearthWindow }).toEqual({ window, ctx, most });
+    } finally { c.stop(); }
+  }
+  // a size picked here (settings contexts) is kept to what the door says
+  for (const [window, picked, ctx] of [[200000, 196608, 196608], [131072, 196608, 131072], [65536, 32768, 32768]]) {
+    const d = await door({ window });
+    open.push(d);
+    const c = await connectRemote({ ...hearthRemote(d.base), contexts: { hearth: picked } }, { key: KEY });
+    try { expect({ window, picked, ctx: c.ctx }).toEqual({ window, picked, ctx }); } finally { c.stop(); }
+  }
+});
+
+test('hearth works in 128k by default (12 Dec 2026; 64k from 7 Dec), its levels are its four, and a model elsewhere is as before', () => {
+  expect(HEARTH_CTX).toBe(131072);
   expect(remoteLevels({ known: true, thinking: true, id: 'hearth', family: '' }).map((l) => [l.id, l.effort])).toEqual([['off', null], ['low', 'low'], ['medium', 'medium'], ['high', 'high']]);
   expect(remoteLevels({ known: true, thinking: true, id: 'qwen3.5:9b', family: 'qwen35' }).map((l) => l.label)).toEqual(['Off', 'On']);
   expect(GENERIC_REMOTE.thinkingEffort).toBe('high');

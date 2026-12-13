@@ -1015,28 +1015,41 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: /connections is car
 
 // 7 Dec 2026, the owner's pick "A1 · Meter": the ctx pop-up changes the context window. The meter (used, where it cleans
 // up, the service's limit) and the sizes; a click on one sends it; a size past the limit is crossed and sends nothing.
+// 12 Dec 2026 (the owner: "raise it to 131 as the default now / ensure i can change it here fully, based on hearth"): hearth
+// at 128k by default, every size to 128k picked with a click; and a key hearth holds at 64k still shows 64k as its most.
 test.skipIf(needs('chrome', findChrome))('in a real browser: the ctx pop-up shows the window’s meter and changes it with a click', async () => {
   const p = await openPage();
   try {
     const { windowView } = await import('../src/app/context-window.mjs');
-    const win = windowView({ ctx: 65536, used: 6965, cleanAt: 40550, limit: 65536, service: 'employee.hearth.monster', hearth: true });
-    const meter = { remote: true, state: 'on', name: 'hearth', where: 'employee.hearth.monster', ctx: 65536, ctxUsed: 6965, pct: 11, ctxWord: '64k', win };
-    await p.say({ ...base, meter });
+    const sizes = async () => p.js(`[...document.querySelectorAll('.cwseg button')].map((b) => [b.firstChild.textContent, b.disabled, b.className])`);
+    const show = async (ctx, limit, used, cleanAt) => {
+      const win = windowView({ ctx, used, cleanAt, limit, service: 'employee.hearth.monster', hearth: true });
+      const meter = { remote: true, state: 'on', name: 'hearth', where: 'employee.hearth.monster', ctx, ctxUsed: used, pct: win.pct, ctxWord: win.sizes.find((x) => x.on)?.word, win };
+      await p.say({ ...base, meter });
+    };
+    // hearth's default, 128k: every size to it can be picked, 256k is past what hearth takes
+    await show(131072, 131072, 40776, 114278);
     await p.click('[data-act="usage"]');
     const card = await p.js(`document.getElementById('ucard').textContent`);
-    expect(card).toContain('11%');
-    expect(card).toContain('6,965 of 65,536 tokens');
-    expect(card).toContain('33,585 to go');
-    expect(card).toContain('hearth’s limit 64k');
+    expect(card).toContain('31%');
+    expect(card).toContain('40,776 of 131,072 tokens');
+    expect(card).toContain('73,502 to go');
+    expect(card).toContain('hearth’s limit 128k');
     expect(card).toContain('The most hearth takes.');
-    expect(await p.js(`[...document.querySelectorAll('.cwseg button')].map((b) => [b.firstChild.textContent, b.disabled, b.className])`)).toEqual([
-      ['16k', false, ''], ['32k', false, ''], ['64k', false, 'on'], ['128k', true, ''], ['256k', true, ''],
-    ]);
-    await p.click('[data-ctxset="131072"]'); // crossed out: nothing
-    await p.click('[data-ctxset="65536"]'); // the one in use: nothing
+    expect(await sizes()).toEqual([['16k', false, ''], ['32k', false, ''], ['64k', false, ''], ['128k', false, 'on'], ['256k', true, '']]);
+    await p.click('[data-ctxset="262144"]'); // crossed out: nothing
+    await p.click('[data-ctxset="131072"]'); // the one in use: nothing
+    await p.click('[data-ctxset="65536"]'); // down to 64k: sent
+    let acts = p.got().filter((m) => m.from === 'socket' && m.t === 'act').map(({ from, t, ...m }) => m);
+    expect(acts).toEqual([{ do: 'ctx-set', n: 65536 }]);
+    // a key hearth holds at 64k: its door says 65,536, so 64k is the most and 128k is crossed out
+    await show(65536, 65536, 6965, 40550);
+    expect(await sizes()).toEqual([['16k', false, ''], ['32k', false, ''], ['64k', false, 'on'], ['128k', true, ''], ['256k', true, '']]);
+    expect(await p.js(`document.getElementById('ucard').textContent`)).toContain('hearth’s limit 64k');
+    await p.click('[data-ctxset="131072"]'); // crossed out: nothing more
     await p.click('[data-ctxset="32768"]');
-    const acts = p.got().filter((m) => m.from === 'socket' && m.t === 'act').map(({ from, t, ...m }) => m);
-    expect(acts).toEqual([{ do: 'ctx-set', n: 32768 }]);
+    acts = p.got().filter((m) => m.from === 'socket' && m.t === 'act').map(({ from, t, ...m }) => m);
+    expect(acts).toEqual([{ do: 'ctx-set', n: 65536 }, { do: 'ctx-set', n: 32768 }]);
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);

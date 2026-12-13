@@ -126,11 +126,20 @@ test('on hearth the memory is cleaned up before the door would refuse it; your C
   const url = 'http://127.0.0.1:9/fit-room';
   const cap = (over) => Object.getOwnPropertyDescriptor(Agent.prototype, 'cleanCap').get.call({ url, ctx: 131072, workRoom: 0, model: { remote: { model: 'hearth' } }, ...over });
   setEndpoint(url, { kind: 'openai', ollama: true, hearth: true, model: 'hearth' });
-  // the door's line (7 Dec 2026: a 65,536 window): a prompt and 4,096 of reply over 65,536 by its count is refused, so the
-  // line by the model's tokens is the window less those 4,096; the door's count holds each request under it (doorCap, below)
-  expect(HEARTH_CLEAN_AT).toBe(61440);
+  // the door's line (12 Dec 2026: a 131,072 window; 65,536 from 7 Dec): a prompt and 4,096 of reply over the window by its
+  // count is refused, so the line by the model's tokens is the window less those 4,096; the door's count holds each request
+  // under it (doorCap, below). The window is the one the door gave this connection (endpoint.hearthWindow), so a key held at
+  // 65,536 still cleans up at 61,440.
+  expect(HEARTH_CLEAN_AT).toBe(126976);
   expect(HEARTH_CLEAN_AT + DOOR_REPLY).toBe(HEARTH_CTX);
-  expect(cap()).toBe(61440);
+  expect(cap()).toBe(126976);
+  expect(cap({ ctx: 65536 })).toBe(65536);
+  setEndpoint(url, { kind: 'openai', ollama: true, hearth: true, hearthWindow: 65536, model: 'hearth' });
+  expect(cap({ ctx: 65536 })).toBe(61440);
+  expect(cap({ ctx: 32768 })).toBe(32768);
+  setEndpoint(url, { kind: 'openai', ollama: true, hearth: true, hearthWindow: 200000, model: 'hearth' });
+  expect(cap({ ctx: 196608 })).toBe(195904);
+  setEndpoint(url, { kind: 'openai', ollama: true, hearth: true, model: 'hearth' });
   expect(HEARTH_THINK).toBe(2048);
   expect(cap({ workRoom: 65536 })).toBe(65536);
   setEndpoint(url, { kind: 'openai', ollama: true, model: 'qwen' });
@@ -179,7 +188,8 @@ test("on hearth the door's own count holds the cleanup line too (doorCap); elsew
 // tidied to that count, and the request goes again; a refusal that teaches nothing new falls to the summary, as before.
 test("a refusal by hearth's door's count teaches the app its count; the conversation is tidied and the request goes again", async () => {
   const url = 'http://127.0.0.1:9/door-refused';
-  setEndpoint(url, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'hearth' });
+  // a key held at 65,536 (its door says so: hearthWindow), as the 7 Dec refusal was
+  setEndpoint(url, { remote: true, kind: 'openai', ollama: true, hearth: true, hearthWindow: 65536, model: 'hearth' });
   const a = new Agent({ url, model: { ...remoteModel({ source: 'hearth', kind: 'openai', model: 'hearth' }, { model: 'hearth' }), remote: { model: 'hearth' } }, cwd: realpathSync(tmpdir()), system: 'x', ctx: 65536, thinking: true, memory: false, way: 'model', hooks: [] });
   a.tools = () => [];
   a.messages.push({ role: 'user', content: 'go' });

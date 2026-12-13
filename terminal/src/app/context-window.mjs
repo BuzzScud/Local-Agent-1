@@ -3,17 +3,18 @@
 // meter (what is used, where the cleanup starts, the service's limit) and the sizes, one click or ←→ enter to change.
 // Pure: the sizes, a service's limit, a size typed ("32k", "48k", "65536"), and what the meter and the picker show.
 // The change itself is app-context.mjs's (saved for the model on that service, as /effort's Context row does).
-import { HEARTH_CTX } from '../../../models/index.mjs';
+import { hearthWindowOf } from '../../../models/index.mjs';
 
 export const CTX_SIZES = [16_384, 32_768, 65_536, 131_072, 262_144];
 const FLOOR = 8_192;
 export const ctxWord = (n) => (n >= 1024 ? `${Math.round(n / 1024)}k` : String(n));
 
-// The most a service takes. hearth: its door's window (HEARTH_CTX). Another Ollama-style service: what the model says
-// it holds (its context_length), else 256k. Anything else (this Mac, the Claude API, your other computer): null, not
+// The most a service takes. hearth: what its door says this key can use (12 Dec 2026, the owner: "based on hearth"; the
+// default, HEARTH_CTX, when it says nothing). Another Ollama-style service: what the model says it holds (its
+// context_length), else 256k. Anything else (this Mac, the Claude API, your other computer): null, not
 // changed here (/effort on this Mac, /remote's Context row for the others).
 export function limitOf({ source = null, ollama = null } = {}) {
-  if (source === 'hearth') return HEARTH_CTX;
+  if (source === 'hearth') return hearthWindowOf(ollama);
   if (ollama) return Number(ollama.ctx || 0) || 262_144;
   return null;
 }
