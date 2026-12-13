@@ -92,8 +92,20 @@ export function forgetOldHearthCtx(data) {
   return out;
 }
 
+// A service's own settings for its models (tuned: Reply length, Effort and the rest, app-model.mjs setOwn) are
+// kept twice: in its set-up (remotes[source]) and in the copy for the next start (remote), and the app reads the
+// copy (limits.mjs ownOf). Its set-up is the one every save keeps (saveService, saveUse), so the copy follows it
+// (13 Dec 2026: the M2's Reply length was cleared in remotes.hearth by hand and stayed 4,096 in remote, so a big
+// Write was cut at 4,096 tokens the next morning). A service with no set-up saved keeps its copy as it is.
+export function followServiceTuned(data) {
+  const r = data?.remote;
+  const saved = r && typeof r === 'object' ? data.remotes?.[sourceOf(r)] : null;
+  if (!saved || !('tuned' in saved) || JSON.stringify(saved.tuned) === JSON.stringify(r.tuned)) return data;
+  return { ...data, remote: { ...r, tuned: saved.tuned } };
+}
+
 export function loadSettings(cwd) {
-  const global = { ...DEFAULTS, ...forgetOldHearthCtx(readSettingsFile().data) };
+  const global = { ...DEFAULTS, ...followServiceTuned(forgetOldHearthCtx(readSettingsFile().data)) };
   // The start-up mode saved with /permissions (its folder's, else everywhere's)
   // wins over the older settings files; modeFrom says which it was.
   const saved = cwd ? startModeFor(cwd) : null;

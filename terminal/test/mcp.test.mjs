@@ -96,6 +96,21 @@ test('a model that is not Claude gets small servers by name and a big one by nam
   expect(off.byName.some((e) => e.tool === 'echo')).toBe(false);
 });
 
+// 13 Dec 2026, the owner's pick "All behind one Mcp tool" for hearth: none by name, however much room there is.
+test('on hearth every MCP tool is in the Mcp tool\'s list, none by name, and the list is the same letter for letter', () => {
+  const cat = mcp.catalogOf([{ name: 'shop', tools: DEFAULT_TOOLS }, bigServer('github', 40, 1200)]);
+  const plan = mcp.mcpPlan(cat, { kind: 'hearth', ctx: 131072 });
+  expect(plan.byName.length).toBe(0);
+  expect(plan.listed.length).toBe(DEFAULT_TOOLS.length + 40);
+  const defs = mcp.mcpToolDefs(plan, { kind: 'hearth' });
+  expect(defs.map((d) => d.function.name)).toEqual(['Mcp']);
+  expect(defs[0].function.description).toContain('- mcp__shop__echo:');
+  expect(plan.tokens).toBeLessThan(mcp.mcpPlan(cat, { kind: 'service', ctx: 131072 }).tokens);
+  const again = mcp.catalogOf([bigServer('github', 40, 1200), { name: 'shop', tools: [...DEFAULT_TOOLS].reverse() }]);
+  expect(JSON.stringify(mcp.mcpToolDefs(mcp.mcpPlan(again, { kind: 'hearth', ctx: 65536 }), { kind: 'hearth' }))).toBe(JSON.stringify(defs));
+  expect(mcp.mcpPlan([], { kind: 'hearth' })).toEqual({ byName: [], listed: [], deferred: [], tokens: 0 });
+});
+
 test('the same catalog gives the same list, letter for letter (the service\'s cache depends on it)', () => {
   const a = mcp.catalogOf([bigServer('zeta', 3, 10), { name: 'shop', tools: DEFAULT_TOOLS }]);
   const b = mcp.catalogOf([{ name: 'shop', tools: [...DEFAULT_TOOLS].reverse() }, bigServer('zeta', 3, 10)]);

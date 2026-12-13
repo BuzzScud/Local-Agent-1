@@ -1,6 +1,6 @@
 // A tool call's arguments (tools.mjs): patches, the other names a model gives a field, what a
 // call needs, and how a call is shown. Moved from tools.mjs word for word.
-import { defOf, oldSteps, toolDefs } from './tools-defs.mjs';
+import { defOf, oldSteps, toolDefs, SEARCH_MAX } from './tools-defs.mjs';
 
 // apply_patch's text as the app's changes, in order: each hunk of an "*** Update File:" an Edit (its " "
 // and "-" lines the old text, its " " and "+" lines the new), an "*** Add File:" a Write of its "+" lines.
@@ -210,9 +210,18 @@ export function parseArgs(name, json, way = 'app') {
     if (args.path && args.paths) delete args.paths;
     if (!args.path && !args.paths?.length) return { error: way === 'model' ? 'Read needs "path" (one file) or "paths" (a list of files). Send the Read call again with one of them set.' : needsText(name, 'path') };
   }
+  // Search takes several patterns on Model (SEARCH_MANY): a list sent as a string of JSON is the list it is; one alone
+  // is a plain Search.
+  if (name === 'Search' && args.patterns !== undefined && !args.pattern) {
+    if (typeof args.patterns === 'string') args.patterns = listOfPatterns(args.patterns);
+    if (Array.isArray(args.patterns)) args.patterns = [...new Set(args.patterns.map((x) => String(x ?? '')).filter((x) => x.trim()))].slice(0, SEARCH_MAX);
+    if (args.patterns?.length === 1) { args.pattern = args.patterns[0]; delete args.patterns; }
+    if (!args.pattern && !args.patterns?.length) return { error: 'Search needs "pattern" (one) or "patterns" (a list). Send the Search call again with one of them set.' };
+  }
+  if (name === 'Search' && args.pattern && args.patterns !== undefined) delete args.patterns;
   // Ask's choices sent as a string of JSON are read as the list they are.
   if (name === 'Ask') for (const k of ['options', 'more']) if (typeof args[k] === 'string') { try { const v = JSON.parse(args[k]); if (Array.isArray(v)) args[k] = v; } catch {} }
-  for (const req of name === 'Read' && args.paths ? [] : def.parameters.required ?? []) {
+  for (const req of (name === 'Read' && args.paths) || (name === 'Search' && args.patterns) ? [] : (name === 'Search' ? ['pattern'] : def.parameters.required ?? [])) {
     if (args[req] === undefined || args[req] === null || (typeof args[req] === 'string' && req !== 'new_text' && !args[req].length)) return { error: needsText(name, req), missing: req };
   }
   for (const [k, v] of Object.entries(args)) {
@@ -253,6 +262,11 @@ export function arrivedNote(name, json, way = 'app') {
   return { text: `${came} Nothing else came: if you wrote more, it was lost on the way. Send it again; a long text in a shorter first part.`, shown: `came with only ${keys.join(', ')}` };
 }
 
+// Several patterns sent as one string: a JSON list, else the one pattern it is (a pattern may hold commas and spaces).
+function listOfPatterns(s) {
+  try { const v = JSON.parse(s); if (Array.isArray(v)) return v; } catch {}
+  return [s];
+}
 // A list of paths sent as one string: JSON ('["a.mjs", "b.mjs"]'), else split at commas and spaces.
 function listOfPaths(s) {
   if (/^\s*\[/.test(s)) { try { const v = JSON.parse(s); if (Array.isArray(v)) return v; } catch {} }

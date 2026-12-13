@@ -61,7 +61,11 @@ test('on hearth: one tool list for the whole conversation, every tool and the MC
   expect(new Set(sent.map((b) => JSON.stringify(b.tools))).size).toBe(1);
   const first = names(sent[0].tools);
   expect(first).toEqual(expect.arrayContaining(['WebFetch', 'App']));
-  expect(first.some((n) => n.startsWith('mcp__shop__'))).toBe(true);
+  // The MCP server is there from the first step through the Mcp tool's list, none of its tools by name (13 Dec 2026,
+  // the owner's pick for hearth: "All behind one Mcp tool").
+  expect(first).toContain('Mcp');
+  expect(sent[0].tools.find((t) => t.function.name === 'Mcp').function.description).toContain('mcp__shop__');
+  expect(first.some((n) => n.startsWith('mcp__shop__'))).toBe(false);
   expect(first).not.toContain('MoreTools');
   // the App tool stayed in the list after the mode left Bypass, and is refused there when it runs
   expect(agent.ownOn()).toBe(false);

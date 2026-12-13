@@ -15,7 +15,7 @@ import { DRIFT_EVERY, DRIFT_NUDGES, driftCheck, nudgeText, recentSteps } from '.
 import { lookFacts, lookOn, lookText, ownSteps, secondLook } from './second-look.mjs';
 import { chasedQuestion } from './claude-notes.mjs';
 import { reviewChange } from './helper-models.mjs';
-import { MODEL_TOOL_LINES, offeredToolLines } from './way.mjs';
+import { MODEL_TOOL_LINES, offeredToolLines, GUIDES_FIRST, GUIDES_WHEN_STUCK } from './way.mjs';
 import { BIG_MEMORY, CASE_ITEM, CHANGES, CUT_MARK, LOOKS, PLAN_EVERY, REQUEST_EVERY, claimsFound, namesAFix, planList, planReminder, requestReminder, severalAsks } from './agent-said.mjs';
 
 // The app's own checks of a turn (listing the cases, reading the code against them, checking it did everything) on a
@@ -44,6 +44,7 @@ export class ChecksPart {
   // the design examples with a request to make or restyle a page.
   withTurnNotes(messages) {
     messages = this.offeredLines(messages);
+    messages = this.hearthGuides(messages);
     const t = this.turn;
     if (t?.baked) return messages;
     const extras = this.requestNotes();
@@ -71,6 +72,15 @@ export class ChecksPart {
     if (sys?.role !== 'system' || typeof sys.content !== 'string' || !sys.content.includes(MODEL_TOOL_LINES)) return messages;
     const lines = offeredToolLines(new Set(this.tools().map((t) => t.function?.name)));
     return lines === MODEL_TOOL_LINES ? messages : [{ ...sys, content: sys.content.replace(MODEL_TOOL_LINES, lines) }, ...messages.slice(1)];
+  }
+
+  // On hearth, working lean (way.mjs leanForModel), the guides are opened only when stuck: "Read it first" made a
+  // guide's read a step of its own before the work, and every step there is a whole trip to a busy server (13 Dec
+  // 2026, the full hearth set-up). Done on each request, the same way each time, so the prompt does not move.
+  hearthGuides(messages) {
+    const sys = messages[0];
+    if (!this.lean || !endpointOf(this.url)?.hearth || sys?.role !== 'system' || typeof sys.content !== 'string' || !sys.content.includes(GUIDES_FIRST)) return messages;
+    return [{ ...sys, content: sys.content.replace(GUIDES_FIRST, GUIDES_WHEN_STUCK) }, ...messages.slice(1)];
   }
 
   // What a trim must not drop, sent with the request: the success check, and the last tool

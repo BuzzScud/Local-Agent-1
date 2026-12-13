@@ -71,7 +71,13 @@ export class McpPart {
   // The tools listed inside the Mcp tool (by name only), of this conversation's plan.
   mcpListed() {
     this.mcpDefs();
-    return this.mcpPlans?.get(`${endpointOf(this.url)?.kind === 'claude' ? 'claude' : 'other'}|${this.ctx}`)?.plan?.listed ?? [];
+    return this.mcpPlans?.get(`${this.mcpKind()}|${this.ctx}`)?.plan?.listed ?? [];
+  }
+  // How this conversation's server takes MCP tools (agent/mcp.mjs mcpPlan): the Claude API, hearth's door (all through
+  // the Mcp tool), or any other.
+  mcpKind() {
+    const ep = endpointOf(this.url);
+    return ep?.kind === 'claude' ? 'claude' : ep?.hearth ? 'hearth' : 'other';
   }
   // As tool definitions (agent/mcp.mjs mcpPlan): by name, by name and one line with the Mcp tool,
   // or deferred on the Claude API. Worked out once per conversation, kind of server and context
@@ -79,7 +85,7 @@ export class McpPart {
   // another kind of server, has the model read everything again anyway).
   mcpDefs() {
     if (!this.mcpFrozen) return [];
-    const kind = endpointOf(this.url)?.kind === 'claude' ? 'claude' : 'other';
+    const kind = this.mcpKind();
     const key = `${kind}|${this.ctx}`;
     const plans = (this.mcpPlans ??= new Map());
     if (!plans.has(key)) { const plan = mcpPlan(this.mcpEntries(), { kind, ctx: this.ctx }); plans.set(key, { plan, defs: mcpToolDefs(plan, { kind }) }); }
@@ -89,7 +95,7 @@ export class McpPart {
   // worked out once, so the list stays the same between steps.
   mcpDefsOf(servers) {
     if (!this.mcpFrozen || !servers.length) return [];
-    const kind = endpointOf(this.url)?.kind === 'claude' ? 'claude' : 'other';
+    const kind = this.mcpKind();
     const key = `${kind}|${this.ctx}|${servers.join('\u0000')}`;
     const plans = (this.mcpPlans ??= new Map());
     if (!plans.has(key)) {

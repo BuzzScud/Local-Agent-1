@@ -256,8 +256,18 @@ export const EXPLORE_TOOLS = new Set(['Read', 'List', 'Search', 'Map', 'CodeSear
 // Read as the model sees it on Model: a path, or several paths at once.
 const READ_MANY = {
   ...TOOL_DEFS[0],
-  description: `${TOOL_DEFS[0].description} To read several files at once, pass paths (a list) instead of path.`,
+  description: `${TOOL_DEFS[0].description} When you know you need more than one file, pass them all at once in paths (a list, up to 8) instead of path: one call, one result.`,
   parameters: { ...TOOL_DEFS[0].parameters, properties: { ...TOOL_DEFS[0].parameters.properties, paths: { type: 'array', items: { type: 'string' }, description: 'Several file paths, read one after the other in this one call' } }, required: [] },
+};
+// Search as the model sees it on Model: one pattern, or several at once (13 Dec 2026, the owner's pick of the full hearth
+// set-up: VS Code's Cline searched for up to five patterns in one call and gathered 1.9 things a step on hearth, this
+// app 1.2, and every step there is a whole trip to a busy server).
+const SEARCH_DEF = TOOL_DEFS.find((d) => d.name === 'Search');
+export const SEARCH_MAX = 6;
+const SEARCH_MANY = {
+  ...SEARCH_DEF,
+  description: `${SEARCH_DEF.description} To look for several words or names at once, pass them all in patterns (a list, up to ${SEARCH_MAX}) instead of pattern: each is searched on its own, in one call.`,
+  parameters: { ...SEARCH_DEF.parameters, properties: { ...SEARCH_DEF.parameters.properties, patterns: { type: 'array', items: { type: 'string' }, description: 'Several regular expressions, each searched on its own in this one call' } }, required: [] },
 };
 // The tools of a way: 'app' (the default, as before) or 'model' (the tools above join them).
 // web: { search, fetch } (/web): the web tools join them.
@@ -265,7 +275,7 @@ const READ_MANY = {
 // screen: the Screen tool joins them (a model that can look at pictures, on a Mac).
 // self: the App tool joins them (the app works on itself, permissions.mjs isSelf).
 // sizes: on hearth, the Agent tool with its three helpers (agentToolDef).
-export const toolDefs = (way = 'app', web = null, { agents = false, screen = false, helpers = [], self = false, sizes = false } = {}) => [...(way === 'model' ? [READ_MANY, ...TOOL_DEFS.slice(1), ...MODEL_TOOL_DEFS] : TOOL_DEFS), JOBS_TOOL_DEF, ...webDefs(web), ...(screen ? [SCREEN_TOOL_DEF] : []), ...(agents ? [agentToolDef(helpers, { sizes })] : []), ...(self ? [APP_TOOL_DEF] : [])];
+export const toolDefs = (way = 'app', web = null, { agents = false, screen = false, helpers = [], self = false, sizes = false } = {}) => [...(way === 'model' ? [READ_MANY, ...TOOL_DEFS.slice(1).map((d) => (d === SEARCH_DEF ? SEARCH_MANY : d)), ...MODEL_TOOL_DEFS] : TOOL_DEFS), JOBS_TOOL_DEF, ...webDefs(web), ...(screen ? [SCREEN_TOOL_DEF] : []), ...(agents ? [agentToolDef(helpers, { sizes })] : []), ...(self ? [APP_TOOL_DEF] : [])];
 export const toolSchemas = (way = 'app', web = null, opts = {}) => toolDefs(way, web, opts).map((d) => ({ type: 'function', function: d }));
 
 // Other agents' names for a tool here that takes the same arguments (Claude Code's Glob, Grep and

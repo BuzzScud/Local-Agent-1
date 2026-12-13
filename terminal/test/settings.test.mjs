@@ -137,3 +137,25 @@ test('a saved 65,536 for hearth is let go once; another size, another service an
     expect(forgetOldHearthCtx({})).toEqual({ hearthCtx: HEARTH_CTX_STEP });
   } finally { rmSync(SETTINGS_FILE, { force: true }); }
 });
+
+// 13 Dec 2026: the M2's Reply length (4,096) was cleared in remotes.hearth and stayed in remote, which the app reads.
+test("a service's own settings follow its set-up: a value cleared there is gone from the copy the app reads", async () => {
+  const { SETTINGS_FILE, loadSettings, followServiceTuned } = await import('../src/app/store.mjs');
+  const { ownOf } = await import('../src/app/limits.mjs');
+  const hearth = (limits) => ({ source: 'hearth', kind: 'openai', model: 'hearth', tuned: { hearth: { level: 'high', limits } } });
+  try {
+    writeFileSync(SETTINGS_FILE, JSON.stringify({ remote: { ...hearth({ replyTokens: 4096, summarizeAt: 0.9 }), use: true }, remotes: { hearth: hearth({ summarizeAt: 0.9 }) } }));
+    const s = loadSettings();
+    expect(ownOf(s, 'hearth').limits).toEqual({ summarizeAt: 0.9 });
+    expect(s.remote.use).toBe(true); // the rest of the copy stays
+    // A value saved in the set-up reaches the copy too.
+    writeFileSync(SETTINGS_FILE, JSON.stringify({ remote: hearth({}), remotes: { hearth: hearth({ replyTokens: 16384 }) } }));
+    expect(ownOf(loadSettings(), 'hearth').limits.replyTokens).toBe(16384);
+    // No set-up saved for the service (or none with own settings): the copy is kept as it is.
+    const alone = { remote: hearth({ replyTokens: 8192 }) };
+    expect(followServiceTuned(alone)).toBe(alone);
+    const bare = { remote: hearth({ replyTokens: 8192 }), remotes: { hearth: { source: 'hearth', kind: 'openai' } } };
+    expect(followServiceTuned(bare)).toBe(bare);
+    expect(followServiceTuned({})).toEqual({});
+  } finally { rmSync(SETTINGS_FILE, { force: true }); }
+});

@@ -71,6 +71,37 @@ test('auto: lean on a Claude model, the full harness on any other, and it follow
   expect(agentOn('http://127.0.0.1:1', { model: claude }).lean).toBe(false);
 });
 
+// 13 Dec 2026 (the full hearth set-up): on hearth, lean, the guides are opened when stuck, not read first; elsewhere as written.
+test('on hearth, lean, the guides line says to open one only when stuck; full, or another service, as written', async () => {
+  const { GUIDES_FIRST, GUIDES_WHEN_STUCK } = await import('../src/agent/way.mjs');
+  const { setEndpoint, dropEndpoint } = await import('../../models/index.mjs');
+  const sys = { role: 'system', content: `Guides\nLonger guides. ${GUIDES_FIRST}\n- RULES/TESTING.md` };
+  const hearthUrl = 'http://127.0.0.1:9';
+  setEndpoint(hearthUrl, { remote: true, kind: 'openai', hearth: true, model: 'hearth' });
+  try {
+    const lean = agentOn(hearthUrl, { lean: true });
+    const sent = lean.hearthGuides([sys, { role: 'user', content: 'hi' }]);
+    expect(sent[0].content).toContain(GUIDES_WHEN_STUCK);
+    expect(sent[0].content).not.toContain('Read it first');
+    expect(sent[1]).toEqual({ role: 'user', content: 'hi' });
+    expect(lean.hearthGuides([sys])).toEqual(sent.slice(0, 1)); // the same every request
+    expect(agentOn(hearthUrl, { lean: false }).hearthGuides([sys])[0]).toBe(sys);
+    expect(agentOn('http://127.0.0.1:1', { lean: true }).hearthGuides([sys])[0]).toBe(sys);
+  } finally { dropEndpoint(hearthUrl); }
+});
+
+// 13 Dec 2026, the owner's pick "Lean on hearth": hearth's door works lean too, any other service keeps the checks.
+test('auto: lean on hearth as on Claude; another OpenAI-style service keeps the checks; a choice still holds', () => {
+  const hearth = { ...MODELS[DEFAULT_MODEL], id: 'remote', remote: { kind: 'openai', label: 'hearth', source: 'hearth', model: 'hearth' } };
+  const other = { ...MODELS[DEFAULT_MODEL], id: 'remote', remote: { kind: 'openai', label: 'the service', source: 'openai', model: 'qwen' } };
+  const onHearth = agentOn('http://127.0.0.1:1', { model: hearth, lean: LEAN_AUTO, way: 'app' });
+  expect([onHearth.lean, onHearth.way]).toEqual([true, 'model']);
+  expect(onHearth.messages[0].content).toContain(LEAN_LINES);
+  expect(agentOn('http://127.0.0.1:1', { model: other, lean: LEAN_AUTO, way: 'app' }).lean).toBe(false);
+  // /hooks full saved: the checks on hearth too.
+  expect(agentOn('http://127.0.0.1:1', { model: hearth, lean: false, way: 'app' }).lean).toBe(false);
+});
+
 test('lean: none of the app\'s checks, no look first, no reminders, nothing put back; full: as before', () => {
   const full = agentOn('http://127.0.0.1:1');
   const lean = agentOn('http://127.0.0.1:1', { lean: true, hooks: HOOKS.map((h) => h.id), way: 'app' });

@@ -56,7 +56,7 @@ export class ModelPart {
     const ask = this.lastAsk;
     const messages = [...this.withTurnNotes(this.messages), { role: 'user', content: '…' }];
     this.warming = (async () => {
-      try { for await (const ev of streamChat({ url: this.url, conversation: this.conversation, messages, tools: ask.tools, toolChoice: 'auto', thinking: ask.thinking, effort: ask.effort, model: this.model, sampling: ask.sampling, maxTokens: 1, signal: ctl.signal })) if (ev.type === 'done') break; } catch {}
+      try { for await (const ev of streamChat({ url: this.url, conversation: this.conversation, messages, tools: ask.tools, toolChoice: 'auto', thinking: ask.thinking, effort: ask.effort, model: this.model, sampling: ask.sampling, maxTokens: 1, stopWhy: () => (ctl.signal.aborted ? 'the read-ahead after an answer gave way to the next message' : null), signal: ctl.signal })) if (ev.type === 'done') break; } catch {}
       if (this.warmCtl === ctl) this.warmCtl = null;
     })();
     return true;
@@ -364,7 +364,7 @@ export class ModelPart {
       let reasonTail = '';
       let textTail = '';
       const argTails = [];
-      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, subagents: this.isHelper ? undefined : this.subagents !== false ? 'on' : 'off', messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use, onServed: (served) => this.emit('served', served), onWriting: (c) => this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokensOf(c.args) }) });
+      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, subagents: this.isHelper ? undefined : this.subagents !== false ? 'on' : 'off', messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, stopWhy: () => (turn.looping ? 'the app cut it: the reply was repeating itself' : turn.overThought ? 'the app cut it: it thought past its cap' : signal?.aborted ? 'stopped from the window: Esc, a new message or a restart' : null), signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use, onServed: (served) => this.emit('served', served), onWriting: (c) => this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokensOf(c.args) }) });
       for await (const ev of stream) {
         if (ev.type !== 'done' && ev.type !== 'spill' && firstToken === null) firstToken = Date.now();
         if (ev.type === 'reasoning') {

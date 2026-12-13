@@ -72,6 +72,28 @@ test('a request to an Ollama service is recorded while it runs and when it ends:
   expect(existsSync(join(activityDir(), 'now', '999999-1.json'))).toBe(false);
 });
 
+// 13 Dec 2026 (the full hearth set-up): hearth's door said "the client left" for 82 of the app's jobs in two days, and this
+// record said only "The operation was aborted.". A request that did not run to its end says why.
+test('a request stopped or cut before its end says why: a cut the reader made is a line of its own', async () => {
+  async function* long() { yield { type: 'reasoning', text: 'a' }; yield { type: 'reasoning', text: 'b' }; yield { type: 'text', text: 'never' }; }
+  for await (const ev of recorded(long(), { model: B, url: 'x', who: 'conversation', messages: [{ role: 'user', content: 'go' }], why: () => 'the app cut it: the reply was repeating itself' })) if (ev.type === 'reasoning') break;
+  expect(recentRequests({ model: B, limit: 1 })[0]).toMatchObject({ who: 'conversation', ask: 'go', end: 'cut', thinkTok: 1, why: 'the app cut it: the reply was repeating itself' });
+  async function* stopped() { yield { type: 'text', text: 'x' }; throw Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }); }
+  await expect(drain(recorded(stopped(), { model: B, url: 'x', who: 'conversation', why: () => 'stopped from the window: Esc, a new message or a restart' }))).rejects.toThrow('aborted');
+  expect(recentRequests({ model: B, limit: 1 })[0]).toMatchObject({ end: 'stopped', why: 'stopped from the window: Esc, a new message or a restart' });
+  // a reason that fails to say, or none: the line as before
+  await expect(drain(recorded(stopped(), { model: B, url: 'x', who: 'conversation', why: () => { throw new Error('no'); } }))).rejects.toThrow('aborted');
+  expect(recentRequests({ model: B, limit: 1 })[0].why).toBeUndefined();
+  // one that ran to its end has no reason, and only its own line
+  async function* fine() { yield { type: 'text', text: 'ok' }; yield { type: 'done', finish: 'stop', timings: {} }; }
+  const before = recentRequests({ model: B, limit: 400 }).length;
+  await drain(recorded(fine(), { model: B, url: 'x', who: 'conversation', why: () => 'unused' }));
+  const after = recentRequests({ model: B, limit: 400 });
+  expect(after.length).toBe(before + 1);
+  expect(after[0]).toMatchObject({ end: 'stop' });
+  expect(after[0].why).toBeUndefined();
+});
+
 test('the client records its Ollama requests: your conversation’s steps by their words, a side job by its name', async () => {
   const before = recentRequests({ limit: 100 }).length;
   setEndpoint(svc.url, { remote: true, kind: 'openai', key: null, model: B, label: 'this Mac', ollama: true, numCtx: 65536, thinks: true, tools: true, family: 'qwen35' });

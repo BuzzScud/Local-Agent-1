@@ -137,6 +137,13 @@ export function mcpPlan(entries, { kind = 'local', ctx = 32768 } = {}) {
   const on = entries.filter((e) => e.on);
   const total = on.reduce((n, e) => n + e.tokens, 0);
   if (kind === 'claude') return total <= CLAUDE_BY_NAME ? { byName: on, listed: [], deferred: [], tokens: total } : { byName: [], listed: [], deferred: on, tokens: 0 };
+  // hearth (13 Dec 2026, the owner's pick "All behind one Mcp tool"): every tool in the Mcp tool's list, none by name.
+  // On hearth the tools come first in every request and its servers read the whole start again whenever a conversation
+  // moves (half of the app's time there, 11-13 Dec); at 128k the share by name had grown to about 10k tokens.
+  if (kind === 'hearth') {
+    const listed = [...on].sort((a, b) => a.name.localeCompare(b.name));
+    return { byName: [], listed, deferred: [], tokens: listed.length ? tokensOf(mcpToolDef(listed).function) : 0 };
+  }
   const budget = Math.floor(ctx * BUDGET_SHARE);
   const servers = new Map();
   for (const e of on) { const s = servers.get(e.server) ?? { name: e.server, tools: [], tokens: 0 }; s.tools.push(e); s.tokens += e.tokens; servers.set(e.server, s); }

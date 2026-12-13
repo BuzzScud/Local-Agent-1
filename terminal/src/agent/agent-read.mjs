@@ -351,4 +351,19 @@ export class ReadPart {
     }
     return { text: parts.join('\n\n'), error: failed === paths.length, readKeys, ...(images.length ? { images } : {}) };
   }
+
+  // Search with several patterns (the model decides): each searched as its own Search (same folder and filter), on
+  // screen one by one; the model gets them in one result, each under its pattern, in the order it named them.
+  async searchMany(id, { patterns, ...rest }, signal) {
+    const parts = [];
+    let failed = 0;
+    for (const [k, pattern] of patterns.entries()) {
+      if (signal?.aborted) return { text: 'Interrupted.', stop: 'interrupted' };
+      const out = await this.runTool({ id: `${id}_${k + 1}`, name: 'Search', args: JSON.stringify({ ...rest, pattern }) }, signal);
+      if (out.stop) return out;
+      if (out.error) failed++;
+      parts.push(`Search ${JSON.stringify(pattern)}:\n${out.text}`);
+    }
+    return { text: parts.join('\n\n'), error: failed === patterns.length };
+  }
 }

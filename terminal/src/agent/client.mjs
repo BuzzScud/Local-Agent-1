@@ -262,7 +262,13 @@ export async function* withTurn(key, limit, signal, make) {
 // onServed: called once a reply has begun, with the model that answers and, on hearth, the server it runs on (4 Dec 2026,
 // the owner: "ensure the model is always shown as what is connected"; the window's strip and title bar say it). A call,
 // not an event, so nothing that counts the stream's events (the first word, a spill, a stall) sees it.
-async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking, effort, model, sampling, maxTokens, thinkCap, slot, signal, extra, parallel = false, use, conversation, what, subagents, onServed, onWriting }) {
+// stopWhy: () => why the asker stopped it, for the request record (activity.mjs); a stall says its own words.
+const whyStopped = (signal, stopWhy) => {
+  const r = signal?.reason;
+  if (r instanceof Error && r.name !== 'AbortError' && r.message) return r.message;
+  return signal?.aborted || stopWhy ? stopWhy?.() ?? null : null;
+};
+async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking, effort, model, sampling, maxTokens, thinkCap, slot, signal, extra, parallel = false, use, conversation, what, subagents, onServed, onWriting, stopWhy }) {
   const ep = endpointFor(url, use);
   // The Claude API speaks its own Messages API (claude.mjs).
   if (ep?.kind === 'claude') { yield* streamClaude({ url, ep, messages, tools, toolChoice, thinking, effort, maxTokens, signal, extra, parallel, onServed }); return; }
@@ -277,7 +283,7 @@ async function* streamRaw({ url, messages, tools, toolChoice = 'auto', thinking,
     const sent = ownStartOn(ep) ? ownStart(messages, conversation) : messages;
     const make = () => streamOllama({ url, ep, side, subagents: ep.hearth && conversation ? subagents : undefined, messages: sent, tools, toolChoice, thinking, effort, model, sampling, maxTokens, signal, extra, onServed, onWriting });
     const stream = !ep.hearth ? make() : ep.hearthSizes?.length ? (side ? withTurn(`${url} side`, HEARTH_SIDE_JOBS, signal, make) : make()) : withTurn(url, 1, signal, make);
-    yield* recorded(stream, { model: ep.model, url, who: conversation ? 'conversation' : what, messages, tools: tools?.length ?? 0, think: Boolean(thinking), top: topOf(tools, sent) });
+    yield* recorded(stream, { model: ep.model, url, who: conversation ? 'conversation' : what, messages, tools: tools?.length ?? 0, think: Boolean(thinking), top: topOf(tools, sent), why: () => whyStopped(signal, stopWhy) });
     return;
   }
   let body = {

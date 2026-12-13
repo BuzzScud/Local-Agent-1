@@ -50,6 +50,30 @@ test('Read takes several paths on App too, a list sent as a string of JSON among
   expect(parseArgs('Read', JSON.stringify({}), 'app').error).toContain('Read needs "path"');
 });
 
+// 13 Dec 2026 (the full hearth set-up): Search takes several patterns when the model decides, as Read takes several paths.
+test('Search takes several patterns on Model: each searched on its own, one result; one alone is a plain Search', async () => {
+  const { toolDefs } = await import('../src/agent/tools-defs.mjs');
+  expect(toolDefs('model').find((d) => d.name === 'Search').parameters.properties.patterns.type).toBe('array');
+  expect(toolDefs('app').find((d) => d.name === 'Search').parameters.properties.patterns).toBeUndefined();
+  expect(parseArgs('Search', JSON.stringify({ patterns: ['alpha', 'beta'] }), 'model').args).toEqual({ patterns: ['alpha', 'beta'] });
+  expect(parseArgs('Search', JSON.stringify({ patterns: '["alpha", "beta", "alpha"]' }), 'model').args).toEqual({ patterns: ['alpha', 'beta'] });
+  expect(parseArgs('Search', JSON.stringify({ patterns: ['alpha'] }), 'model').args).toEqual({ pattern: 'alpha' });
+  expect(parseArgs('Search', JSON.stringify({ pattern: 'a, b', patterns: ['x'] }), 'model').args).toEqual({ pattern: 'a, b' });
+  expect(parseArgs('Search', JSON.stringify({ patterns: [] }), 'model').error).toContain('Search needs "pattern"');
+  expect(parseArgs('Search', JSON.stringify({}), 'model').error).toBeTruthy();
+  const fake = await startFakeServer([{ tool: { name: 'Search', args: { patterns: ['alpha', 'beta', 'nowhere'] } } }, { text: 'Done.' }], { delayMs: 0 });
+  try {
+    const r = agentOn(fake.url, remote, { way: 'model' });
+    await r.send('where are alpha and beta?');
+    const out = results(r).join('\n');
+    expect(out).toContain('Search "alpha":');
+    expect(out).toContain('a.txt');
+    expect(out).toContain('Search "beta":');
+    expect(out).toContain('b.txt');
+    expect(out).toContain('Search "nowhere":');
+  } finally { fake.close(); }
+});
+
 test('Write replaces a file the remote model has read; unread, or on this Mac, it is turned back', async () => {
   const fake = await startFakeServer([
     // "Stopped." with nothing read goes back once to look (look-first); the second answer stands, with a line.

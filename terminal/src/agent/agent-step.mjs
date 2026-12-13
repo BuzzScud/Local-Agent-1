@@ -239,6 +239,7 @@ export class StepPart {
     // and a Read of several files, one Read each, in one result.
     if (MODEL_TOOLS.has(call.name)) return this.runModelTool(call.name, args, shown, id, signal);
     if (call.name === 'Read' && Array.isArray(args.paths) && !args.path) return this.readMany(id, args.paths, signal);
+    if (call.name === 'Search' && Array.isArray(args.patterns) && !args.pattern) return this.searchMany(id, args, signal);
     // A question changes nothing. (A practice question once tested an idea by
     // writing a scratch file inside the project, 2026-09-26.) Edit and Write
     // are turned away; a command that is not plain reading runs in a

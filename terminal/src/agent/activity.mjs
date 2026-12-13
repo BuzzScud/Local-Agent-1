@@ -87,13 +87,18 @@ export const topOf = (tools, messages) => ({ tools: short(tools ?? []), sys: sho
 
 // The stream of one request, passed through unchanged, its progress written as it goes.
 // who: 'conversation' (your conversation's own steps) or a side job's name (flows/llm.mjs `what`).
-export async function* recorded(stream, { model, url, who, messages, tools = 0, think, top = null }) {
+// why: () => the words for a request that did not run to its end (13 Dec 2026: hearth's door said "the client left" for
+// 82 of the Agentic Coder's jobs in two days, 281 GPU minutes, and this record said only "The operation was aborted."):
+// a stall, the app's own cut, your stop. A request the reader left early (the app cut it) is a line too, end 'cut'.
+export async function* recorded(stream, { model, url, who, messages, tools = 0, think, top = null, why = null }) {
   const st = { id: `${process.pid}-${++seq}`, pid: process.pid, model, url, who: who ?? 'a side job', ask: who === 'conversation' ? askOf(messages) : '', tools, think: think ?? null,
     started: Date.now(), phase: 'reading', firstAt: null, thinkTok: 0, textTok: 0 };
   let last = 0;
   const save = (force) => { const t = Date.now(); if (force || t - last >= NOW_EVERY_MS) { last = t; writeNow(st); } };
   save(true);
   let end = 'stopped';
+  let logged = false;
+  const whyNow = () => safe(() => why?.()) || undefined;
   try {
     for await (const ev of stream) {
       if (ev.type === 'reasoning') { const was = st.phase; st.phase = 'thinking'; st.firstAt ??= Date.now(); st.thinkTok++; save(was !== 'thinking'); }
@@ -103,6 +108,7 @@ export async function* recorded(stream, { model, url, who, messages, tools = 0, 
         end = ev.finish ?? 'stop';
         const k = keptOf({ usage: ev.usage, timings: t });
         noteRan({ who: st.who, asked: model, served: ev.served?.model ?? null, end });
+        logged = true;
         append({ at: new Date().toISOString(), pid: st.pid, model, ...(ev.served?.model ? { served: ev.served.model, ...(ev.served.door ? { door: ev.served.door } : {}) } : {}), who: st.who, ask: st.ask, tools, think: st.think, secs: (Date.now() - st.started) / 1000,
           readTok: t.prompt_n ?? null, readMs: t.prompt_ms ?? null, wroteTok: t.predicted_n ?? null, writeMs: t.predicted_ms ?? null, loadMs: t.load_ms ?? null,
           thinkTok: st.thinkTok, end, ...(k ? { keptTok: k.kept, promptTok: k.prompt, reused: reusedWords(k) } : {}), ...(top ? { top } : {}) });
@@ -111,9 +117,12 @@ export async function* recorded(stream, { model, url, who, messages, tools = 0, 
     }
   } catch (e) {
     end = e?.name === 'AbortError' ? 'stopped' : 'error';
-    append({ at: new Date().toISOString(), pid: st.pid, model, who: st.who, ask: st.ask, secs: (Date.now() - st.started) / 1000, end, error: String(e?.message ?? e).slice(0, 200) });
+    logged = true;
+    const w = whyNow();
+    append({ at: new Date().toISOString(), pid: st.pid, model, who: st.who, ask: st.ask, secs: (Date.now() - st.started) / 1000, end, error: String(e?.message ?? e).slice(0, 200), ...(w ? { why: w } : {}) });
     throw e;
   } finally {
+    if (!logged) { const w = whyNow(); safe(() => append({ at: new Date().toISOString(), pid: st.pid, model, who: st.who, ask: st.ask, secs: (Date.now() - st.started) / 1000, end: 'cut', thinkTok: st.thinkTok, ...(w ? { why: w } : {}) })); }
     safe(() => rmSync(join(nowDir(), `${st.id}.json`), { force: true }));
   }
 }

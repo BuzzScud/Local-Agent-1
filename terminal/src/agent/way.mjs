@@ -33,15 +33,18 @@ export const wayOf = (v) => (v === 'model' ? 'model' : 'app');
 // Claude model works lean and every other model keeps the checks, looked at again at each message (the Agent's
 // leanNow), so a /remote switch takes effect from the next one. /hooks lean · /hooks full save a choice
 // (settings.json "lean" true or false), which holds for every model; AGENTIC_LEAN and --lean decide as before.
+// hearth too (13 Dec 2026, the owner's pick "Lean on hearth", shown VS Code's Cline doing better on the same door and
+// model): on hearth every step is a whole trip to a busy server, and the app's checks and Look first were steps of
+// their own, 36 over 127 requests in the M2's sessions since 8 Dec; Cline, with none, gathered more each step.
 export const leanEnv = (env = process.env) => env.AGENTIC_LEAN;
 export const LEAN_AUTO = 'auto';
-export const leanForModel = (model) => model?.remote?.kind === 'claude';
+export const leanForModel = (model) => model?.remote?.kind === 'claude' || model?.remote?.source === 'hearth';
 export function leanFrom(settings = {}, env = process.env) {
   const v = String(leanEnv(env) ?? '').trim().toLowerCase();
   if (v) return /^(on|1|yes|true|lean)$/.test(v);
   return typeof settings.lean === 'boolean' ? settings.lean : LEAN_AUTO;
 }
-export const LEAN_AUTO_NOTE = "Lean harness on for Claude, like Claude Code: the model decides every step and checks its own work; the app's checks and reminders are off (/hooks full brings them back).";
+export const LEAN_AUTO_NOTE = "Lean harness on for this model, like Claude Code: the model decides every step and checks its own work; the app's checks and reminders are off (/hooks full brings them back).";
 export const LEAN_NOTE = "Lean harness: the app's checks, reminders and put-back are off (/hooks full brings them back).";
 export const LEAN_LINES = `Working on your own
 - The app's checks are off here: nothing runs the tests for you, reminds you of the request or your plan, or sends an answer back. Whatever these instructions say the app checks, you check yourself.
@@ -147,12 +150,14 @@ export function changeHooks(on, what, arg, env = process.env) {
   return { on: after, changed: true, text: `${said} ${what}: ${picked.length > 1 ? 'they run' : 'it runs'} from the next message while the model decides. Kept for next time (settings.json).` };
 }
 
-// The prompt on Model: the tool lines say it may send several calls and name its own tools,
+// The prompt on Model: the tool lines say to send every independent call at once (13 Dec 2026: on hearth the model
+// read one file a step though Read took several, while VS Code's Cline, told to send them all now, gathered 1.9 a
+// step) and name its own tools,
 // and a question's answer says the one thing that helps next (Claude added the caller and a
 // worked example on the tax question). Everything else is the app's prompt, word for word.
 export const ONE_AT_A_TIME = '- Call one tool at a time and wait for its result.';
 export const MODEL_TOOL_LINES = `- You decide how to do the task. Map shows how a project is laid out; CodeSearch finds code by meaning; Search finds exact words.
-- You can send several tool calls in one reply when none needs another's result (read two files, or a Search and a List): they run in order. Read takes several paths at once too. Otherwise call one tool and wait for its result.
+- Before you call tools, work out every read, search and look the next step needs that does not wait on another's result, and send them all now, in this one reply: several tool calls at once, Read with paths for several files, Search with patterns for several names. Do not wait for one of them before asking for the next. Call a tool that depends on a result (an Edit, a command that uses it) only after you have seen that result.
 - For a bug fix or a code change in a project with tests, TestFirst can do the work and report back; Rename renames one name everywhere. Or do it yourself with Read and Edit.
 - When you learn something that will matter in later conversations (a preference of the user, how this project is run), save it with Remember, in one sentence.
 - LSP asks the language server what the code means (definitions, uses, type errors). Browser uses a page as a person would (click, type, a picture, the console). Database looks into a SQLite or PostgreSQL database, read only.`;
@@ -179,6 +184,9 @@ export function offeredToolLines(names) {
     extra.length === 3 ? extraFull : extra.length ? `- ${extra.join('. ')}.` : null,
   ].filter(Boolean).join('\n');
 }
+// The guides' line in the remote HARNESS.md, and what it says on hearth while lean (agent-checks.mjs hearthGuides).
+export const GUIDES_FIRST = 'When one fits the task and you have not read it in this conversation, Read it first at the path given. Each is short: reading one costs a step and saves several.';
+export const GUIDES_WHEN_STUCK = 'Each read is a step of its own: open one only when you are stuck on that kind of work, not before you start.';
 export const ANSWER_HABIT = '- When you answer a question, add the one thing that helps next, in a line: where it is used, or a short worked example.';
 
 // Either way, from a prompt of either way: switching the row mid-conversation turns it back too.
