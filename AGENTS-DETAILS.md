@@ -2880,3 +2880,37 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
 - **Tests**: `terminal/test/window-places.test.mjs` (Review on a real repo, Git and ⌘K's files, `canSleep`, a tab asleep and woken
   through the real window server), `window-page.test.mjs` (the places in a real browser: Keep and Undo, the keys held, ⌘K, ⌘B, the
   fold's path every frame), and the older page tests on the palette and the rail.
+
+## A page that says what is so (13 Dec 2026)
+
+- **What and why.** The owner asked hearth (lean, from the Desktop) for a page of where five names are defined, the three
+  newest pull requests and its step count, then: "did hearth do this correctly?". The places were right; three of the five
+  snippets, under "the exact lines", were cut where Read's find stopped (6 lines either side) and closed with braces of its
+  own; it typed base.css out and stopped at line 61 of 102, so the toast and the table drew bare at desktop width; and it
+  counted its steps by hand (29, listing 5 commands and 8 browser checks where it ran 6 and 9). Their picks: "A · Full",
+  both numbers for a count, whole definitions up to ~80 lines, the base styles filled in and checked.
+- **Whole definitions** (`terminal/src/tools/definition.mjs`, used by Read's find in agent/tools.mjs; `linesAround`'s
+  `spans`): a hit on the line that defines the name (function, class, const, method, `name:` key, or an `id: 'name'` row,
+  whose object is the definition) brings it to its end, its comment lines above it too: braces counted with strings and
+  comments left out, brackets for a value with no brace, Python by its indent. Past `DEF_MAX` (80) lines its first 80
+  come with "goes on to line N: Read with offset X and limit Y". Any other hit keeps its 6 lines either side.
+- **The base styles filled in** (design-system.mjs `fillBase`, `hideBase`, `realBase`; agent-pages.mjs `fillBasePage`,
+  after every Write or Edit of a page, beside the studio's build): a page writes `BASE_MARKS` (`/* base: DESIGN/bank/
+  base.css */ /* end base */`) and the app puts the whole of base.css between them as one line (whatever stood there goes,
+  a typed copy too); Read shows it folded and an Edit naming the fold means the real line. The bank's note and skeleton say
+  so (`BASE_FILL`); the model is told once a turn a page.
+- **The page check says what is not so** (`terminal/src/flows/page-truth.mjs`, run with the layout check by agent-pages.mjs
+  `pageTruth`, so in the lean harness too): `quoteProblems`: a code block headed by `file:line`, or lines that each start
+  with one, must read as that file does there (a line "…" marks lines left out, "..." in a line words left out, a part of
+  a line of 12 characters or more is a fair quote, a lone `}` never is); the file is found from the working folder or
+  among the files the conversation read. `styleProblems`: base classes used with no styles, a class the script adds that
+  no style names, a table styled only inside a phone's `@media (max-width)`. Three quote problems at most, then a count.
+- **The app's own count** (agent-checks.mjs `countDue`, agent-said.mjs `asksForCount`, `stepCountLine`; `turn.toolCalls`,
+  `turn.planCalls` beside `turn.steps`): a request that asks how many steps or tool calls it took gets, with each step's
+  result, the steps so far (its replies; the answer is one more) and its tool calls (TodoWrite said apart), and is told to
+  give both from that. A fact, not a check: on in the lean harness.
+- **The Desktop page skill** (the owner's `~/.agentic-coder/skills/page-on-my-desktop.md`, not in the repo): data that
+  changes says the date and time it was read.
+- **Tests**: `terminal/test/page-truth.test.mjs` (find on a long file, where a definition ends, the fill and its fold, a page
+  saved with the marks through the agent, quotes cut short and fair, the styles, the count with each step and none
+  without), `design-system.test.mjs` (the skeleton shows the marks; the note says to leave them empty).

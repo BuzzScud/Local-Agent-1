@@ -37,6 +37,46 @@ const SCRIPT_CHARS = 7000; // of its script: given whole or not at all (a script
 // toast and dialog), put in each page between these marks. A skeleton leaves it out and the note gives it once: before
 // 18 Oct 2026 it took 5,500 of the skeleton's 6,000 characters, so a model saw about 250 of the page's own markup.
 const BASE_RE = /\/\* base: [^*]*\*\/[\s\S]*?\/\* end base \*\/\n?/;
+// The marks a page writes, empty, for the app to fill (13 Dec 2026, the owner's pick "Both": hearth retyped the 102
+// lines of base.css into a page and stopped at line 61, so the table and the toast drew bare). fillBase puts the whole
+// stylesheet between them as one line after every save; Read shows that line folded (hideBase), and an Edit that names
+// the fold means the real line (realBase), as the design studio's built line is.
+export const BASE_MARKS = '/* base: DESIGN/bank/base.css */ /* end base */';
+export const BASE_NOTE = '/* base: DESIGN/bank/base.css (filled in by Agentic Coder after every save: write your own styles after it, never inside) */';
+const BASE_OPEN_RE = /\/\* base: [^*]*\*\//;
+const BASE_LINE_RE = /\/\* base: DESIGN\/bank\/base\.css \(filled in[^*]*\*\/[^\n]*?\/\* end base \*\//;
+const BASE_FOLD = `${BASE_NOTE} /* end base */`;
+const BASE_FILL = `Do not copy the base styles into your page: put the line ${BASE_MARKS} first in your <style>, as the page does, and Agentic Coder fills in the whole of base.css there after every save. Write only your page's own styles after it.`;
+
+// base.css as one line, its comments out (the line stays one line, so a Read's line numbers do not move).
+const flatCss = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+
+// The page with the whole of base.css between its base marks: { html, bytes } when it changed, else null (no marks,
+// no base.css, or already the same). Whatever stood between the marks (a copy typed out, cut short or not) goes.
+export function fillBase(html, { dir = designDir() } = {}) {
+  const page = String(html ?? '');
+  if (!BASE_OPEN_RE.test(page)) return null;
+  const css = read(join(bankDir(dir), 'base.css')).trim();
+  if (!css) return null;
+  const line = `${BASE_NOTE} ${flatCss(css)} /* end base */`;
+  const out = BASE_LINE_RE.test(page) ? page.replace(BASE_LINE_RE, () => line)
+    : BASE_RE.test(page) ? page.replace(BASE_RE, (m) => `${line}${m.endsWith('\n') ? '\n' : ''}`)
+      : page.replace(BASE_OPEN_RE, () => line);
+  return out === page ? null : { html: out, bytes: line.length };
+}
+
+// base.css's text, '' when there is none (the page check's list of the base's classes).
+export const baseCss = ({ dir = designDir() } = {}) => (bankDir(dir) ? read(join(bankDir(dir), 'base.css')) : '');
+
+// The page as the model reads it: the filled line folded.
+export const hideBase = (text) => (typeof text === 'string' && BASE_LINE_RE.test(text) ? text.replace(BASE_LINE_RE, () => BASE_FOLD) : text);
+
+// An Edit's text with the fold in it: the real line back, so it matches the file.
+export function realBase(text, before) {
+  if (typeof text !== 'string' || !text.includes(BASE_FOLD)) return text;
+  const real = BASE_LINE_RE.exec(before ?? '')?.[0];
+  return real ? text.replace(BASE_FOLD, () => real) : text;
+}
 const isFile = (p) => { try { return statSync(p).isFile(); } catch { return false; } };
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };
 
@@ -154,7 +194,7 @@ export function pickBankPage(text, { dir = designDir(), bank = readBank(dir) } =
 // A page made short enough to hand over and still show how it is built: its scripts left out, long text cut to its
 // first words, a run of more than two lines of the same shape kept to two, then cut at max characters.
 export function skeletonOf(html, max = BANK_CHARS) {
-  let t = String(html ?? '').replace(BASE_RE, '/* the base styles (DESIGN/bank/base.css) */\n').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '<script>/* … */</script>');
+  let t = String(html ?? '').replace(BASE_RE, `${BASE_MARKS}\n`).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '<script>/* … */</script>');
   t = t.replace(/>([^<>]{70,})</g, (m, s) => `>${s.trim().split(/\s+/).slice(0, 8).join(' ')} …<`);
   const lines = t.split('\n');
   const out = [];
@@ -194,7 +234,7 @@ export function bankNote(entry, { dir = designDir(), max = BANK_CHARS, scriptMax
     works ? `How it works (every control does what it says):\n${works}` : '',
     `Its skeleton (text shortened, scripts after it):\n\`\`\`html\n${skeletonOf(html, max)}\n\`\`\``,
     script && script.length <= scriptMax ? `Its script: one state, one draw from it, every control wired:\n\`\`\`js\n${script}\n\`\`\`` : script ? `Its script is ${script.length.toLocaleString('en-US')} characters: Read DESIGN/bank/${entry.file} to see how its parts work.` : '',
-    css ? (base ? `The base styles it starts from (DESIGN/bank/base.css, your look as CSS):\n\`\`\`css\n${css}\n\`\`\`` : 'Its base styles (your look as CSS: tokens, .card, .btn, .tag, .field, the toast and dialog) are in DESIGN/bank/base.css.') : '',
+    css ? `${base ? `The base styles it starts from (DESIGN/bank/base.css, your look as CSS):\n\`\`\`css\n${css}\n\`\`\`\n` : 'Its base styles (your look as CSS: tokens, .card, .btn, .tag, .field, the toast and dialog) are in DESIGN/bank/base.css. '}${BASE_FILL}` : '',
     `Build yours on this structure, its spacing and its working parts, with the request's own content; where the request asks for something else, the request wins. Read DESIGN/bank/${entry.file} for the whole page.`,
   ];
   return parts.filter(Boolean).join('\n');

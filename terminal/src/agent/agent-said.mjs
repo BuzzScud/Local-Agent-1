@@ -744,3 +744,10 @@ export function planReminder(todos) {
   const then = next.length ? ` Then: ${next.slice(0, 3).map((t) => `"${stepText(t).slice(0, 80)}"`).join('; ')}${next.length > 3 ? `, and ${next.length - 3} more` : ''}.` : '';
   return `(Your plan: ${items.length - left.length} of ${items.length} steps done. Now: "${stepText(now).slice(0, 120)}".${then} Keep to it, and send TodoWrite when a step is done or the plan changes.)`;
 }
+
+// A request that asks how many steps or tool calls the work took (countDue in agent-checks.mjs).
+export const asksForCount = (request) => /\bhow many (?:steps|tool calls|tools|calls|actions|turns)\b|\b(?:step|tool[- ]call) count\b|\bnumber of (?:steps|tool calls|calls|actions)\b|\bcount (?:the |your |all )?(?:steps|tool calls|calls)\b/i.test(String(request ?? ''));
+// The app's own count so far, in the two numbers the answer gives: steps (each reply of the model's, the one being
+// written included) and tool calls (each tool it called; its plan updates said apart).
+export const stepCountLine = (steps, calls, plans = 0) =>
+  `(Agentic Coder's own count so far: ${steps} step${steps === 1 ? '' : 's'} (each reply of yours is one: your next reply, the answer too, is step ${steps + 1}) and ${calls} tool call${calls === 1 ? '' : 's'}${plans ? ` (${plans} of them TodoWrite)` : ''}. When you say how many steps you took, give both numbers from this count, never a count of your own.)`;

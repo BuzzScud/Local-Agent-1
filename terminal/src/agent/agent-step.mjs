@@ -573,9 +573,11 @@ export class StepPart {
     // into it, so it opens with a double-click and no internet.
     if (!out.error && (call.name === 'Edit' || call.name === 'Write') && prepared.abs && /\.html?$/i.test(prepared.abs)) {
       const note = await this.buildStudio(prepared);
+      const based = this.fillBasePage(prepared);
       // The built styles are the app's own change: the file as it is now is what the model has seen.
       this.readFiles.add(prepared.abs);
       if (note) out.text += `\n${note}`;
+      if (based) out.text += `\n${based}`;
     }
     // The lsp helper: a new file that does not parse is said in the same
     // reply, not found a few steps later by a test run or the browser.

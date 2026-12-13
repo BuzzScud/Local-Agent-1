@@ -68,8 +68,10 @@ export function excerpts(cwd, files, terms, { around = 3, maxLines = 220, maxLin
 
 // The lines of one file around the given line numbers (from 0), in the same
 // form as excerpts(): each run with its line range, ready to copy into an edit.
-export function linesAround(rel, lines, hits, { around = 3, maxLines = 80, maxLineLen = 1500 } = {}) {
+// `spans`: [first, last] ranges (from 0) kept whole before the hits' windows (Read's find: a definition, 13 Dec 2026).
+export function linesAround(rel, lines, hits, { around = 3, maxLines = 80, maxLineLen = 1500, spans = [] } = {}) {
   const keep = new Set();
+  for (const [a, b] of spans) for (let i = Math.max(0, a); i <= Math.min(lines.length - 1, b); i++) if (lines[i].length <= maxLineLen) keep.add(i);
   for (const h of hits) {
     if (keep.size >= maxLines) break;
     for (let i = Math.max(0, h - around); i <= Math.min(lines.length - 1, h + around); i++) if (lines[i].length <= maxLineLen) keep.add(i);

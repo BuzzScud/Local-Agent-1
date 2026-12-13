@@ -179,16 +179,19 @@ test('the bank: the page of the kind asked for, as its outline and a skeleton cu
   const entry = { id: 'orders', kind: 'table', title: 'Orders', words: ['orders'], outline: ['Header', 'Filters', 'Rows'], works: ['The chips filter by state', 'The pager shows five at a time'], file: 'table/orders.html' };
   const sk2 = DS.skeletonOf(orders);
   expect(sk2).not.toContain('.x { color: red; }');
-  expect(sk2).toContain('/* the base styles (DESIGN/bank/base.css) */');
+  // 13 Dec: the skeleton shows the base marks themselves, to be copied empty; the app fills them in (fillBase).
+  expect(sk2).toContain('/* base: DESIGN/bank/base.css */ /* end base */');
   expect(sk2).toContain('<div id="chips"><button class="chip" data-f="all">All</button></div>');
   const full = DS.bankNote(entry);
   expect(full).toContain('How it works (every control does what it says):\n- The chips filter by state\n- The pager shows five at a time');
   expect(full).toContain("Its script: one state, one draw from it, every control wired:\n```js\nconst orders = [];");
   expect(full).toContain('The base styles it starts from (DESIGN/bank/base.css, your look as CSS):\n```css\n:root { --paper: #f7f6f2; }');
   expect(full.match(/\.x \{ color: red; \}/g)).toHaveLength(300); // once, in the base block
+  expect(full).toContain('Do not copy the base styles into your page: put the line /* base: DESIGN/bank/base.css */ /* end base */ first in your <style>');
   const small = DS.bankNote(entry, { max: 2400, scriptMax: 20, base: false });
   expect(small).not.toContain('.x { color: red; }');
   expect(small).toContain('are in DESIGN/bank/base.css');
+  expect(small).toContain('Agentic Coder fills in the whole of base.css there after every save');
   expect(small).toMatch(/Its script is \d+ characters: Read DESIGN\/bank\/table\/orders\.html/);
   expect(DS.scriptOf('<script src="x.js"></script><script>a()</script><script>b()</script>')).toBe('a()\n\nb()');
 });

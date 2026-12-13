@@ -222,6 +222,9 @@ export class WorkPart {
         // of the tokens is estimated from the characters it wrote.
         if (!turn.aborted) {
           this.turn.steps = (this.turn.steps ?? 0) + 1;
+          // Its tool calls, for the count a request may ask for (countDue): plan updates apart.
+          this.turn.toolCalls = (this.turn.toolCalls ?? 0) + turn.calls.length;
+          this.turn.planCalls = (this.turn.planCalls ?? 0) + turn.calls.filter((c) => c.name === 'TodoWrite').length;
           this.turn.tokens = (this.turn.tokens ?? 0) + (turn.tokens ?? 0);
           const all = turn.reasoning.length + turn.text.length + turn.calls.reduce((n, c) => n + (c.args?.length ?? 0), 0);
           this.turn.thinkTokens = (this.turn.thinkTokens ?? 0) + (all ? Math.round((turn.tokens ?? 0) * turn.reasoning.length / all) : 0);
@@ -417,12 +420,13 @@ export class WorkPart {
         const cases = await this.casesDue(calls, signal);
         if (signal?.aborted) { reason = 'interrupted'; break; }
         const follow = this.followDue(calls, text);
+        const count = this.countDue();
         // A loop's notes: those a focused path read before it handed over (carriedNotes), then any typed since.
         const stepped = this.messages.at(-1)?.role === 'tool';
         const fresh = stepped ? this.steering?.() ?? [] : [];
         const typed = [...(stepped ? this.carriedNotes?.splice(0) ?? [] : []), ...fresh];
         const said = typed.length ? `(A note from the user, sent while you worked: ${typed.join(' · ')})` : '';
-        const extra = [plan, chased, asked, nudge, cases, ...follow, said].filter(Boolean);
+        const extra = [plan, chased, asked, nudge, cases, ...follow, said, count].filter(Boolean);
         if (extra.length && this.messages.at(-1)?.role === 'tool') {
           this.messages.at(-1).content += `\n\n${extra.join('\n')}`;
           if (fresh.length) this.emit('steered', { notes: fresh });

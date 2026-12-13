@@ -10,12 +10,17 @@ import { errorsAfterEdit, lspTool } from '../tools/lsp.mjs';
 import { browserTool } from '../tools/browser.mjs';
 import { databaseTool } from '../tools/database.mjs';
 import { outlineText } from '../tools/outline.mjs';
+import { definitionsAt } from '../tools/definition.mjs';
 import { diffLines } from '../tools/edit.mjs';
 import { runCommand } from '../tools/run.mjs';
 import { took } from '../tools/jobs.mjs';
 import { keysReady, loginAnswer, signHint, signingReady, sshHint, sshLogin, usesSsh } from '../tools/ssh.mjs';
 import { listFiles, searchFiles } from '../tools/fs.mjs';
-import { hideBuilt, realBuilt } from './studio.mjs';
+import { hideBuilt as studioHidden, realBuilt as studioReal } from './studio.mjs';
+import { hideBase, realBase } from './design-system.mjs';
+// What a page shows the model folded: the studio's built line and the filled-in base styles (13 Dec 2026).
+const hideBuilt = (text) => hideBase(studioHidden(text));
+const realBuilt = (text, before) => realBase(studioReal(text, before), before);
 import { readSkillPath, readSkills, readNearPath, readGuidePath, readGuides } from './prompt-files.mjs';
 import { prepareSkill, savedSkillLine } from './skill-write.mjs';
 import { noteSkillUse, writeSkillFile } from './skill-store.mjs';
@@ -311,10 +316,14 @@ export async function execute(name, args, prepared, env) {
         const lines = full.replace(/\n$/, '').split('\n');
         const hits = matchLines(lines, want);
         if (hits.length) {
-          const shown = linesAround(args.path, lines, hits, { around: 6, maxLines: 120 });
+          // A hit on the line that defines the name brings the whole definition (tools/definition.mjs).
+          const defs = definitionsAt(lines, hits, want, args.path);
+          const room = defs.spans.reduce((n, [a, b]) => n + b - a + 1, 0);
+          const shown = linesAround(args.path, lines, hits, { around: 6, maxLines: Math.max(120, room + 40), spans: defs.spans });
           const count = shown.split('\n').filter((l) => !l.startsWith('```') && !/ \(lines \d+-\d+\):$/.test(l) && l !== '').length;
           const where = hits.slice(0, 12).map((h) => h + 1).join(', ');
-          const head = `"${want}" is on ${hits.length} line${hits.length === 1 ? '' : 's'} of ${args.path} (${total} lines): ${where}${hits.length > 12 ? ', …' : ''}. The lines around ${hits.length > 12 ? 'the first of them' : 'them'}:`;
+          const defLine = defs.spans.length ? ` Its definition is whole below${defs.spans.length > 1 ? ' (each one)' : ''}, with its comment lines.${defs.notes.length ? ` ${defs.notes.join(' ')}` : ''}` : '';
+          const head = `"${want}" is on ${hits.length} line${hits.length === 1 ? '' : 's'} of ${args.path} (${total} lines): ${where}${hits.length > 12 ? ', …' : ''}.${defLine} The lines around ${hits.length > 12 ? 'the first of them' : 'them'}:`;
           return { text: `${note}${head}\n\n${cut(shown, max)}`, view: { kind: 'read', lines: count, total, content: `${head}\n\n${shown}` } };
         }
         note += `"${want}" does not appear in ${args.path}. `;

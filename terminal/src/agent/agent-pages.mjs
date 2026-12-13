@@ -11,9 +11,10 @@ import { complete } from '../flows/llm.mjs';
 import { HOME } from '../../../models/index.mjs';
 import { buildNote, buildStyles, isBuilt, readTheme, themeFor, withLook } from './studio.mjs';
 import { lookTheme } from './library.mjs';
-import { addRule, hasStylesOf, markOffered, offeredBefore, projectDesignMd, writeDesignMd, yourDesignMd } from './design-system.mjs';
+import { addRule, baseCss, fillBase, hasStylesOf, markOffered, offeredBefore, projectDesignMd, writeDesignMd, yourDesignMd } from './design-system.mjs';
 import { pagePictures } from '../flows/page-pictures.mjs';
 import { findChrome, layoutCheck, layoutNote, needsServer, pagesToCheck } from '../flows/layoutcheck.mjs';
+import { quoteProblems, styleProblems } from '../flows/page-truth.mjs';
 import { findProjects, foldersNamed, projectsNamed } from './projects.mjs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -89,6 +90,45 @@ export class PagesPart {
     return buildNote(prepared.rel, r);
   }
 
+  // The base styles a page asked for with its marks (design-system.mjs fillBase, 13 Dec 2026): the whole of
+  // DESIGN/bank/base.css put between them after every save, so a model never types it out (hearth's copy stopped at
+  // line 61 of 102 and the page's table and toast drew bare). The text for the model the first time a turn fills a
+  // page, else null.
+  fillBasePage(prepared) {
+    let html = '';
+    try { html = readFileSync(prepared.abs, 'utf8'); } catch { return null; }
+    const r = fillBase(html);
+    if (!r) return null;
+    try { writeFileSync(prepared.abs, r.html); } catch (e) { this.emit('note', { text: `Could not fill in the base styles in ${prepared.rel}: ${e.code ?? e.message}.`, tone: 'warn' }); return null; }
+    const told = (this.turn && (this.turn.basedPages ??= new Set())) || new Set();
+    if (told.has(prepared.rel)) return null;
+    told.add(prepared.rel);
+    this.emit('note', { text: `Filled in the base styles in ${prepared.rel} (DESIGN/bank/base.css, ${(r.bytes / 1024).toFixed(1)} KB, one line).`, tone: 'dim' });
+    return `Agentic Coder filled in the whole of DESIGN/bank/base.css between the base marks of ${prepared.rel}, as one line: Read shows it folded, and it is filled in again after every save, so write the page's own styles after it, never inside it.`;
+  }
+
+  // What a saved page claims that is not so (flows/page-truth.mjs, 13 Dec 2026): code quoted under a file and line that
+  // the file does not have there, and styles the page uses but never gives. A file a quote names is found from the
+  // working folder or among the files this conversation read (hearth's page named them from the repo's root while it
+  // worked from the Desktop).
+  pageTruth(html) {
+    const seen = this.readFiles?.paths?.() ?? [];
+    const roots = [this.cwd, this.turn?.workFolder].filter(Boolean);
+    const cache = new Map();
+    const find = (path) => {
+      if (cache.has(path)) return cache.get(path);
+      const clean = path.replace(/^~\//, `${homedir()}/`).replace(/^\.\//, '');
+      const tries = [...(clean.startsWith('/') ? [clean] : roots.map((r) => resolve(r, clean))), ...seen.filter((a) => a.endsWith(`/${clean}`))];
+      let file = null;
+      for (const abs of tries) {
+        try { if (statSync(abs).isFile() && statSync(abs).size < 2_000_000) { file = { rel: path, lines: readFileSync(abs, 'utf8').split('\n') }; break; } } catch {}
+      }
+      cache.set(path, file);
+      return file;
+    };
+    try { return [...quoteProblems(html, { find }), ...styleProblems(html, { base: baseCss() })]; } catch { return []; }
+  }
+
   // The layout check of the pages this message changed (flows/layoutcheck.mjs):
   // the text for the model when something is broken, else null. `again`: a
   // look after its fix, which says what is left. `send`: what it finds goes
@@ -112,8 +152,14 @@ export class PagesPart {
       try { html = readFileSync(abs, 'utf8'); } catch { continue; }
       const server = needsServer(html);
       if (server) { this.emit('note', { text: `Layout check skipped for ${rel}: ${server}.`, tone: 'dim' }); continue; }
+      const truth = this.pageTruth(html);
       const r = await layoutCheck(abs, { chrome });
-      if (r.skipped) { this.emit('note', { text: `Layout check skipped for ${rel}: ${r.skipped}.`, tone: 'dim' }); continue; }
+      if (r.skipped) {
+        this.emit('note', { text: `Layout check skipped for ${rel}: ${r.skipped}.`, tone: 'dim' });
+        if (!truth.length) continue;
+        Object.assign(r, { problems: [], secs: 0 });
+      }
+      r.problems = [...(r.problems ?? []), ...truth];
       ran++;
       const n = r.problems.length;
       // `check` is the same result for the screen, which draws it as a step with each problem named.
