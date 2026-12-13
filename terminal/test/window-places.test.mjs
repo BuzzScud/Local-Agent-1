@@ -150,6 +150,10 @@ test('the Command Center: one rail entry in the place of the Set up and Lab sect
   const moved = src.slice(src.indexOf('const MOVED = ['), src.indexOf('const END = ['));
   for (const id of ['p:profiles', 'p:instructions', 'p:harness', 'p:remote', 'p:arena', 'p:flow', 'p:builder', 'p:bonsai', 'p:hub', "'/connections'"]) expect(moved).toContain(id);
   expect(src).toContain('[...RAIL, ...MOVED, ...END]'); // ⌘K
+  // its badge: the page's count of cards that need attention, and the page opened unseen at the start
+  expect(rail).toContain("badge: 'command'");
+  expect(src).toContain("command: [PL.cmdWarn || '', 'amber']");
+  expect(src).toContain("openPage('command', el)");
   expect(src).toMatch(/command: \['Command Center', /); // its own PAGES entry, so whyOf works
   const { PAGES } = await import('../src/window/places.mjs');
   expect(PAGES.command).toBe('/command');

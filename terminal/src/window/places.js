@@ -49,7 +49,7 @@
     { sec: 'Automate', key: 'auto' },
     { run: '/loop', ic: 'loop', tx: 'Loops', why: 'The loops of this conversation: the board and the Library', badge: 'loops' },
     { id: 'p:memory', ic: 'mem', tx: 'Memory' },
-    { id: 'p:command', ic: 'cmd', tx: 'Command Center', why: 'Set up and Lab: every service, profile and test page in one place' },
+    { id: 'p:command', ic: 'cmd', tx: 'Command Center', why: 'Set up and Lab: every service, profile and test page in one place', badge: 'command' },
   ];
   // Set up and Lab moved into the Command Center (12 Dec 2026, the owner's pick: docs/design rounds/
   // agentic-coder-command-center-design-2026-12-12.html). Each is still a place: a card there opens it, and ⌘K finds it.
@@ -104,7 +104,7 @@
     const working = S.tabs.filter((t) => t.state === 'work').length, asks = S.tabs.filter((t) => t.state === 'asks' || t.alert === 'needs').length;
     const g = PL.git, red = g?.prs?.some((p) => p.checks === 'bad') || g?.checks?.some((c) => c.state === 'bad');
     const loops = Number(String(S.last?.loopsBadge ?? '').match(/\d+/)?.[0] || 0) || (S.last?.loopsBadge ? 1 : 0);
-    const b = { agents: [asks || working || '', asks ? 'amber' : 'blue'], review: [PL.count || '', ''], git: [red ? '!' : g?.behind ? '↓' + g.behind : '', red ? 'red' : 'amber'], loops: [loops || '', 'blue'] };
+    const b = { agents: [asks || working || '', asks ? 'amber' : 'blue'], review: [PL.count || '', ''], git: [red ? '!' : g?.behind ? '↓' + g.behind : '', red ? 'red' : 'amber'], loops: [loops || '', 'blue'], command: [PL.cmdWarn || '', 'amber'] };
     const key = JSON.stringify(b);
     if (key === badgeWas) return;
     badgeWas = key;
@@ -272,9 +272,12 @@
   function say(text) { placeGo('chat'); run(text); }
   // A card of the Command Center (a hub page in its frame) asks for a place: only from a frame of ours, only a place
   // that moved there (its own id, or Connections' /connections).
+  // It also says how many of its cards need attention: the rail's Command Center shows that as its badge.
   addEventListener('message', (e) => {
+    if (![...pview.querySelectorAll('iframe')].some((f) => f.contentWindow === e.source)) return;
+    if (e.data?.command) { PL.cmdWarn = Math.max(0, Number(e.data.command.attention) || 0); railBadges(); return; }
     const go = e.data?.place;
-    if (typeof go !== 'string' || ![...pview.querySelectorAll('iframe')].some((f) => f.contentWindow === e.source)) return;
+    if (typeof go !== 'string') return;
     const r = MOVED.find((m) => m.id === go || m.run === go);
     if (r) { if (r.id) placeGo(r.id); else say(r.run); }
   });
@@ -439,5 +442,7 @@
   addEventListener('resize', railFit);
   setInterval(() => { railBadges(); if (PL.view === 'agents') return; railWho(); }, 1000);
   if (!ALONE) recount(1500);
+  // The Command Center's page, opened unseen once the window has settled, so its badge shows before you open it.
+  if (!ALONE) setTimeout(() => { if (PL.made.has('p:command')) return; const el = viewEl('p:command'); el.hidden = PL.view !== 'p:command'; openPage('command', el); }, 4000);
   Object.assign(window, { placeGo, palToggle, palClose, railFold, railFit, railWho, railBadges });
 })();

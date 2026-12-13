@@ -99,6 +99,8 @@ body{
   function drawStatus() {
     const n = (s) => [...state.values()].filter((v) => v === s).length;
     document.getElementById('status').innerHTML = chip('warn', n('warn'), 'need attention') + chip('ok', n('ok'), 'ok') + (n('loading') ? chip('neutral', n('loading'), 'loading') : '');
+    // the window's rail shows the count on its Command Center entry
+    if (window.parent !== window && !n('loading')) window.parent.postMessage({ command: { attention: n('warn'), ok: n('ok') } }, location.ancestorOrigins?.[0] || '*');
   }
   function set(card, s, words, cls) {
     state.set(card, s);

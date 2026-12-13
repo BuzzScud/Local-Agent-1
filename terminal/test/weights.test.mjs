@@ -348,5 +348,6 @@ test('the Command Center: GET /command answers 200 with the ten cards in Set up 
     expect(html.match(/class="card"/g).length).toBe(10);
     for (const j of ['/profiles.json', '/instructions.json', '/harness.json', '/remote.json', '/tests.json', '/flow.json', '/builder.json', '/bonsai.json', '/docs.json']) expect(html).toContain('data-json="' + j + '"');
     expect(html).not.toContain('<!--CARDS-->');
+    expect(html).toContain('postMessage({ command: { attention:'); // the rail's badge
   } finally { s.stop(); }
 });
