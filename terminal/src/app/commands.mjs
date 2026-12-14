@@ -24,7 +24,7 @@ export const COMMANDS = [
   { name: 'hooks', desc: "The app's checks (empty reply, tests after a change, done check…) as hooks: which run while the model decides (/effort's Who decides); switch one on or off; lean switches them all off (the model checks its own work, like Claude Code), full brings them back", arg: '[on|off] [number|name|all] | lean | full' },
   { name: 'rewind', desc: 'Put the files and the conversation back to before one of your messages (esc twice)' },
   { name: 'resume', desc: 'Pick up an earlier conversation in this folder; a number opens the one the start page numbers so', arg: '[n]', picker: true },
-  { name: 'model', desc: 'Pick the model and its effort' },
+  { name: 'model', desc: 'Pick the model and its effort; /model <name> goes straight to one on this Mac' },
   // /tune (27 Oct 2026): the model in use in one panel; on a model of an Ollama service its own rows (app/limits.mjs TUNE_ROWS).
   { name: 'tune', desc: 'Tune the model in use: a preset, temperature and sampling, thinking time, steps and its own instructions; t tests them on 3 short Arena tasks', arg: '[notes <text>|notes off|test]', picker: true },
   // /bonsai (27 Oct 2026): the hub's Bonsai tab, live (bonsai-hub.mjs); on a service only, beside /tune.

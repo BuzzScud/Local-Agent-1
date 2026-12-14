@@ -1204,6 +1204,52 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the rail opens Agen
   } finally { await p.close(); }
 }, 90_000);
 
+// 14 Dec 2026 (the owner: "update the agentic coder ui too, so i can choose between api or a local model on the mac"):
+// the model menu has two sides, API & services and This Mac; it opens on the side the model in use runs on, ←→ or a
+// click changes side, a model here is picked with /model <id>, one not here yet says so and still runs /model (the
+// app says how to get it).
+test.skipIf(needs('chrome', findChrome))('in a real browser: the model menu has an API side and a This Mac side, and a model on this Mac is picked with /model', async () => {
+  const p = await openPage();
+  try {
+    const models = [{ id: 'hearth', word: 'hearth', name: 'hearth', where: 'employee.hearth.monster', on: true }];
+    const local = [
+      { id: 'bonsai25', name: 'Bonsai 2.5 27B', by: 'Prism ML', gb: '7.5 GB', ready: true, write: 13.8, read: 53, on: false, setup: null },
+      { id: 'qwen', name: 'Qwen3.5 9B', by: 'Qwen', gb: '6.9 GB', ready: false, write: 18.1, read: 190, on: false, setup: 'coding setup --model qwen' },
+    ];
+    await p.say({ ...base, models, local, efforts: [], effortLevel: null });
+    const sent = () => p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('');
+    const side = () => p.js(`document.querySelector('#mdrop .side2 .on')?.dataset.mtab ?? null`);
+    const rows = () => p.js(`[...document.querySelectorAll('#mdrop [data-local], #mdrop [data-model]')].map((i) => i.querySelector('.l').textContent + ' · ' + i.querySelector('.c').textContent)`);
+    await p.click('#pill');
+    // on hearth: it opens on the API side, the dot on that side
+    expect(await side()).toBe('api');
+    expect(await rows()).toEqual(['hearth · in use']);
+    expect(await p.js(`Boolean(document.querySelector('#mdrop [data-mtab="api"] .dot')) && !document.querySelector('#mdrop [data-mtab="mac"] .dot')`)).toBe(true);
+    // the switch: This Mac lists its models, ready or not here, with their speed or the command that brings them
+    await p.click('#mdrop [data-mtab="mac"]');
+    expect(await side()).toBe('mac');
+    expect(await rows()).toEqual(['Bonsai 2.5 27B · ready', 'Qwen3.5 9B · not here']);
+    expect(await p.js(`document.querySelector('#mdrop [data-local="bonsai25"] .d').textContent`)).toBe('13.8 tok/s writing · 53 reading · 7.5 GB');
+    expect(await p.js(`document.querySelector('#mdrop [data-local="qwen"] .d').textContent`)).toBe('coding setup --model qwen · 6.9 GB');
+    // ← goes back to the API side, → to this Mac
+    await p.press('ArrowLeft', 37);
+    expect(await side()).toBe('api');
+    await p.press('ArrowRight', 39);
+    expect(await side()).toBe('mac');
+    // a pick runs /model <id> and closes the menu
+    await p.click('[data-local="bonsai25"]');
+    expect([sent(), await p.js(`Boolean(document.getElementById('mdrop'))`)]).toEqual(['/model bonsai25\r', false]);
+    // on Bonsai: it opens on this Mac's side, Bonsai in use; picking it again sends nothing
+    await p.say({ ...base, models: models.map((m) => ({ ...m, on: false })), local: local.map((m) => ({ ...m, on: m.id === 'bonsai25' })), efforts: [], effortLevel: null });
+    await p.click('#pill');
+    expect(await side()).toBe('mac');
+    expect((await rows())[0]).toBe('Bonsai 2.5 27B · in use');
+    await p.press('Enter', 13);
+    expect(sent()).toBe('/model bonsai25\r');
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 90_000);
+
 // 12 Dec 2026 (the owner: "when i click on the middle button, i want it to bring up a dropdown menu too" and "make it so
 // the 2 agentic coders share conversations"): the model button opens a menu of the saved models and the efforts, a pick
 // typed as /remote and /effort are; the Chats list tags the other Mac's conversations, says it is shared, and asks first

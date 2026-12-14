@@ -189,6 +189,10 @@ export function serverArgs(model, { ctx, port, draft = false, host = '127.0.0.1'
     // file of its own to load: the server finds it in the model.
     ...(draft && model.draft ? [
       ...(model.draft.inFile ? [] : ['-md', draftPath(model)]), '--spec-type', model.draft.type, '--spec-draft-n-max', String(model.draft.nMax), ...(model.draft.inFile ? [] : ['-ngld', '99']),
+      // The fewest words a guess may have, and how sure the helper must be to guess at all (Bonsai 2.5's Mac
+      // setting: 0 and 0.6, PrismML's mtp-metal.json). Only a model that names them: older engines lack the flags.
+      ...(model.draft.nMin != null ? ['--spec-draft-n-min', String(model.draft.nMin)] : []),
+      ...(model.draft.pMin != null ? ['--spec-draft-p-min', String(model.draft.pMin)] : []),
       ...(model.draft.ownCache === false ? [] : ['-ctkd', 'q8_0', '-ctvd', 'q8_0']),
       ...(model.draft.ubatch ? ['-ub', String(model.draft.ubatch)] : []),
       ...(model.spec && model.draft.type.includes('ngram-simple') ? ['--spec-ngram-simple-size-n', String(model.spec.n), '--spec-ngram-simple-size-m', String(model.spec.m)] : []),

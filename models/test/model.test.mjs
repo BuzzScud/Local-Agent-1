@@ -4,15 +4,15 @@
 // test material (fixtures/), the measured models the memory math is checked on.
 import { test, expect } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { MODELS, DEFAULT_MODEL, EMBEDDERS, DEFAULT_EMBEDDER, RERANKERS, modelPath, thinkingKwargs, thinkingLevel, kvBytesPerToken, needBytes, chooseContext, serverArgs, modelFolder, cacheFlags, CACHE_ROOM } from '../index.mjs';
+import { MODELS, DEFAULT_MODEL, EMBEDDERS, DEFAULT_EMBEDDER, RERANKERS, engineOf, serverBinOf, modelPath, thinkingKwargs, thinkingLevel, kvBytesPerToken, needBytes, chooseContext, serverArgs, modelFolder, cacheFlags, CACHE_ROOM } from '../index.mjs';
 import bonsai27b from './fixtures/bonsai-2-27b.mjs';
 import gemma12b from './fixtures/gemma-4-12b.mjs';
 
 const m = bonsai27b; // the 27B: its settings as tested on this Mac (25-28 Sep 2026)
 const g = gemma12b;
 
-test('Qwen3.5 9B is the default (since 30 Sep 2026) and K2 Horizon 7B the second model; Gemma and both Bonsais left on 9 Oct 2026, their folders with them', () => {
-  expect(Object.keys(MODELS)).toEqual(['qwen', 'k2']);
+test('Qwen3.5 9B is the default (since 30 Sep 2026), K2 Horizon 7B the second model and Bonsai 2.5 27B the third (14 Dec 2026); Gemma and both Bonsai 2s left on 9 Oct 2026, their folders with them', () => {
+  expect(Object.keys(MODELS)).toEqual(['qwen', 'k2', 'bonsai25']);
   expect(DEFAULT_MODEL).toBe('qwen');
   for (const id of ['gemma', 'bonsai', 'constantkv']) expect(MODELS[id]).toBeUndefined();
   for (const f of ['gemma-4-12b', 'bonsai-2-27b', 'bonsai-2-27b-constantkv']) expect(existsSync(new URL(`../${f}/model.mjs`, import.meta.url))).toBe(false);
@@ -159,6 +159,36 @@ test('Qwen3.5 9B: Low / High like Gemma, its own MTP inside the file, about twic
   expect(a[a.indexOf('-np') + 1]).toBe('2');
 });
 
+// 14 Dec 2026 (the owner: "lets use bonsai … add a local model and use it on agentic coder"; picks: a /model pick, the
+// newest Prism engine): the Mac-tuned file with its own MTP head, on Prism's build of 10 Dec, PrismML's Mac helper setting.
+test('Bonsai 2.5 27B: the Mac-tuned PQ2_0-mtp file on Prism\'s 10 Dec engine, its MTP helper at 1 guess and 60% sure, PrismML\'s sampling', () => {
+  const b = MODELS.bonsai25;
+  expect([b.name, b.file, b.bytes, b.folder, b.engine, b.engineOnly]).toEqual(['Bonsai 2.5 27B', 'Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf', 7_492_338_944, 'bonsai-2.5-27b', 'prism25', true]);
+  expect(b.sha256).toBe('ededc9fc0a8a6a8dd30914d107b2d2ce7674d789f1d05a1a481f240609aa6c23');
+  expect(engineOf(b)).toMatchObject({ id: 'prism25', tag: 'prism-b12368-cefef7c', commit: 'cefef7c9d1415814ef2d00ca721ee1b8a6984d55', patch: false });
+  expect(serverBinOf(b)).toMatch(/engine\/prism-b12368-cefef7c\/llama-server$/);
+  expect(b.draft).toMatchObject({ inFile: true, file: b.file, bytes: 0, type: 'draft-mtp', nMax: 1, nMin: 0, pMin: 0.6 });
+  const a = serverArgs(b, { ctx: 16_384, port: 17_600, draft: true });
+  for (const f of ['-md', '-ngld']) expect(a).not.toContain(f);
+  expect(a[a.indexOf('--spec-type') + 1]).toBe('draft-mtp');
+  expect(a[a.indexOf('--spec-draft-n-max') + 1]).toBe('1');
+  expect(a[a.indexOf('--spec-draft-n-min') + 1]).toBe('0');
+  expect(a[a.indexOf('--spec-draft-p-min') + 1]).toBe('0.6');
+  // without the helper: none of its flags, the n-grams instead
+  const off = serverArgs(b, { ctx: 16_384, port: 17_600, draft: false });
+  for (const f of ['--spec-draft-p-min', '--spec-draft-n-min']) expect(off).not.toContain(f);
+  expect(off[off.indexOf('--spec-type') + 1]).toBe('ngram-simple');
+  // a model that names no minimum or cut-off sends neither (older engines lack the flags)
+  const q = serverArgs(MODELS.qwen, { ctx: 16_384, port: 17_600, draft: true });
+  for (const f of ['--spec-draft-p-min', '--spec-draft-n-min']) expect(q).not.toContain(f);
+  expect(b.sampling).toEqual({ temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0 });
+  expect(b.thinkingSampling).toEqual({ temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0 });
+  expect(b.thinkingLevels.map((l) => [l.label, l.effort])).toEqual([['Low', null], ['Medium', 'medium'], ['High', 'xhigh']]);
+  // Qwen3.8-27B's layout, as Bonsai 2's: the same cache a token
+  expect(kvBytesPerToken(b)).toBe(kvBytesPerToken(m));
+  expect(b.measured).toEqual({ read: 53, write: 13.8 });
+});
+
 test('a helper inside the model file (draft.inFile, Qwen3.5\'s own MTP layer): no -md file to load, the same guessing flags', () => {
   const q = { ...MODELS.qwen, draft: { inFile: true, file: MODELS.qwen.file, bytes: 0, type: 'draft-mtp,ngram-simple', nMax: 1, computeBytes: 0.25e9 } };
   const a = serverArgs(q, { ctx: 65_536, port: 17_600, draft: true });
@@ -210,5 +240,5 @@ test('the memory\'s matcher: BGE-M3, in the engine\'s embedding mode, beside the
   // none of the chat model's flags
   for (const f of ['--jinja', '--reasoning-budget', '-md', '--slot-save-path', '--spec-type']) expect(a).not.toContain(f);
   // and it is not one of the models /model offers
-  expect(Object.keys(MODELS)).toEqual(['qwen', 'k2']);
+  expect(Object.keys(MODELS)).toEqual(['qwen', 'k2', 'bonsai25']);
 });

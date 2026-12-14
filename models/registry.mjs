@@ -34,6 +34,10 @@ export const isRealHome = (home = HOME) => resolve(home) === NEW_HOME;
 export const ENGINES = {
   official: { id: 'official', tag: 'llama-v0.5.0-7fe450e', repo: 'https://github.com/ggml-org/llama.cpp.git', commit: '7fe450e19305b828c199d602c23a8337aaa1f03b', patch: false },
   prism: { id: 'prism', tag: 'prism-adfffbe-pq2mc1', repo: 'https://github.com/PrismML-Eng/llama.cpp.git', commit: 'adfffbe41b2cabcd51fff326ab045662265062bb', patch: true },
+  // prism25: Prism ML's llama.cpp of 10 Dec 2026 (prism-b12368), as released: Bonsai 2.5 27B's engine. It has
+  // the MTP helper (draft-mtp) and its own kernel that checks 2-3 guessed words in one pass on M1-M4 (b12220),
+  // so our patch is not needed (measured 14 Dec 2026 on the M4: 13.8 tokens/s with the helper).
+  prism25: { id: 'prism25', tag: 'prism-b12368-cefef7c', repo: 'https://github.com/PrismML-Eng/llama.cpp.git', commit: 'cefef7c9d1415814ef2d00ca721ee1b8a6984d55', patch: false },
   ifm: { id: 'ifm', tag: 'ifm-k2horizon-42adf01', repo: 'https://github.com/ifm-ai/llama.cpp.git', commit: '42adf019f76013dac873b5b43950d54d5ab27216', patch: false },
   mlx: { id: 'mlx', tag: 'mlx-crystal-2.0.0', python: true, runtime: 'crystal_runtime==2.0.0' },
 };
@@ -54,10 +58,12 @@ export const DEFAULT_PORT = 17600;
 // (copy this model's as a start), import it here, and add it to the list.
 // Bonsai 2 27B, Bonsai 2 27B ConstantKV and Gemma 4 12B left the list on
 // 9 Oct 2026, their folders with them.
+// Bonsai 2.5 27B came back on 14 Dec 2026 as a pick in /model (hearth stays the main model).
 import qwen35_9b from './qwen3.5-9b/model.mjs';
 import k2Horizon7b from './k2-horizon-7b/model.mjs';
+import bonsai25 from './bonsai-2.5-27b/model.mjs';
 
-const ALL = [qwen35_9b, k2Horizon7b];
+const ALL = [qwen35_9b, k2Horizon7b, bonsai25];
 export const MODELS = Object.fromEntries(ALL.map((m) => [m.id, m]));
 
 // Qwen3.5 9B since 30 Sep 2026: with thinking on it passed 24 of 24 practice

@@ -5,6 +5,25 @@ import { kindWord } from './remote-form.mjs';
 import { showLimit } from './limits.mjs';
 import { openTune, saveTuneNotes, startTuneTest } from './tune-cmd.mjs';
 import { useHelperModel } from './subagents-cmd.mjs';
+import { existsSync } from 'node:fs';
+import { modelPath, serverBinOf, engineOf, MODELS } from '../../../models/index.mjs';
+import { saveSettings } from './store.mjs';
+import { localByWord } from './model-menu.mjs';
+
+// /model <name>: straight to a model on this Mac (the window's model menu sends it; 14 Dec 2026). From a remote it
+// comes back to this Mac with that model (pickHere: the remote stays saved, off); here a different model restarts
+// the model server in place, as a pick in /model does. One whose file or engine is not here says how to get it.
+export function useLocalModel(self, word) {
+  const picked = localByWord(word);
+  if (!picked) { self.push({ type: 'note', text: `/model: no model "${word}" on this Mac's list. The models: ${Object.values(MODELS).map((m) => `${m.id} (${m.name})`).join(', ')}.`, tone: 'warn' }); return false; }
+  const missing = [!existsSync(modelPath(picked)) && `downloads it (${(picked.bytes / 1e9).toFixed(1)} GB)`, picked.engine && !existsSync(serverBinOf(picked)) && (engineOf(picked).python ? 'sets up its Python (a few minutes)' : 'builds its model server (about 3 minutes)')].filter(Boolean);
+  if (missing.length) { self.push({ type: 'note', text: `${picked.name} is not ready on this Mac yet: coding setup --model ${picked.id} ${missing.join(' and ')}. Then pick it again.`, tone: 'warn' }); return false; }
+  if (self.model.remote) { self.pickHere(picked); return true; }
+  if (picked.id === self.model.id) { self.push({ type: 'note', text: `Already on ${picked.name}, on this Mac.`, tone: 'dim' }); return true; }
+  saveSettings({ model: picked.id });
+  self.switchModel(picked);
+  return true;
+}
 
 export const MODEL_COMMANDS = ['start', 'stop', 'autostart', 'model', 'tune', 'profiles', 'subagents', 'usage', 'key', 'stats', 'doctor'];
 
@@ -23,6 +42,7 @@ export function slashModel(self) {
         break;
       }
       case 'model': {
+        if (arg.trim()) { useLocalModel(self, arg.trim()); break; }
         self.openModelPicker();
         break;
       }

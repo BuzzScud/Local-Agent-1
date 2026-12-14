@@ -309,13 +309,13 @@ test('every model: /models.json lists each with its tags, /model/<id> gives that
   const r = require('node:child_process').spawnSync('bun', ['-e', script], { env: { ...process.env, AGENTIC_HOME: home }, encoding: 'utf8', timeout: 30000 });
   const out = JSON.parse(r.stdout.trim().split('\n').pop() || (() => { throw new Error(r.stderr); })());
   const K2 = 'K2-Horizon-7B-Q5_K_M', Q = 'Qwen3.5-9B-MTP-UD-Q5_K_XL';
-  // no file yet: both are listed (Qwen and K2 Horizon since Gemma and Bonsai left on 9 Oct 2026), both "not on this Mac", and the default is the one in use
+  // no file yet: all are listed (Qwen and K2 Horizon since Gemma and Bonsai 2 left on 9 Oct 2026, Bonsai 2.5 since 14 Dec), both "not on this Mac", and the default is the one in use
   expect(out.none.inUse).toBe('qwen');
-  expect(out.none.models.map((m) => [m.id, m.name, m.missing, m.size, m.tags])).toEqual([['qwen', 'Qwen3.5 9B', true, 0, ['default', 'in use now', 'not on this Mac']], ['k2', 'K2 Horizon 7B', true, 0, ['not on this Mac']]]);
+  expect(out.none.models.map((m) => [m.id, m.name, m.missing, m.size, m.tags])).toEqual([['qwen', 'Qwen3.5 9B', true, 0, ['default', 'in use now', 'not on this Mac']], ['k2', 'K2 Horizon 7B', true, 0, ['not on this Mac']], ['bonsai25', 'Bonsai 2.5 27B', true, 0, ['not on this Mac']]]);
   // the model /model saved last is the one in use, its edited copy counted as the model itself
   expect(out.one.inUse).toBe('k2');
-  expect(out.one.models.map((m) => [m.id, m.missing, m.tags])).toEqual([['qwen', true, ['default', 'not on this Mac']], ['k2', false, ['in use now']]]);
-  expect(out.both.models.map((m) => [m.id, m.missing, m.size > 0, m.by.length > 0, m.file])).toEqual([['qwen', false, true, true, `${Q}.gguf`], ['k2', false, true, true, `${K2}.gguf`]]);
+  expect(out.one.models.map((m) => [m.id, m.missing, m.tags])).toEqual([['qwen', true, ['default', 'not on this Mac']], ['k2', false, ['in use now']], ['bonsai25', true, ['not on this Mac']]]);
+  expect(out.both.models.map((m) => [m.id, m.missing, m.size > 0, m.by.length > 0, m.file])).toEqual([['qwen', false, true, true, `${Q}.gguf`], ['k2', false, true, true, `${K2}.gguf`], ['bonsai25', true, false, true, 'Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf']]);
   expect(out.bytes).toEqual([[206, 'GGUF'], [206, 'GGUF'], [416, ''], [404, '']]);
   // each model's copy is its own file with its own manifest, built from that model's original
   expect([out.saveQ.status, out.saveQ.body.saved.base, out.saveQ.body.saved.file, out.saveQ.body.rowsChanged]).toEqual([200, 'qwen', `${Q}-edited.gguf`, 1]);
@@ -327,7 +327,7 @@ test('every model: /models.json lists each with its tags, /model/<id> gives that
   expect(out.listed).toEqual([['qwen-edited', 'Qwen3.5 9B · edited', 'qwen', 1], ['k2-edited', 'K2 Horizon 7B · edited', 'k2', 2]]);
   expect(out.byId).toEqual([`${Q}-edited.gguf`, `${K2}-edited.gguf`, null]);
   expect(out.json.saved.base).toBe('qwen'); expect(Object.keys(out.json.all)).toEqual(['qwen', 'k2']); // saved: the default model's copy
-  expect(out.tagged).toEqual([['qwen', 1], ['k2', 2]]);
+  expect(out.tagged).toEqual([['qwen', 1], ['k2', 2], ['bonsai25', 0]]);
   // removing one model's copy leaves the other's
   expect(out.revert).toBe(200);
   expect(out.after).toEqual({ all: ['k2'], files: [`${Q}.gguf`, 'edited-k2.json', `${K2}-edited.gguf`, `${K2}.gguf`].sort(), k2CopyIntact: true });

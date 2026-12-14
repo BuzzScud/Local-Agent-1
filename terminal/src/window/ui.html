@@ -334,7 +334,19 @@ button { font: inherit; color: inherit; }
 /* The model button's menu (12 Dec 2026, the owner: "when i click on the middle button, i want it to bring up a dropdown
    menu too"): the models saved on this Mac with where each runs, the effort, and /model and /connections a row away. */
 .pill .car { font-size: 10px; opacity: .8; margin-left: 1px; } .pill.open { background: rgba(95,175,255,.2); border-color: var(--accent); }
-#mdrop { width: 360px; }
+#mdrop { width: 384px; }
+#mdrop .side2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 2px 4px 6px; background: rgba(255,255,255,.035); border: 1px solid var(--hair); border-radius: 9px; }
+#mdrop .side2 button { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 6px; background: none; color: var(--dim); font: 500 12.5px var(--sans); padding: 7px 8px; cursor: pointer; }
+#mdrop .side2 button:hover { color: var(--text); }
+#mdrop .side2 button.on { background: #2e2e34; color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 1px 3px rgba(0,0,0,.45); }
+#mdrop .side2 svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+#mdrop .side2 .dot { position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+#mdrop .it { grid-template-columns: 18px 1fr auto; } #mdrop .it .c { grid-column: 3; justify-self: end; }
+#mdrop .tag { font: 600 10.5px var(--sans); letter-spacing: .02em; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+#mdrop .tag.use { color: var(--accent); background: var(--accent-bg); }
+#mdrop .tag.ok { color: var(--dim); border: 1px solid var(--hair2); }
+#mdrop .tag.no { color: var(--faint); border: 1px dashed var(--hair2); }
+#mdrop .it.off .l { color: var(--dim); } #mdrop .it.off .d { font-family: var(--mono); font-size: 11px; }
 #mdrop .it .c { color: var(--accent); }
 #mdrop .it.more .l { color: var(--dim); } #mdrop .it.more .c { color: var(--faint); font: 11px var(--mono); grid-column: 3 / span 1; white-space: nowrap; justify-self: end; }
 #mdrop .it.more { grid-template-columns: 18px 1fr auto; }
@@ -1013,17 +1025,34 @@ function placeModeMenu() {
   pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px';
   pop.style.bottom = (innerHeight - r.top + 6) + 'px';
 }
-// The model button's menu: the set-ups saved on this Mac, each { id, word, name, where, on }, and the efforts of the
-// model in use (model-menu.mjs). A pick runs /remote <word> or /effort <id>, as typed.
+// The model button's menu (12 Dec 2026), and since 14 Dec 2026 two sides (the owner: "so i can choose between api or a
+// local model on the mac? make it look nice"): API & services, the set-ups saved on this Mac (settings.json remotes,
+// each { id, word, name, where, on }: a pick runs /remote <word>), and This Mac, its own models (model-menu.mjs
+// menuLocal, each { id, name, by, gb, ready, write, on, setup }: a pick runs /model <id>). It opens on the side the
+// model in use runs on; ←→ or a click on the switch changes side. The efforts of the model in use under both.
+function menuSide() { return S.modelTab ?? ((S.last?.local ?? []).some((m) => m.on) ? 'mac' : 'api'); }
+function menuRows() { return menuSide() === 'mac' ? (S.last?.local ?? []).map((m) => ({ ...m, side: 'mac' })) : (S.last?.models ?? []).map((m) => ({ ...m, side: 'api' })); }
 function modelMenuHtml() {
-  const ms = S.last?.models ?? [], efs = S.last?.efforts ?? [], lv = S.effortNow ?? S.last?.effortLevel ?? null;
-  let h = '<div class="mpop" id="mdrop" role="menu"><div class="hd">Model<span>' + (ms.length ? ms.length + ' saved on this Mac' : '') + '</span></div>';
-  h += ms.length ? ms.map((m, i) => '<div class="it' + (i === S.modelCur ? ' cur' : '') + '" role="menuitemradio" aria-checked="' + Boolean(m.on) + '" data-model="' + esc(m.id) + '"><span class="n">' + (i + 1) + '</span><span class="l">' + esc(m.name) + '</span><span class="c">' + (m.on ? '✓' : '') + '</span><span class="d">' + esc(m.where) + '</span></div>').join('')
-    : '<div class="it more" data-run="/remote"><span class="n"></span><span class="l">No model saved yet: connect one</span><span class="c">/remote</span></div>';
+  const api = S.last?.models ?? [], mac = S.last?.local ?? [], efs = S.last?.efforts ?? [], lv = S.effortNow ?? S.last?.effortLevel ?? null;
+  const side = menuSide(), rows = menuRows(), runsMac = mac.some((m) => m.on), runsApi = api.some((m) => m.on);
+  let h = '<div class="mpop" id="mdrop" role="menu"><div class="hd">Model<span>runs on ' + (runsMac ? 'this Mac' : runsApi ? 'an API' : '…') + '</span></div>';
+  h += '<div class="side2" role="tablist">'
+    + '<button role="tab" data-mtab="api" aria-selected="' + (side === 'api') + '" class="' + (side === 'api' ? 'on' : '') + '"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 12.5h7.2a3 3 0 0 0 .4-6 4 4 0 0 0-7.7-1A3.5 3.5 0 0 0 4.5 12.5Z"/></svg>API &amp; services' + (runsApi ? '<i class="dot" title="in use"></i>' : '') + '</button>'
+    + '<button role="tab" data-mtab="mac" aria-selected="' + (side === 'mac') + '" class="' + (side === 'mac' ? 'on' : '') + '"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 13.5h4M8 11v2.5"/></svg>This Mac' + (runsMac ? '<i class="dot" title="in use"></i>' : '') + '</button></div>';
+  if (side === 'api') {
+    h += api.length ? api.map((m, i) => '<div class="it' + (i === S.modelCur ? ' cur' : '') + '" role="menuitemradio" aria-checked="' + Boolean(m.on) + '" data-model="' + esc(m.id) + '"><span class="n">' + (i + 1) + '</span><span class="l">' + esc(m.name) + '</span><span class="c">' + (m.on ? '<b class="tag use">in use</b>' : '') + '</span><span class="d">' + esc(m.where) + '</span></div>').join('')
+      : '<div class="it more" data-run="/remote"><span class="n"></span><span class="l">No service saved yet: connect one</span><span class="c">/remote</span></div>';
+  } else {
+    h += mac.length ? mac.map((m, i) => {
+      const facts = m.ready ? [m.write ? m.write + ' tok/s writing' : '', m.read ? m.read + ' reading' : '', m.gb].filter(Boolean).join(' · ') : m.setup + ' · ' + m.gb;
+      const tag = m.on ? '<b class="tag use">in use</b>' : m.ready ? '<b class="tag ok">ready</b>' : '<b class="tag no">not here</b>';
+      return '<div class="it' + (i === S.modelCur ? ' cur' : '') + (m.ready ? '' : ' off') + '" role="menuitemradio" aria-checked="' + Boolean(m.on) + '" data-local="' + esc(m.id) + '"><span class="n">' + (i + 1) + '</span><span class="l">' + esc(m.name) + '</span><span class="c">' + tag + '</span><span class="d">' + esc(facts) + '</span></div>';
+    }).join('') : '<div class="it more"><span class="n"></span><span class="l">No model on this Mac\'s list</span></div>';
+  }
   if (efs.length > 1) h += '<div class="sep"></div><div class="eff"><span class="k">Effort</span><span class="seg">' + efs.map((l) => '<button data-effort="' + esc(l.id) + '" class="' + (l.id === lv ? 'on' : '') + '">' + esc(l.label) + '</button>').join('') + '</span></div>';
   h += '<div class="sep"></div><div class="it more" data-run="/model"><span class="n"></span><span class="l">Every model and its settings…</span><span class="c">/model</span></div>'
     + '<div class="it more" data-run="/connections"><span class="n"></span><span class="l">Connections…</span><span class="c">/connections</span></div>';
-  return h + '<div class="ft">↑↓ choose · enter or 1–' + Math.max(1, ms.length) + ' switches · esc closes</div></div>';
+  return h + '<div class="ft">←→ side · ↑↓ choose · enter or 1–' + Math.max(1, rows.length) + ' picks · esc closes</div></div>';
 }
 // It hangs under the button, centred on it, inside the window.
 function placeModelMenu() {
@@ -1036,10 +1065,14 @@ function placeModelMenu() {
 function openModelMenu(on) {
   S.modelMenu = on; S.effortNow = null;
   const b = document.getElementById('pill'); b?.classList.toggle('open', on); b?.setAttribute('aria-expanded', String(on));
-  if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; if (S.modeMenu) openModeMenu(false); S.modelCur = Math.max(0, (S.last?.models ?? []).findIndex((m) => m.on)); renderUsage(S.last); }
+  if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; if (S.modeMenu) openModeMenu(false); S.modelTab = null; S.modelCur = Math.max(0, menuRows().findIndex((m) => m.on)); renderUsage(S.last); }
   renderDrops();
 }
 function pickModel(id) { const m = (S.last?.models ?? []).find((x) => x.id === id); openModelMenu(false); if (m && !m.on) run('/remote ' + m.word); }
+// A model on this Mac: /model <id> switches to it (from a remote too); one not here yet says how to get it.
+function pickLocal(id) { const m = (S.last?.local ?? []).find((x) => x.id === id); openModelMenu(false); if (m && !m.on) run('/model ' + m.id); }
+function pickRow(m) { if (m) (m.side === 'mac' ? pickLocal : pickModel)(m.id); }
+function menuTab(side) { if (side === menuSide()) return; S.modelTab = side; S.modelCur = Math.max(0, menuRows().findIndex((m) => m.on)); renderDrops(); }
 function pickEffort(l) { if (l !== (S.effortNow ?? S.last?.effortLevel) && run('/effort ' + l)) { S.effortNow = l; renderDrops(); } }
 function openModeMenu(on) {
   S.modeMenu = on;
@@ -1729,11 +1762,12 @@ addEventListener('keydown', (e) => {
   if (e.metaKey && e.key.toLowerCase() === 'k') { e.preventDefault(); S.folderMenu = false; renderDrops(); window.palToggle?.(); return; }
   if (e.key === 'Escape' && closePicFull()) { e.preventDefault(); return; }
   if (S.modelMenu && !e.metaKey) {
-    const ms = S.last?.models ?? [], n = Math.max(1, ms.length);
+    const ms = menuRows(), n = Math.max(1, ms.length);
     if (e.key === 'Escape') { e.preventDefault(); openModelMenu(false); return; }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); menuTab(e.key === 'ArrowLeft' ? 'api' : 'mac'); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.modelCur = (S.modelCur + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; renderDrops(); return; }
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (ms[S.modelCur]) pickModel(ms[S.modelCur].id); return; }
-    if (/^[1-9]$/.test(e.key) && Number(e.key) <= ms.length && !e.ctrlKey && !e.altKey) { e.preventDefault(); pickModel(ms[Number(e.key) - 1].id); return; }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickRow(ms[S.modelCur]); return; }
+    if (/^[1-9]$/.test(e.key) && Number(e.key) <= ms.length && !e.ctrlKey && !e.altKey) { e.preventDefault(); pickRow(ms[Number(e.key) - 1]); return; }
     openModelMenu(false);
   }
   if (S.modeMenu && !e.metaKey) {
@@ -1811,6 +1845,8 @@ document.addEventListener('click', (e) => {
   // the mode's pop-up closes on a click anywhere outside it (its own button toggles it)
   if (S.modeMenu && !t.closest('#mpop') && !t.closest('[data-act="modes"]')) openModeMenu(false);
   if (S.modelMenu && !t.closest('#mdrop') && !t.closest('#pill')) openModelMenu(false);
+  const mtab = t.closest('#mdrop [data-mtab]'); if (mtab) { menuTab(mtab.dataset.mtab); return; }
+  const loc = t.closest('#mdrop [data-local]'); if (loc) { pickLocal(loc.dataset.local); return; }
   const mdl = t.closest('[data-model]'); if (mdl) { pickModel(mdl.dataset.model); return; }
   const eff = t.closest('[data-effort]'); if (eff) { pickEffort(eff.dataset.effort); return; }
   if (S.modelMenu && t.closest('#mdrop [data-run]')) openModelMenu(false);

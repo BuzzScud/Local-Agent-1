@@ -214,7 +214,7 @@ export const onThisMac = (r) => r?.kind !== 'claude' && r?.connect !== 'ssh' && 
 // set it tried the design guide as DESIGN.md three times in one run and never read it). steps: /effort's
 // default Steps per request (terminal limits.mjs; at 40 its notes page ran out of steps at 11 minutes, at 120
 // it finished in 36). A row saved in /effort still wins.
-export const OWN_REMOTES = [{ match: /^bonsai-2(:|$)/i, rules: 'local', steps: 120 }];
+export const OWN_REMOTES = [{ match: /^bonsai-2(\.5)?(:|$)/i, rules: 'local', steps: 120 }];
 
 // An SSH destination as ssh takes it: a name from ~/.ssh/config, host or
 // user@host (a port goes in the config). Never an option ("-o…").
