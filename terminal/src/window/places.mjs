@@ -301,7 +301,7 @@ export async function filesOf(folder, q = '') {
 }
 
 // ---- the hub's pages inside the window ----------------------------------------------------------------------------------
-export const PAGES = { memory: '/memory', profiles: '/profiles', instructions: '/instructions', harness: '/harness', remote: '/remote', arena: '/arena', flow: '/flow', builder: '/builder', bonsai: '/bonsai', help: '/help', weights: '/weights', hub: '/?tab=docs', command: '/command' };
+export const PAGES = { memory: '/memory', profiles: '/profiles', instructions: '/instructions', harness: '/harness', remote: '/remote', arena: '/arena', flow: '/flow', map: '/map', builder: '/builder', bonsai: '/bonsai', help: '/help', weights: '/weights', hub: '/?tab=docs', command: '/command' };
 
 // One window's places. agents: () => the board's data (server.mjs knows the tabs).
 export function makePlaces({ folder, agents = () => ({ tabs: [] }), env = process.env, open = (url) => execFile('open', [url], () => {}) } = {}) {

@@ -10,6 +10,7 @@
 //   /help, /help.json the Help page and what it lists (help.mjs)
 //   /harness, /harness.json the Harness tab: one harness, every model in /model beside the others, read live (harness-hub.mjs)
 //   /flow, /flow.json the Flow page, in the Structure tab: how Agentic Coder works as a flow diagram, every model in /model drawn into it, read live (flow-hub.mjs)
+//   /map, /map.json   the Map (the window's rail, under Code): every file of the folder, or of Agentic Coder (?of=agentic), as a flow chart, a graph and notes, read live (map-hub.mjs)
 //   /arena            the Arena tab: run a test on one model, or battle two. It is the arena runner's own page
 //                     (models/evals/battle/): started when it is not up, and told this hub's address so its
 //                     Record button can show the page below. /battle is the same (its name before 30 Sep 2026)
@@ -49,6 +50,7 @@ import { bonsaiHub } from './bonsai-hub.mjs';
 import { profilesHub } from './profiles-hub.mjs';
 import { harnessRoute } from './harness-hub.mjs';
 import { flowRoute } from './flow-hub.mjs';
+import { mapRoute } from './map-hub.mjs';
 import { commandRoute } from './command-hub.mjs';
 import { helpData, VERSION, setupModels } from './help.mjs';
 import { MODELS, DEFAULT_MODEL, LINGER_SECS, MODELS_DIR, modelPath, readEdited, readEditedAll, writeEdited, removeEdited, editedFileName, recordData, startBattle } from '../../../models/index.mjs';
@@ -191,6 +193,7 @@ export function startWeightsServer({ path, models = Object.values(MODELS).filter
       if (url.pathname === '/help') return page(helpHtml);
       if (url.pathname === '/command') return commandRoute(url);
       if (url.pathname === '/flow' || url.pathname === '/flow.json') return flowRoute(url, cwd);
+      if (url.pathname === '/map' || url.pathname === '/map.json') return mapRoute(url, cwd);
       if (url.pathname === '/harness' || url.pathname === '/harness.json') return harnessRoute(url, cwd);
       if (url.pathname === '/tests') return page(testsHtml);
       if (url.pathname === '/builder') return page(builderHtml);

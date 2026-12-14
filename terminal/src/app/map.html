@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<!-- The Map (map-hub.mjs serves it, and /map.json what it draws): Flow chart · Graph · Folders, and a note for every
+     file, read live from the window's folder or from Agentic Coder's own code (?of=agentic). Only the Flow chart of
+     Agentic Coder itself is written here by hand (FLOW, BAND, ARROWS); any other folder's is worked out from its imports. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map</title>
+<style>
+:root{--bg:#1e1e1e;--bg2:#252525;--bg3:#2d2d2d;--line:#3a3a3a;--text:#dcddde;--mute:#8a8a8a;--faint:#5c5c5c;--hi:#ffffff;--link:#7fb4ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit}
+#app{display:grid;grid-template-columns:260px 1fr;grid-template-rows:46px 1fr;height:100vh}
+header{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--bg2)}
+header h1{font-size:14px;margin:0;font-weight:600;color:var(--hi)}
+header .meta{color:var(--mute);font-size:12px}
+.tabs[hidden]{display:none}
+#ofsw{margin-left:auto}
+.err{padding:30px;color:var(--mute)}
+.tabs{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:2px}
+.tabs button{background:none;border:0;padding:5px 12px;border-radius:5px;cursor:pointer;color:var(--mute)}
+.tabs button.on{background:var(--bg3);color:var(--hi)}
+/* explorer */
+#side{border-right:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;min-height:0}
+#side .search{padding:10px;border-bottom:1px solid var(--line)}
+#side input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font:inherit;outline:none}
+#side input:focus{border-color:#666}
+#tree{overflow:auto;flex:1;padding:6px 0 20px;font-size:12.5px}
+.tr{display:flex;align-items:center;gap:5px;padding:2px 8px;cursor:pointer;white-space:nowrap;color:#bfbfbf;border-radius:4px;margin:0 4px}
+.tr:hover{background:var(--bg3)}
+.tr.sel{background:#37373d;color:var(--hi)}
+.tr .car{width:10px;color:var(--faint);font-size:9px;flex:none}
+.tr .dot{width:7px;height:7px;border-radius:50%;flex:none}
+.tr .cnt{margin-left:auto;color:var(--faint);font-size:11px}
+.tr.dir{color:var(--text);font-weight:500}
+body.noside #app{grid-template-columns:1fr}
+body.noside #side{display:none}
+/* main */
+#main{position:relative;min-width:0;min-height:0;overflow:hidden}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+#graph canvas{display:block;width:100%;height:100%;cursor:grab}
+#graph canvas.drag{cursor:grabbing}
+.gctl{position:absolute;top:10px;left:10px;background:rgba(37,37,37,.94);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:230px;font-size:12px}
+.gctl h3{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600}
+.gctl label{display:flex;align-items:center;gap:7px;padding:2px 0;cursor:pointer}
+.gctl .row{display:flex;gap:6px;margin-top:8px}
+.gctl .row button{flex:1;background:var(--bg3);border:1px solid var(--line);border-radius:5px;padding:4px;cursor:pointer}
+.gctl .row button.on{border-color:#888;color:var(--hi)}
+.gctl input[type=range]{width:100%}
+.legend{position:absolute;bottom:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:#b5b5b5;pointer-events:none}
+.legend span{display:inline-flex;align-items:center;gap:5px;pointer-events:auto;cursor:pointer}
+.legend span.off{opacity:.3}
+.legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.hint{position:absolute;top:10px;right:10px;color:var(--faint);font-size:11.5px;text-align:right}
+/* flow */
+#flow{overflow:hidden}
+#flowwrap{position:absolute;left:0;top:0;padding:16px 22px 18px;width:1554px;transform-origin:0 0}
+#flowsvg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.cols{display:grid;grid-template-columns:repeat(6,215px);column-gap:44px;position:relative}
+.colh{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);font-weight:600;margin-bottom:10px;height:16px}
+.col{display:flex;flex-direction:column;gap:12px}
+.box{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:9px 11px 10px;cursor:pointer;position:relative;z-index:1}
+.box:hover{border-color:#777}
+.box.sel{border-color:#cfcfcf}
+.box .bt{display:flex;align-items:center;gap:7px;font-weight:600;color:var(--hi);font-size:12.5px}
+.box .bt i{width:9px;height:9px;border-radius:50%;flex:none}
+.box .bp{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--mute);margin-top:1px;word-break:break-all}
+.box .bd{color:#c4c4c4;font-size:11.5px;line-height:1.38;margin-top:4px}
+.box .bn{color:var(--faint);font-size:11px;margin-top:5px}
+.box .chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.chip{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:#bdbdbd;cursor:pointer}
+.chip:hover{color:var(--hi);border-color:#777}
+.box.you{background:#2a2a2a;border-style:dashed}
+.box.out{border-style:dashed}
+.box.seam{border-color:#9a9a9a}
+.band{margin-top:26px;border-top:1px solid var(--line);padding-top:12px}
+.band .colh{margin-bottom:10px}
+.brow{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px}
+.brow .box{padding:7px 8px}
+.brow .box .bd{font-size:10.5px}
+.brow .box .bt{font-size:11.5px}
+.brow .box .chips,.brow .box .bp{display:none}
+.alabel{font-size:10.5px;fill:#9a9a9a;font-family:-apple-system,sans-serif}
+.fnote{color:var(--mute);font-size:12px;max-width:1300px;margin:0 0 12px}
+.fnote b{color:var(--text);font-weight:600}
+/* folders view */
+#folders{overflow:hidden}
+.fg{position:absolute;left:0;top:0;padding:14px 16px;display:grid;grid-template-columns:repeat(var(--fc,8),190px);gap:8px;transform-origin:0 0}
+.fcard{background:var(--bg2);border:1px solid var(--line);border-radius:7px;padding:7px 9px;cursor:pointer}
+.fcard:hover{border-color:#777}
+.fcard h4{margin:0 0 1px;font-size:11.5px;word-break:break-all;display:flex;align-items:center;gap:7px;color:var(--hi)}
+.fcard h4 i{width:9px;height:9px;border-radius:50%}
+.fcard .fm{color:var(--faint);font-size:10.5px}
+.fcard .fl{display:flex;flex-direction:column;gap:1px;max-height:230px;overflow:auto}
+.fcard .fl a{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#bcbcbc;cursor:pointer;text-decoration:none;display:flex;gap:6px}
+.fcard .fl a:hover{color:var(--hi)}
+.fcard .fl a span{margin-left:auto;color:var(--faint)}
+.fcard .ties{font-size:10.5px;color:var(--mute);margin-top:4px;border-top:1px solid var(--line);padding-top:4px;line-height:1.35}
+.fcard .ties a{color:var(--link);cursor:pointer}
+/* note panel */
+#note{position:fixed;top:46px;right:0;bottom:0;width:360px;border-left:1px solid var(--line);background:var(--bg2);overflow:auto;padding:16px 16px 30px;z-index:6;box-shadow:-8px 0 24px rgba(0,0,0,.35);display:none}
+#note.open{display:block}
+#nclose{position:sticky;top:0;float:right;background:var(--bg3);border:1px solid var(--line);border-radius:5px;width:26px;height:26px;cursor:pointer;color:var(--mute)}
+#nclose:hover{color:var(--hi)}
+#note .empty{color:var(--mute)}
+#note h2{font-size:16px;margin:0 0 2px;color:var(--hi);word-break:break-all}
+#note .crumb{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--mute);word-break:break-all;margin-bottom:10px}
+#note .crumb a{color:var(--mute);cursor:pointer}
+#note .crumb a:hover{color:var(--hi)}
+#note .tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
+#note .tag{font-size:11px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:1px 8px;color:#bdbdbd}
+#note p.desc{margin:0 0 14px;color:#d0d0d0}
+#note h5{margin:14px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+#note .wl{display:flex;flex-direction:column;gap:1px}
+#note .wl a{color:var(--link);cursor:pointer;font-size:12.5px;text-decoration:none;word-break:break-all}
+#note .wl a:hover{text-decoration:underline}
+#note .wl a .br{color:var(--faint)}
+#note .wl small{color:var(--faint)}
+#note .more{color:var(--mute);cursor:pointer;font-size:12px}
+#tip{position:fixed;pointer-events:none;background:#111;border:1px solid #444;border-radius:6px;padding:5px 8px;font-size:12px;max-width:380px;display:none;z-index:9}
+#tip b{color:#fff;font-weight:600}
+#tip div{color:#aaa;font-size:11.5px;margin-top:2px}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1 id="h1">Map</h1>
+  <span class="meta" id="meta"></span>
+  <div class="tabs" id="ofsw" hidden><button data-of="folder">This folder</button><button data-of="agentic">Agentic Coder</button></div>
+  <div class="tabs" id="tabs" style="margin-left:0">
+    <button data-v="flow" class="on">Flow chart</button>
+    <button data-v="graph">Graph</button>
+    <button data-v="folders">Folders</button>
+  </div>
+</header>
+<aside id="side">
+  <div class="search"><input id="q" placeholder="Search files and notes…" autocomplete="off"></div>
+  <div id="tree"></div>
+</aside>
+<main id="main">
+  <section class="view on" id="flow"><div id="flowwrap"><svg id="flowsvg"></svg>
+    <p class="fnote">How a request moves through the code, left to right. Click any box or file name for its note. The <b>seam</b> is a hard rule: <code>terminal/</code> imports only <code>models/index.mjs</code>, <code>models/</code> only <code>terminal/index.mjs</code>. Numbers on arrows = counted imports.</p>
+    <div class="cols" id="cols"></div>
+    <div class="band"><div class="colh">Checks, records and pages (they drive the agent from outside)</div><div class="brow" id="brow"></div></div>
+  </div></section>
+  <section class="view" id="graph"><canvas id="cv"></canvas>
+    <div class="gctl">
+      <h3>Show</h3>
+      <label><input type="checkbox" id="fTests" checked> Tests</label>
+      <label><input type="checkbox" id="fEvals" checked> Evals (bench, Arena, tools)</label>
+      <label><input type="checkbox" id="fOther" checked> Docs, configs, data files</label>
+      <label><input type="checkbox" id="fOrph" checked> Files with no links</label>
+      <label><input type="checkbox" id="fFold"> Folder hubs (like tags)</label>
+      <label><input type="checkbox" id="fLabels" checked> Labels when zoomed in</label>
+      <h3 style="margin-top:8px">Graph</h3>
+      <div class="row"><button id="gGlobal" class="on">Whole project</button><button id="gLocal">Local (selected)</button></div>
+      <label style="margin-top:6px">Depth <input type="range" id="gDepth" min="1" max="3" value="1" style="width:110px"> <span id="gDepthV">1</span></label>
+      <div class="row"><button id="gFit">Fit</button><button id="gShake">Re-settle</button></div>
+    </div>
+    <div class="hint">scroll to zoom · drag to move · click a dot to open its note<br>hover shows what it links to</div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <section class="view" id="folders"><div class="fg" id="fg"></div></section>
+</main>
+<aside id="note"></aside>
+</div>
+<div id="tip"></div>
+<script>
+const OF = new URLSearchParams(location.search).get('of') === 'agentic' ? 'agentic' : 'folder';
+const fail = (why) => { document.getElementById('main').innerHTML = '<div class="err">' + String(why).replace(/[<>&]/g, '') + '</div>'; };
+fetch('map.json?of=' + OF).then((r) => r.json()).then((d) => { if (d.error) return fail('The map could not be read: ' + d.error); if (!d.nodes.length) return fail('No text files to map in ' + d.root + '.'); main(d); }).catch((e) => fail('The map could not be read: ' + e.message));
+function main(DATA) {
+const AC = DATA.flow === 'agentic';
+document.getElementById('h1').textContent = 'Map · ' + (AC ? 'Agentic Coder' : DATA.name);
+if (DATA.agenticRoot && !DATA.folderIsAgentic) { const sw = document.getElementById('ofsw'); sw.hidden = false; for (const b of sw.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.of === DATA.of); b.onclick = () => { location.search = b.dataset.of === 'agentic' ? '?of=agentic' : ''; }; } }
+// ---------- groups ----------
+const AC_GROUPS = [
+  ['root','Project root','#9e9e9e'],
+  ['seam','The seam (index.mjs ×2)','#ffffff'],
+  ['t-src','terminal/src (cli)','#e8c468'],
+  ['t-app','terminal/src/app','#e0974a'],
+  ['t-agent','terminal/src/agent','#e05d5d'],
+  ['t-flows','terminal/src/flows','#d4709e'],
+  ['t-tools','terminal/src/tools','#c9a3e6'],
+  ['t-ui','terminal/src/ui','#f0b8a0'],
+  ['t-window','terminal/src/window','#7ec8c8'],
+  ['t-web','terminal/src/web','#5fb0e0'],
+  ['t-morning','terminal/src/morning','#b9d77a'],
+  ['t-shell','terminal/app (launcher, Mac window)','#d9d27a'],
+  ['t-rules','terminal/rules','#a8a8d8'],
+  ['t-scripts','terminal/scripts','#bfa87a'],
+  ['t-test','terminal/test','#6d6d6d'],
+  ['m-reg','models/registry','#6fd18f'],
+  ['m-run','models/runtime','#3fb59a'],
+  ['m-model','models/<model> folders','#9be0b0'],
+  ['m-bench','models/evals/bench','#4f8fd0'],
+  ['m-battle','models/evals/battle (Arena)','#6f7fe0'],
+  ['m-tools','models/evals/tools','#8fb4e8'],
+  ['m-dev','models/evals/dev','#7a9ab0'],
+  ['m-test','models/test','#555b66'],
+];
+// Any other folder: a colour for each folder (down to three levels), a small one folded into the folder above it.
+const PAL = ['#e05d5d','#e0974a','#e8c468','#6fd18f','#3fb59a','#5fb0e0','#4f8fd0','#6f7fe0','#c9a3e6','#d4709e','#f0b8a0','#7ec8c8','#b9d77a','#d9d27a','#bfa87a','#9be0b0','#8fb4e8','#a8a8d8','#e8a0a0','#a0c8e8','#c8e0a0','#e0c0a0'];
+const dirKey = (id) => { const p = id.replace(/\/$/, '').split('/'); p.pop(); return p.slice(0, 3).join('/') || '(root)'; };
+const autoKey = {};
+function autoGroups() {
+  const cnt = {}; for (const n of DATA.nodes) { const k = dirKey(n.id); cnt[k] = (cnt[k] || 0) + 1; }
+  for (const b of DATA.bulk) { const k = dirKey(b.id + '/x'); cnt[k] = (cnt[k] || 0) + 1; }
+  const up = (k) => (k === '(root)' ? k : k.includes('/') ? k.split('/').slice(0, -1).join('/') : '(root)');
+  let keys = Object.keys(cnt).sort((a, b) => b.split('/').length - a.split('/').length);
+  const to = {}; for (const k of keys) to[k] = k;
+  for (const k of keys) { if (k !== '(root)' && cnt[k] < 4 && k.includes('/')) { const p = up(k); cnt[p] = (cnt[p] || 0) + cnt[k]; to[k] = p; delete cnt[k]; } }
+  const final = (k) => { while (to[k] && to[k] !== k) k = to[k]; return k; };
+  for (const k of Object.keys(to)) autoKey[k] = final(k);
+  const order = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  const top = new Set(order.slice(0, PAL.length));
+  for (const k of Object.keys(autoKey)) if (!top.has(autoKey[k])) autoKey[k] = '(other)';
+  const gs = order.filter((k) => top.has(k)).map((k, i) => [k, k === '(root)' ? 'Project root' : k + '/', PAL[i]]);
+  if (order.length > PAL.length) gs.push(['(other)', 'Other folders', '#8a8a8a']);
+  return gs;
+}
+const GROUPS = AC ? AC_GROUPS : autoGroups();
+const GI = Object.fromEntries(GROUPS.map((g,i)=>[g[0],i]));
+function groupOf(id){
+  if(!AC) return autoKey[dirKey(id)] ?? autoKey[dirKey(dirKey(id)+'/x')] ?? '(other)';
+  if(id==='terminal/index.mjs'||id==='models/index.mjs') return 'seam';
+  const p=id.split('/');
+  if(p[0]==='terminal'){
+    if(p[1]==='src'){ if(p.length===3) return 't-src'; return ({app:'t-app',agent:'t-agent',flows:'t-flows',tools:'t-tools',ui:'t-ui',window:'t-window',web:'t-web',morning:'t-morning'})[p[2]]||'t-src'; }
+    if(p[1]==='app') return 't-shell';
+    if(p[1]==='rules') return 't-rules';
+    if(p[1]==='scripts') return 't-scripts';
+    if(p[1]==='test'||p[1]==='demo-project') return 't-test';
+    return 'root';
+  }
+  if(p[0]==='models'){
+    if(p[1]==='registry.mjs') return 'm-reg';
+    if(p[1]==='runtime') return 'm-run';
+    if(p[1]==='test') return 'm-test';
+    if(p[1]==='evals'){ return ({bench:'m-bench',battle:'m-battle',tools:'m-tools',dev:'m-dev'})[p[2]]||'m-tools'; }
+    if(p.length>2) return 'm-model';
+    return 'root';
+  }
+  return 'root';
+}
+const col = g => GROUPS[GI[g]][2];
+// ---------- build model ----------
+const N = DATA.nodes.map(n=>({...n,g:groupOf(n.id),out:[],inn:[]}));
+const byId = Object.fromEntries(N.map(n=>[n.id,n]));
+for(const [a,b] of DATA.edges){ byId[a].out.push(b); byId[b].inn.push(a); }
+for(const b of DATA.bulk){ // bulk data folders as one note each
+  const n={id:b.id+'/',lines:0,desc:`${b.count} files in many small folders (task data), kept as one note here so they do not drown the map.`,kind:'folder of data',g:groupOf(b.id+'/x'),out:[],inn:[],bulk:b.count,label:b.label||({'models/evals/battle/work28':'Battle tasks · work28','models/evals/battle/new28':'Battle tasks · new28','models/evals/bench/tasks':'Bench tasks'})[b.id]||b.id.split('/').pop()+'/ (data)'};
+  N.push(n); byId[n.id]=n;
+  const owner = b.id.includes('bench')?'models/evals/bench/run.mjs':'models/evals/battle/runner.mjs';
+  if(byId[owner]){ byId[owner].out.push(n.id); n.inn.push(owner); DATA.edges.push([owner,n.id]); }
+}
+const base = id => id.replace(/\/$/,'').split('/').pop();
+const isTest = n => /(^|\/)test\//.test(n.id) || /\.test\.mjs$/.test(n.id) || n.id.startsWith('terminal/demo-project');
+const isEval = n => n.id.startsWith('models/evals/');
+const isOther = n => !/\.(mjs|jsx|js|ts|py|sh|rs)$/.test(n.id) && !n.bulk;
+const short = n => n.label || base(n.id);
+document.getElementById('meta').textContent = `${DATA.root}${DATA.ref?' · '+DATA.ref:''} · ${DATA.total.toLocaleString()} files in git · ${N.length} notes · ${DATA.edges.length.toLocaleString()} links`;
+
+// ---------- explorer tree ----------
+const root={name:'',kids:{},files:[]};
+for(const n of N){ const parts=n.id.replace(/\/$/,'').split('/'); let t=root; for(let i=0;i<parts.length-1;i++){ t=t.kids[parts[i]]??={name:parts[i],kids:{},files:[],path:parts.slice(0,i+1).join('/')}; } t.files.push(n); }
+const docsNode={name:'docs',kids:{},files:[],path:'docs',docs:true};
+const openDirs=new Set(['terminal','models','terminal/src','models/evals']);
+function countFiles(t){ return t.files.length+Object.values(t.kids).reduce((s,k)=>s+countFiles(k),0); }
+function renderTree(filter){
+  const el=document.getElementById('tree'); el.innerHTML='';
+  const f=(filter||'').toLowerCase();
+  const add=(html,cls,pad,on)=>{const d=document.createElement('div');d.className='tr '+cls;d.style.paddingLeft=(8+pad*12)+'px';d.innerHTML=html;d.onclick=on;el.appendChild(d);return d;};
+  if(f){
+    const hits=N.filter(n=>n.id.toLowerCase().includes(f)||(n.desc||'').toLowerCase().includes(f)).slice(0,300);
+    add(`<span style="color:var(--mute)">${hits.length}${hits.length===300?'+':''} matches</span>`,'',0,()=>{});
+    for(const n of hits) add(`<span class="dot" style="background:${col(n.g)}"></span>${esc(n.id)}`,sel===n.id?'sel':'',0,()=>openNote(n.id,true));
+    return;
+  }
+  const walk=(t,depth)=>{
+    for(const k of Object.values(t.kids).sort((a,b)=>a.name.localeCompare(b.name))){
+      const o=openDirs.has(k.path);
+      add(`<span class="car">${o?'▼':'▶'}</span>${esc(k.name)}<span class="cnt">${countFiles(k)}</span>`,'dir',depth,()=>{o?openDirs.delete(k.path):openDirs.add(k.path);renderTree();openFolder(k.path);});
+      if(o) walk(k,depth+1);
+    }
+    for(const n of t.files.sort((a,b)=>a.id.localeCompare(b.id))){
+      add(`<span class="car"></span><span class="dot" style="background:${col(n.g)}"></span>${esc(short(n))}${n.bulk?`<span class="cnt">${n.bulk}</span>`:''}`,sel===n.id?'sel':'',depth,()=>openNote(n.id,true));
+    }
+  };
+  walk(root,0);
+  if(Object.keys(DATA.docs).length) add(`<span class="car">·</span>docs<span class="cnt">${Object.values(DATA.docs).reduce((a,b)=>a+b,0)}</span>`,'dir',0,()=>openDocs());
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('q').oninput=e=>renderTree(e.target.value);
+
+// ---------- note panel ----------
+let sel=null;
+const noteEl=document.getElementById('note');
+const CLOSE='<button id="nclose" title="Close (esc)">✕</button>';
+function closeNote(){ noteEl.classList.remove('open'); sel=null; hiFolder=null; document.querySelectorAll('.box').forEach(b=>b.classList.remove('sel')); renderTree(document.getElementById('q').value); draw(); }
+window.addEventListener('keydown',e=>{ if(e.key==='Escape') closeNote(); });
+function link(id){ const n=byId[id]; return `<a data-id="${esc(id)}"><span class="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col(n.g)};margin-right:5px"></span>[[${esc(short(n))}]] <span class="br">${esc(id.split('/').slice(0,-1).join('/'))}</span></a>`; }
+function list(title,ids,limit=40){
+  if(!ids.length) return `<h5>${title} · 0</h5><div class="wl"><small>none</small></div>`;
+  ids=[...ids].sort((a,b)=>(byId[b].inn.length-byId[a].inn.length)||a.localeCompare(b));
+  const k='l'+Math.random().toString(36).slice(2);
+  return `<h5>${title} · ${ids.length}</h5><div class="wl" id="${k}">${ids.slice(0,limit).map(link).join('')}${ids.length>limit?`<span class="more" data-more="${k}" data-ids="${esc(JSON.stringify(ids.slice(limit)))}">+ ${ids.length-limit} more</span>`:''}</div>`;
+}
+function openNote(id,focus){
+  const n=byId[id]; if(!n) return; sel=id;
+  const parts=id.replace(/\/$/,'').split('/');
+  const crumb=parts.map((p,i)=>i<parts.length-1?`<a data-dir="${esc(parts.slice(0,i+1).join('/'))}">${esc(p)}</a>`:esc(p)).join(' / ');
+  const tags=[`<span class="tag" style="border-color:${col(n.g)}">#${GROUPS[GI[n.g]][1]}</span>`,n.bulk?`<span class="tag">${n.bulk} files</span>`:`<span class="tag">${n.lines.toLocaleString()} lines</span>`,`<span class="tag">${esc(n.kind)}</span>`];
+  if(isTest(n)) tags.push('<span class="tag">test</span>');
+  if(n.id==='terminal/index.mjs'||n.id==='models/index.mjs') tags.push('<span class="tag">seam</span>');
+  noteEl.classList.add('open');noteEl.innerHTML=CLOSE+`<h2>${esc(short(n))}</h2><div class="crumb">${crumb}</div><div class="tags">${tags.join('')}</div>`+
+    `<p class="desc">${n.desc?esc(n.desc)+(n.desc.length>=355?'…':''):'<span style="color:var(--faint)">No description comment at the top of this file.</span>'}</p>`+
+    list('Links to (imports)',n.out)+list('Backlinks (imported by)',n.inn)+
+    (n.ext?`<h5>Packages · ${n.ext.length}</h5><div class="wl">${n.ext.map(e=>`<small style="color:#bbb">${esc(e)}</small>`).join('')}</div>`:'');
+  renderTree(document.getElementById('q').value);
+  document.querySelectorAll('.box').forEach(b=>b.classList.remove('sel'));
+  if(focus&&view==='graph') centerOn(n);
+  if(local) rebuild();
+  draw();
+}
+function openFolder(path){
+  const ids=N.filter(n=>n.id.startsWith(path+'/')).map(n=>n.id);
+  const gs=[...new Set(ids.map(i=>byId[i].g))];
+  const inside=new Set(ids); const outs=new Set(), inns=new Set();
+  for(const i of ids){ for(const o of byId[i].out) if(!inside.has(o)) outs.add(o); for(const o of byId[i].inn) if(!inside.has(o)) inns.add(o); }
+  const lines=ids.reduce((s,i)=>s+byId[i].lines,0);
+  const readme=byId[path+'/README.md'];
+  sel=null; hiFolder=path;
+  noteEl.classList.add('open');noteEl.innerHTML=CLOSE+`<h2>${esc(path.split('/').pop())}/</h2><div class="crumb">${esc(path)}</div><div class="tags"><span class="tag">${ids.length} files</span><span class="tag">${lines.toLocaleString()} lines</span>${gs.map(g=>`<span class="tag" style="border-color:${col(g)}">#${GROUPS[GI[g]][1]}</span>`).join('')}</div>`+
+   (readme?`<p class="desc">${esc(readme.desc)}</p>`:'')+
+   list('Files',ids.filter(i=>!isTest(byId[i])),60)+list('Reaches out to',[...outs],30)+list('Used from outside by',[...inns],30);
+  draw();
+}
+function openDocs(){
+  sel=null;
+  noteEl.classList.add('open');noteEl.innerHTML=CLOSE+`<h2>docs/</h2><div class="crumb">docs</div><p class="desc">Pages about Agentic Coder: one self-contained HTML file each, in a group folder. Pages are not code, so they are counted here and not drawn as dots. <code>docs/private/</code> is never in git.</p><h5>Groups</h5><div class="wl">${Object.entries(DATA.docs).sort((a,b)=>b[1]-a[1]).map(([g,c])=>`<small style="color:#ccc">docs/${esc(g)} · ${c} files</small>`).join('')}</div>`;
+}
+noteEl.addEventListener('click',e=>{
+  if(e.target.id==='nclose'){ closeNote(); return; }
+  const a=e.target.closest('[data-id]'); if(a){ openNote(a.dataset.id,true); return; }
+  const d=e.target.closest('[data-dir]'); if(d){ openFolder(d.dataset.dir); return; }
+  const m=e.target.closest('[data-more]'); if(m){ const ids=JSON.parse(m.dataset.ids); m.insertAdjacentHTML('beforebegin',ids.map(link).join('')); m.remove(); }
+});
+
+// ---------- flow chart ----------
+const AC_FLOW=[
+ {c:0,id:'you',t:'You',d:'Type coding in any project folder, or open the Mac window.',cls:'you'},
+ {c:0,id:'install',g:'root',p:'install.sh',d:'One-line install: checks the Mac, Bun, clones, builds, gets the model.',files:['install.sh','package.json']},
+ {c:0,id:'launcher',t:'coding launcher',g:'t-shell',p:'terminal/app/',d:'The coding command: builds the app from GitHub main when it changed, restarts it on /update (exit 75).',files:['terminal/app/agentic-coder-launcher.sh','terminal/app/make-app.sh']},
+ {c:0,id:'macwin',t:'Mac window (Tauri)',g:'t-shell',p:'terminal/app/window/',d:'The Mac window: a Tauri (Rust) shell with one webview on the window server.',files:['terminal/app/window/src/main.rs','terminal/app/window/build.sh']},
+ {c:1,id:'cli',g:'t-src',p:'terminal/src/cli.jsx',d:'The entry point: flags (-p, -c, --mode, --agents), subcommands (setup, connect, loops, morning), then the screen.',files:['terminal/src/cli.jsx']},
+ {c:1,id:'app',g:'t-app',dir:'terminal/src/app',d:'The app: Ink screen, prompt box, slash commands, settings, loops board, /agents tree, hubs in the browser, store, update checks.',files:['terminal/src/app/App.jsx','terminal/src/app/store.mjs','terminal/src/app/commands.mjs','terminal/src/app/limits.mjs','terminal/src/app/loops.mjs','terminal/src/app/door.mjs']},
+ {c:1,id:'ui',g:'t-ui',dir:'terminal/src/ui',d:'Drawing parts in Claude Code’s look, the three designs, the Visor bot.',files:['terminal/src/ui/parts.jsx','terminal/src/ui/designs.jsx']},
+ {c:1,id:'window',g:'t-window',dir:'terminal/src/window',d:'The app’s side of the window: bridge, places (rail + tabs), the workbench ties.',files:['terminal/src/window/bridge.mjs','terminal/src/window/places.mjs']},
+ {c:0,id:'web',g:'t-web',dir:'terminal/src/web',d:'Agentic Coder Web: accounts, sign-in, a user’s folder, plain chat (sqlite).',files:['terminal/src/web/auth.mjs','terminal/src/web/chat.mjs','terminal/src/web/db.mjs']},
+ {c:1,id:'morning',g:'t-morning',dir:'terminal/src/morning',d:'The morning brief: gathers repos, commits and CI, renders the day.',files:['terminal/src/morning/gather.mjs','terminal/src/morning/cli.mjs']},
+ {c:2,id:'agent',g:'t-agent',dir:'terminal/src/agent',d:'The agent loop: send the conversation, stream the reply, run the tool it asks for (asking first when needed), feed the result back, repeat. Plus prompt, permissions, memory, helpers, MCP.',files:['terminal/src/agent/agent.mjs','terminal/src/agent/prompt.mjs','terminal/src/agent/tools.mjs','terminal/src/agent/permissions.mjs','terminal/src/agent/recall.mjs','terminal/src/agent/helpers.mjs','terminal/src/agent/mcp.mjs']},
+ {c:2,id:'flows',g:'t-flows',dir:'terminal/src/flows',d:'Fixed paths for a request: clarify, change test-first, explain, apply a diff; and llm.mjs, the model call they share.',files:['terminal/src/flows/llm.mjs','terminal/src/flows/change.mjs','terminal/src/flows/clarify.mjs']},
+ {c:2,id:'tools',g:'t-tools',dir:'terminal/src/tools',d:'Heavy tools: a real browser, database, code index by meaning, code map, definitions.',files:['terminal/src/tools/browser.mjs','terminal/src/tools/codeindex.mjs','terminal/src/tools/codemap.mjs']},
+ {c:2,id:'rules',g:'t-rules',dir:'terminal/rules',d:'Text the model reads: TOOLS, SKILLS, bug fixing, the loop library, and the remote harness (HARNESS.md + one page per topic).',files:['terminal/rules/TOOLS.md','terminal/rules/remote/HARNESS.md']},
+ {c:3,id:'tindex',g:'seam',p:'terminal/index.mjs',d:'Part 1’s one door: what the models part may use (the agent run headless, tools, probes).',files:['terminal/index.mjs'],cls:'seam'},
+ {c:3,id:'mindex',g:'seam',p:'models/index.mjs',d:'Part 2’s one door: the registry, the runtime and setup. Imported by most of terminal/.',files:['models/index.mjs'],cls:'seam'},
+ {c:4,id:'registry',g:'m-reg',p:'models/registry.mjs',d:'Every model, where its files live (~/.agentic-coder), engines, effort and thinking budgets.',files:['models/registry.mjs']},
+ {c:4,id:'runtime',g:'m-run',dir:'models/runtime',d:'Start and share llama-server, fit the context to memory, warm-up, setup and downloads, /remote, Claude API, Ollama, embedder, reranker.',files:['models/runtime/server.mjs','models/runtime/memory.mjs','models/runtime/remote.mjs','models/runtime/claude.mjs','models/runtime/setup.mjs','models/runtime/embed.mjs','models/runtime/rerank.mjs']},
+ {c:4,id:'engine',g:'m-run',dir:'models/runtime/engine',d:'Builds llama.cpp’s llama-server from source (official, Prism, IFM); the Metal patch.',files:['models/runtime/engine/build.mjs','models/runtime/engine/patch.mjs']},
+ {c:4,id:'mfolders',g:'m-model',dir:'models',d:'One folder per model: its settings file (download, checksum, layout, sampling, effort).',files:['models/qwen3.5-9b/model.mjs','models/k2-horizon-7b/model.mjs','models/bonsai-2.5-27b/model.mjs','models/bge-m3/model.mjs','models/qwen3-reranker-0.6b/model.mjs'],folderIds:['models/qwen3.5-9b','models/k2-horizon-7b','models/bonsai-2.5-27b','models/bge-m3','models/qwen3-reranker-0.6b']},
+ {c:5,id:'llama',t:'llama-server on this Mac',d:'The local model (Qwen3.5 9B by default), plus the embedder and reranker beside it. MLX server as an option.',cls:'out',files:['models/runtime/mlx/mlx-server.py']},
+ {c:5,id:'remote',t:'Another machine (/remote)',d:'hearth’s door, Ollama, LM Studio or any OpenAI-style address; an SSH tunnel if needed.',cls:'out',files:['models/runtime/remote.mjs','models/runtime/ollama.mjs']},
+ {c:5,id:'claude',t:'Claude API',d:'Anthropic’s Messages API through the official SDK, as a /remote.',cls:'out',files:['models/runtime/claude.mjs']},
+];
+const AC_BAND=[
+ {id:'ttest',g:'t-test',dir:'terminal/test',d:'Unit tests and driven-app tests of part 1 (fake model server, pty).',files:['terminal/test/fake-server.mjs','terminal/test/pty.mjs','terminal/test/two-parts.test.mjs']},
+ {id:'mtest',g:'m-test',dir:'models/test',d:'Unit tests of part 2: registry, memory math, server flags, warm-up.',files:[]},
+ {id:'bench',g:'m-bench',dir:'models/evals/bench',d:'The practice tasks, played against the real model and checked (bun run eval).',files:['models/evals/bench/run.mjs','models/evals/bench/tasks/']},
+ {id:'battle',g:'m-battle',dir:'models/evals/battle',d:'The Arena: tests on one model, battles of two (/arena).',files:['models/evals/battle/runner.mjs','models/evals/battle/work28/','models/evals/battle/new28/']},
+ {id:'etools',g:'m-tools',dir:'models/evals/tools',d:'bun run test (run-suite), bun run check (secrets, hosts), the test record, shootouts.',files:['models/evals/tools/run-suite.mjs','models/evals/tools/check.mjs','models/evals/record.mjs']},
+ {id:'edev',g:'m-dev',dir:'models/evals/dev',d:'One-off experiments against a real model (memory, thinking cap, reranker bake-off).',files:[]},
+ {id:'scripts',g:'t-scripts',dir:'terminal/scripts',d:'Demo recorder and previews, pack, codemap, report, UI walk.',files:['terminal/scripts/pack.mjs','terminal/scripts/codemap.mjs']},
+ {id:'docs',t:'docs/',d:'Pages about Agentic Coder: reports, diagrams, tests, design rounds, Gemma docs, the code map. Not code; counted in the explorer.',docs:true},
+ {id:'ci',g:'root',p:'.github/workflows/tests.yml',d:'CI: the tests on each push.',files:['.github/workflows/tests.yml']},
+ {id:'agentsmd',g:'root',p:'AGENTS.md · AGENTS-DETAILS.md',d:'The rules for any coding agent working in this repo, and the why behind each.',files:['AGENTS.md','AGENTS-DETAILS.md','README.md']},
+];
+const AC_ARROWS=[
+ ['you','launcher','types coding'],['install','launcher','installs'],['you','macwin','opens'],
+ ['launcher','cli','builds + starts'],['macwin','window','webview'],
+ ['cli','app',''],['cli','morning','coding morning'],['window','app',''],['web','agent','chat'],
+ ['app','ui',''],['app','agent','your message'],['app','flows','/agents, /loop'],
+ ['flows','agent',''],['agent','tools','tool calls'],['rules','agent','read by the model'],
+ ['agent','mindex','asks for a model'],['tindex','agent','',true],
+ ['mindex','registry',''],['mindex','runtime',''],['registry','mfolders',''],['runtime','engine','builds'],
+ ['runtime','llama','starts'],['runtime','remote','connects'],['runtime','claude','SDK'],
+];
+// Any other folder: its folder groups as boxes, in columns by who imports whom (a folder left of the ones it uses).
+function autoFlow(){
+  const keys=GROUPS.map(g=>g[0]).filter(k=>N.some(n=>n.g===k));
+  const w={}; for(const [a,b] of DATA.edges){ const x=byId[a].g,y=byId[b].g; if(x!==y) w[x+'>'+y]=(w[x+'>'+y]||0)+1; }
+  const dom=Object.entries(w).map(([k,c])=>{const [x,y]=k.split('>');return [x,y,c];}).filter(([x,y,c])=>c>(w[y+'>'+x]||0));
+  const lv=Object.fromEntries(keys.map(k=>[k,0]));
+  for(let i=0;i<keys.length;i++){ let moved=false; for(const [x,y] of dom){ if(lv[y]<lv[x]+1&&lv[x]+1<keys.length){lv[y]=lv[x]+1;moved=true;} } if(!moved) break; }
+  // Columns: the linked folders by level (left uses right), then the folders with no link to another; none taller than R boxes.
+  const linked=new Set(dom.flatMap(([x,y])=>[x,y]));
+  const R=Math.max(3,Math.ceil(Math.sqrt(keys.length/1.4)));
+  const levels=[...new Set(keys.filter(k=>linked.has(k)).map(k=>lv[k]))].sort((a,b)=>a-b);
+  const groups=[...levels.map((l,i)=>({label:i===0?'Uses the rest':i===levels.length-1?'Used by the rest':'',keys:keys.filter(k=>linked.has(k)&&lv[k]===l)})),{label:'No links to other folders',keys:keys.filter(k=>!linked.has(k))}].filter(g=>g.keys.length);
+  const columns=[]; for(const g of groups) for(let i=0;i<g.keys.length;i+=R) columns.push({label:i?'':g.label,keys:g.keys.slice(i,i+R)});
+  const colOf=k=>columns.findIndex(c=>c.keys.includes(k));
+  const boxes=keys.map((k,i)=>{ const members=N.filter(n=>n.g===k).map(n=>n.id); const readme=byId[(k==='(root)'?'':k+'/')+'README.md'];
+    const top=[...members].sort((a,b)=>byId[b].inn.length-byId[a].inn.length).slice(0,4);
+    return {c:colOf(k),id:'g'+i,g:k,t:k==='(root)'?'(project root)':k==='(other)'?'Other folders':k.split('/').pop()+'/',p:k.startsWith('(')?'':k,d:readme?.desc?.slice(0,150)||(byId[top[0]]?.desc?.slice(0,150))||'',files:top,members,open:k.startsWith('(')?null:k}; });
+  const ids=Object.fromEntries(boxes.map(b=>[b.g,b.id]));
+  const arrows=dom.sort((a,b)=>b[2]-a[2]).slice(0,32).map(([x,y])=>[ids[x],ids[y],'']).filter(a=>a[0]&&a[1]);
+  return {boxes,arrows,cols:columns.length,heads:columns.map((c,i)=>`${i+1}${c.label?' · '+c.label:''}`)};
+}
+const AUTO=AC?null:autoFlow();
+const FLOW=AC?AC_FLOW:AUTO.boxes, BAND=AC?AC_BAND:[], ARROWS=AC?AC_ARROWS:AUTO.arrows, NCOL=AC?6:AUTO.cols;
+function folderIdsOf(b){ return b.folderIds||(b.dir?[b.dir]:[]); }
+function boxFiles(b){
+  if(b.members) return b.members.map(i=>byId[i]);
+  if(b.dir||b.folderIds) return N.filter(n=>folderIdsOf(b).some(d=>n.id.startsWith(d+'/'))&&(b.id==='mfolders'?true:!isTest(n)||b.g==='t-test'||b.g==='m-test'));
+  return (b.files||[]).map(f=>byId[f]).filter(Boolean);
+}
+function boxHTML(b){
+  const fl=b.docs?[]:boxFiles(b); const lines=fl.reduce((s,n)=>s+n.lines,0);
+  const title=b.t||(b.dir?b.dir.split('/').pop()+'/':b.p.split('/').pop());
+  const path=b.dir||b.p||'';
+  const count=b.docs?`${Object.values(DATA.docs).reduce((a,c)=>a+c,0)} pages`:(fl.length?`${fl.length} file${fl.length>1?'s':''} · ${lines.toLocaleString()} lines`:'');
+  return `<div class="box ${b.cls||''}" id="fb-${b.id}" data-box="${b.id}"><div class="bt">${b.g?`<i style="background:${col(b.g)}"></i>`:''}${esc(title)}</div>${path&&path!==title?`<div class="bp">${esc(path)}</div>`:''}<div class="bd">${esc(b.d)}</div>${count?`<div class="bn">${count}</div>`:''}${(b.files||[]).length?`<div class="chips">${b.files.filter(f=>byId[f]).slice(0,4).map(f=>`<span class="chip" data-id="${esc(f)}">${esc(/^(model\.mjs|README\.md)$/.test(short(byId[f]))?f.split('/').slice(-2,-1)[0]:short(byId[f]))}</span>`).join('')}</div>`:''}</div>`;
+}
+const COLH=AC?['1 · Start it','2 · The screen','3 · The agent','4 · The seam','5 · Models','6 · Where the model runs']:AUTO.heads;
+document.getElementById('cols').style.gridTemplateColumns=`repeat(${NCOL},215px)`;
+document.getElementById('flowwrap').style.width=(NCOL*215+(NCOL-1)*44+44)+'px';
+if(!BAND.length) document.querySelector('.band').remove();
+if(!AC) document.querySelector('.fnote').innerHTML=`How the folders of <b>${esc(DATA.name)}</b> use each other: a folder imports the ones to its right. Click any box or file name for its note. Arrows are counted imports; a column holds at most a few folders, so one level can take two columns.`;
+document.getElementById('cols').innerHTML=COLH.map((h,i)=>`<div><div class="colh">${h}</div><div class="col">${FLOW.filter(b=>b.c===i).map(boxHTML).join('')}</div></div>`).join('');
+if(BAND.length) document.getElementById('brow').innerHTML=BAND.map(boxHTML).join('');
+const ALLB=Object.fromEntries([...FLOW,...BAND].map(b=>[b.id,b]));
+// counted imports between boxes
+function countBetween(a,b){
+  const A=new Set(boxFiles(ALLB[a]).map(n=>n.id)), B=new Set(boxFiles(ALLB[b]).map(n=>n.id)); let c=0;
+  if(!A.size||!B.size) return 0;
+  for(const [x,y] of DATA.edges) if(A.has(x)&&B.has(y)) c++; return c;
+}
+// band arrows: who drives the agent from outside
+const BANDAR=[['bench','tindex'],['battle','tindex'],['ttest','app'],['etools','ttest']];
+function drawArrows(){
+  const svg=document.getElementById('flowsvg'), wrap=document.getElementById('flowwrap');
+  const W=wrap.offsetWidth,H=wrap.offsetHeight; svg.setAttribute('width',W); svg.setAttribute('height',H);
+  const R=wrap.getBoundingClientRect();
+  const k=flowScale; const rect=id=>{const r=document.getElementById('fb-'+id).getBoundingClientRect();return {x:(r.left-R.left)/k,y:(r.top-R.top)/k,w:r.width/k,h:r.height/k};};
+  let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8a8a"/></marker><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a5a5a"/></marker></defs>`;
+  const path=(a,b,label,dash,band)=>{
+    const A=rect(a),B=rect(b); let x1,y1,x2,y2,d;
+    if(band){ x1=A.x+A.w/2;y1=A.y;x2=B.x+B.w/2;y2=B.y+B.h; const my=(y1+y2)/2; d=`M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`; }
+    else if(Math.abs(A.x-B.x)<5){ // same column: vertical
+      if(A.y<B.y){x1=A.x+A.w-18;y1=A.y+A.h;x2=B.x+B.w-18;y2=B.y;} else {x1=A.x+18;y1=A.y;x2=B.x+18;y2=B.y+B.h;}
+      d=`M${x1},${y1} L${x2},${y2}`;
+    } else if(A.x<B.x){ x1=A.x+A.w;y1=A.y+Math.min(A.h/2,40);x2=B.x;y2=B.y+Math.min(B.h/2,40); const mx=(x1+x2)/2; d=`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`; }
+    else { x1=A.x;y1=A.y+Math.min(A.h/2,40)+10;x2=B.x+B.w;y2=B.y+Math.min(B.h/2,40)+10; const mx=(x1+x2)/2; d=`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`; }
+    s+=`<path d="${d}" fill="none" stroke="${band?'#4a4a4a':'#7a7a7a'}" stroke-width="1.3" ${dash?'stroke-dasharray="4 4"':''} marker-end="url(#${band?'ah2':'ah'})"/>`;
+    const n=countBetween(a,b); const lab=[label,n?`${n}×`:''].filter(Boolean).join(' · ');
+    if(lab){ const lx=(x1+x2)/2, ly=(y1+y2)/2-4; s+=`<text class="alabel" x="${lx}" y="${ly}" text-anchor="middle" paint-order="stroke" stroke="#1e1e1e" stroke-width="4">${esc(lab)}</text>`; }
+  };
+  for(const [a,b,l,dash] of ARROWS) path(a,b,l,dash);
+  if(AC) for(const [a,b] of BANDAR) path(a,b,'',true,true);
+  svg.innerHTML=s;
+}
+document.getElementById('flowwrap').addEventListener('click',e=>{
+  const c=e.target.closest('.chip'); if(c){ e.stopPropagation(); openNote(c.dataset.id); return; }
+  const b=e.target.closest('.box'); if(!b) return; const B=ALLB[b.dataset.box];
+  if(B.docs) openDocs(); else if(B.members){ if(B.open) openFolder(B.open); else if(B.files[0]) openNote(B.files[0]); } else if(folderIdsOf(B).length===1) openFolder(folderIdsOf(B)[0]); else if(B.files&&B.files[0]&&byId[B.files[0]]) openNote(B.files[0]); else if(B.id==='mfolders') openFolder('models');
+  document.querySelectorAll('.box').forEach(x=>x.classList.toggle('sel',x===b));
+});
+
+let flowScale=1;
+function fitInto(el,box){ el.style.transform='none'; const w=el.offsetWidth,h=el.offsetHeight; const s=Math.min(box.clientWidth/w,box.clientHeight/h,1.25); el.style.transform=`scale(${s})`; el.style.left=Math.max(0,(box.clientWidth-w*s)/2)+'px'; return s; }
+function fitFlow(){ flowScale=fitInto(document.getElementById('flowwrap'),document.getElementById('flow')); drawArrows(); }
+function fitFolders(){ const box=document.getElementById('folders'), fg=document.getElementById('fg'); const n=fg.children.length; let best=1,bestS=0;
+  for(let c=4;c<=16;c++){ fg.style.setProperty('--fc',c); const s=fitInto(fg,box); if(s>bestS+0.001){bestS=s;best=c;} }
+  fg.style.setProperty('--fc',best); fitInto(fg,box); }
+// ---------- folders view ----------
+function renderFolders(){
+  const dirs={}; for(const n of N){ const d=n.id.replace(/\/$/,'').split('/').slice(0,-1).join('/')||'(root)'; (dirs[d]??=[]).push(n); }
+  const dirOf=id=>id.replace(/\/$/,'').split('/').slice(0,-1).join('/')||'(root)';
+  document.getElementById('fg').innerHTML=Object.keys(dirs).sort().map(d=>{
+    const fl=dirs[d].sort((a,b)=>a.id.localeCompare(b.id)); const g=fl[0].g;
+    const ties={}; for(const n of fl) for(const o of n.out){ const od=dirOf(o); if(od!==d) ties[od]=(ties[od]||0)+1; }
+    const t=Object.entries(ties).sort((a,b)=>b[1]-a[1]).slice(0,6);
+    const bulkN=fl.filter(n=>n.bulk).reduce((s,n)=>s+n.bulk,0);
+    return `<div class="fcard" data-dir="${esc(d==='(root)'?'':d)}"><h4><i style="background:${col(g)}"></i>${esc(d)}/</h4><div class="fm">${fl.length} files${bulkN?` (+${bulkN} task files)`:''} · ${fl.reduce((s,n)=>s+n.lines,0).toLocaleString()} lines</div>${t.length?`<div class="ties">uses ${t.slice(0,3).map(([od,c])=>`<a data-dir="${esc(od)}">${esc(od.replace(/^terminal\/src\//,'').replace(/^models\/evals\//,'evals/'))}</a> ${c}`).join(' · ')}</div>`:''}</div>`;
+  }).join('');
+}
+document.getElementById('fg').addEventListener('click',e=>{ const d=e.target.closest('[data-dir]'); if(!d) return; if(d.dataset.dir) openFolder(d.dataset.dir); else openNote('README.md'); });
+
+// ---------- graph ----------
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1, cam={x:0,y:0,k:.5}, view='flow', local=false, depth=1, hover=null, hiFolder=null;
+const hiddenGroups=new Set();
+let gN=[], gE=[], alpha=1, running=true;
+// seed positions: groups around a ring, seam in the middle
+const ringOrder=!AC?GROUPS.map(g=>g[0]):['t-src','t-app','t-ui','t-window','t-web','t-morning','t-shell','t-scripts','t-test','t-rules','t-flows','t-tools','t-agent','seam','m-reg','m-run','m-model','m-test','m-dev','m-tools','m-battle','m-bench','root'];
+const anchor={}; const anc=g=>anchor[g]||{x:0,y:0}; ringOrder.forEach((g,i)=>{ if(g==='seam'){anchor[g]={x:0,y:0};return;} const a=i/ringOrder.length*Math.PI*2; anchor[g]={x:Math.cos(a)*900,y:Math.sin(a)*700}; });
+for(const n of N){ const a=anc(n.g); n.x=a.x+(Math.random()-.5)*260; n.y=a.y+(Math.random()-.5)*260; n.vx=0; n.vy=0; }
+const folderHubs={};
+function visible(n){
+  if(hiddenGroups.has(n.g)) return false;
+  if(n.hub) return document.getElementById('fFold').checked;
+  if(!document.getElementById('fTests').checked&&isTest(n)) return false;
+  if(!document.getElementById('fEvals').checked&&isEval(n)) return false;
+  if(!document.getElementById('fOther').checked&&isOther(n)) return false;
+  if(!document.getElementById('fOrph').checked&&!n.out.length&&!n.inn.length) return false;
+  return true;
+}
+function rebuild(){
+  let set;
+  if(local&&sel){ set=new Set([sel]); let fr=[sel]; for(let d=0;d<depth;d++){ const nx=[]; for(const id of fr){ for(const o of [...byId[id].out,...byId[id].inn]) if(!set.has(o)&&visible(byId[o])){set.add(o);nx.push(o);} } fr=nx; } gN=[...set].map(i=>byId[i]); }
+  else gN=N.filter(visible);
+  const S=new Set(gN.map(n=>n.id));
+  gE=DATA.edges.filter(([a,b])=>S.has(a)&&S.has(b)).map(([a,b])=>[byId[a],byId[b]]);
+  if(document.getElementById('fFold').checked&&!local){
+    for(const n of [...gN]){ const d=n.id.replace(/\/$/,'').split('/').slice(0,-1).join('/'); if(!d) continue;
+      let h=folderHubs[d]; if(!h){ const a=anc(n.g); h=folderHubs[d]={id:'#'+d,hub:true,g:n.g,x:a.x,y:a.y,vx:0,vy:0,out:[],inn:[],lines:0,desc:'',kind:'folder'}; }
+      if(!gN.includes(h)) gN.push(h); gE.push([n,h,1]); }
+  }
+  for(const n of gN){ n.deg=n.hub?6:(n.out.length+n.inn.length); n.r=n.hub?5:Math.max(2.2,Math.min(16,1.6+Math.sqrt(n.deg)*1.15)); }
+  alpha=1; running=true; tick();
+}
+function step(){
+  const k=alpha; const cell=90; const grid=new Map();
+  for(const n of gN){ const key=((n.x/cell)|0)+','+((n.y/cell)|0); let a=grid.get(key); if(!a){a=[];grid.set(key,a);} a.push(n); }
+  for(const n of gN){
+    const cx=(n.x/cell)|0, cy=(n.y/cell)|0;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){ const a=grid.get((cx+dx)+','+(cy+dy)); if(!a) continue;
+      for(const m of a){ if(m===n) continue; let x=n.x-m.x,y=n.y-m.y,d2=x*x+y*y; if(d2>cell*cell) continue; if(d2<1){x=Math.random()-.5;y=Math.random()-.5;d2=1;} const f=(260+n.r*m.r*14)/d2*k; n.vx+=x*f; n.vy+=y*f; } }
+  }
+  for(const [a,b,w] of gE){ const x=b.x-a.x,y=b.y-a.y,d=Math.sqrt(x*x+y*y)||1; const L=w?40:(a.g===b.g?55:120); const s=w?.05:(a.g===b.g?.04:.012); const f=(d-L)/d*s*k; a.vx+=x*f;a.vy+=y*f;b.vx-=x*f;b.vy-=y*f; }
+  for(const n of gN){ const an=local?{x:0,y:0}:anc(n.g); const s=local?.01:.012; n.vx+=(an.x-n.x)*s*k; n.vy+=(an.y-n.y)*s*k;
+    if(n===dragN) continue; n.vx*=.55;n.vy*=.55; n.x+=n.vx; n.y+=n.vy; }
+  alpha*=.985;
+}
+function tick(){ if(!running) return; for(let i=0;i<2;i++) step(); draw(); if(alpha>.02) requestAnimationFrame(tick); else running=false; }
+function resize(){ DPR=window.devicePixelRatio||1; const r=cv.getBoundingClientRect(); W=r.width;H=r.height; cv.width=W*DPR; cv.height=H*DPR; draw(); }
+const toS=(x,y)=>[(x-cam.x)*cam.k+W/2,(y-cam.y)*cam.k+H/2];
+const toW=(x,y)=>[(x-W/2)/cam.k+cam.x,(y-H/2)/cam.k+cam.y];
+function draw(){
+  if(view!=='graph'||!W) return;
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#1e1e1e'; ctx.fillRect(0,0,W,H);
+  const focus=hover||(sel&&byId[sel]&&gN.includes(byId[sel])?byId[sel]:null);
+  let nb=null; if(focus){ nb=new Set([focus.id,...(focus.out||[]),...(focus.inn||[])]); }
+  const inFolder=n=>hiFolder&&!sel&&n.id.startsWith(hiFolder+'/');
+  ctx.lineWidth=Math.max(.4,.7*Math.min(1,cam.k*1.4));
+  for(const [a,b,w] of gE){
+    const on=focus&&(a===focus||b===focus);
+    ctx.strokeStyle=on?(a===focus?'rgba(255,255,255,.75)':'rgba(127,180,255,.75)'):(focus?'rgba(120,120,120,.05)':(w?'rgba(120,120,120,.12)':'rgba(130,130,130,.16)'));
+    const [x1,y1]=toS(a.x,a.y),[x2,y2]=toS(b.x,b.y); ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  }
+  for(const n of gN){
+    const [x,y]=toS(n.x,n.y); if(x<-30||y<-30||x>W+30||y>H+30) continue;
+    const r=Math.max(1.6,n.r*Math.sqrt(cam.k)*1.15);
+    const dim=(focus&&!nb.has(n.id))||(hiFolder&&!sel&&!focus&&!inFolder(n));
+    ctx.globalAlpha=dim?.12:1; ctx.fillStyle=col(n.g);
+    ctx.beginPath(); if(n.hub){ ctx.rect(x-r,y-r,r*2,r*2);} else ctx.arc(x,y,r,0,7); ctx.fill();
+    if(n.id===sel){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.lineWidth=.7; }
+  }
+  ctx.globalAlpha=1;
+  if(document.getElementById('fLabels').checked){
+    ctx.font='11px -apple-system,sans-serif'; ctx.textAlign='center';
+    for(const n of gN){
+      const big=n.deg>40||n.g==='seam'||n.hub; const show=cam.k>1.1||(cam.k>.55&&n.deg>14)||big||(focus&&nb.has(n.id))||local;
+      if(!show) continue; if(focus&&!nb.has(n.id)) continue; if(hiFolder&&!sel&&!focus&&!inFolder(n)&&!big) continue;
+      const [x,y]=toS(n.x,n.y); if(x<0||y<0||x>W||y>H) continue; const r=Math.max(1.6,n.r*Math.sqrt(cam.k)*1.15);
+      ctx.fillStyle=(focus&&n===focus)||n.id===sel?'#fff':'rgba(220,221,222,.8)';
+      ctx.fillText(n.hub?n.id.slice(1)+'/':short(n),x,y+r+11);
+    }
+  }
+}
+function pick(mx,my){ let best=null,bd=1e9; for(const n of gN){ const [x,y]=toS(n.x,n.y); const r=Math.max(5,n.r*Math.sqrt(cam.k)*1.15+3); const d=(x-mx)**2+(y-my)**2; if(d<r*r&&d<bd){bd=d;best=n;} } return best; }
+let dragN=null, panning=null, moved=false;
+cv.addEventListener('mousedown',e=>{ const r=cv.getBoundingClientRect(); const n=pick(e.clientX-r.left,e.clientY-r.top); moved=false; if(n){dragN=n;} else panning={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y}; cv.classList.add('drag'); });
+window.addEventListener('mousemove',e=>{
+  const r=cv.getBoundingClientRect(), mx=e.clientX-r.left,my=e.clientY-r.top;
+  if(dragN){ moved=true; const [wx,wy]=toW(mx,my); dragN.x=wx;dragN.y=wy;dragN.vx=dragN.vy=0; if(!running){alpha=Math.max(alpha,.25);running=true;tick();} return; }
+  if(panning){ moved=true; cam.x=panning.cx-(e.clientX-panning.x)/cam.k; cam.y=panning.cy-(e.clientY-panning.y)/cam.k; draw(); return; }
+  if(view!=='graph'||e.target!==cv){ tip.style.display='none'; return; }
+  const n=pick(mx,my); if(n!==hover){ hover=n; draw(); }
+  if(n){ tip.style.display='block'; tip.style.left=(e.clientX+14)+'px'; tip.style.top=(e.clientY+12)+'px'; tip.innerHTML=`<b>${esc(n.hub?n.id.slice(1)+'/':n.id)}</b><div>${n.hub?'folder':`${n.bulk?n.bulk+' files':n.lines+' lines'} · ${n.out.length} out · ${n.inn.length} in`}</div>${n.desc?`<div>${esc(n.desc.slice(0,160))}${n.desc.length>160?'…':''}</div>`:''}`; } else tip.style.display='none';
+});
+window.addEventListener('mouseup',e=>{ cv.classList.remove('drag'); if(dragN&&!moved){ if(dragN.hub) openFolder(dragN.id.slice(1)); else openNote(dragN.id); } else if(panning&&!moved&&e.target===cv){ sel=null; hiFolder=null; draw(); } dragN=null; panning=null; });
+cv.addEventListener('wheel',e=>{ e.preventDefault(); const r=cv.getBoundingClientRect(); const mx=e.clientX-r.left,my=e.clientY-r.top; const [wx,wy]=toW(mx,my); cam.k=Math.min(6,Math.max(.08,cam.k*Math.exp(-e.deltaY*.0015))); cam.x=wx-(mx-W/2)/cam.k; cam.y=wy-(my-H/2)/cam.k; draw(); },{passive:false});
+const tip=document.getElementById('tip');
+function fit(){ if(!gN.length) return; let a=1e9,b=1e9,c=-1e9,d=-1e9; for(const n of gN){a=Math.min(a,n.x);b=Math.min(b,n.y);c=Math.max(c,n.x);d=Math.max(d,n.y);} cam.x=(a+c)/2;cam.y=(b+d)/2; cam.k=Math.min(W/(c-a+120),H/(d-b+160)); draw(); }
+function centerOn(n){ cam.x=n.x; cam.y=n.y; cam.k=Math.max(cam.k,1.2); draw(); }
+['fTests','fEvals','fOther','fOrph','fFold'].forEach(id=>document.getElementById(id).onchange=rebuild);
+document.getElementById('fLabels').onchange=draw;
+document.getElementById('gFit').onclick=fit;
+document.getElementById('gShake').onclick=()=>{ alpha=1; running=true; tick(); };
+const setLocal=v=>{ local=v; document.getElementById('gLocal').classList.toggle('on',v); document.getElementById('gGlobal').classList.toggle('on',!v); rebuild(); setTimeout(fit,local?600:0); };
+document.getElementById('gGlobal').onclick=()=>setLocal(false);
+document.getElementById('gLocal').onclick=()=>{ if(!sel){ alert('Pick a file first (click a dot or a file on the left).'); return; } setLocal(true); };
+document.getElementById('gDepth').oninput=e=>{ depth=+e.target.value; document.getElementById('gDepthV').textContent=depth; if(local) rebuild(); };
+document.getElementById('legend').innerHTML=GROUPS.map(g=>`<span data-g="${g[0]}"><i style="background:${g[2]}"></i>${esc(g[1])}</span>`).join('');
+document.getElementById('legend').onclick=e=>{ const s=e.target.closest('[data-g]'); if(!s) return; const g=s.dataset.g; hiddenGroups.has(g)?hiddenGroups.delete(g):hiddenGroups.add(g); s.classList.toggle('off'); rebuild(); };
+
+// ---------- tabs ----------
+let graphFitted=false;
+function setView(v){ view=v; document.body.classList.toggle('noside',v!=='graph'); document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='graph'){ resize(); if(!graphFitted){ graphFitted=true; for(let i=0;i<260;i++) step(); fit(); running=true; tick(); } }
+  if(v==='flow') fitFlow(); if(v==='folders') fitFolders(); location.hash=v; }
+document.getElementById('tabs').onclick=e=>{ const b=e.target.closest('button'); if(b) setView(b.dataset.v); };
+window.addEventListener('resize',()=>{ if(view==='graph') resize(); if(view==='flow') fitFlow(); if(view==='folders') fitFolders(); });
+renderTree(); renderFolders(); rebuild(); running=false;
+setView(['graph','folders'].includes(location.hash.slice(1))?location.hash.slice(1):'flow');
+}
+</script>
+</body>
+</html>

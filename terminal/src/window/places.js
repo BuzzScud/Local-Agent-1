@@ -26,13 +26,14 @@
     arena: svg('<path d="M3 13l4-4M9 3l4 4-6 6-4-4z"/>'), flow: svg('<circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="12" r="1.5"/><path d="M5.5 4H10a2 2 0 0 1 2 2v4.5"/>'), build: svg('<path d="M3 13h10M5 13V7l3-3 3 3v6"/>'),
     bonsai: svg('<path d="M8 14V8M8 8c-3 0-4.5-2-4.5-4C6 4 8 5.5 8 8zM8 9.5c2.5 0 4-1.5 4-3.5-2.5 0-4 1.5-4 3.5z"/>'), docs: svg('<path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3M6 9h4M6 11.5h3"/>'),
     cmd: svg('<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M2.5 8h11M8 2.5v11"/>'),
+    map: svg('<circle cx="4" cy="4.5" r="1.5"/><circle cx="12" cy="4" r="1.5"/><circle cx="8" cy="12" r="1.5"/><circle cx="12.5" cy="11" r="1"/><path d="M5.4 5l1.9 5.6M10.5 4.2l-4.9.3M9.4 11.6l2.1-.4M8.8 10.7l2.6-5.3"/>'),
     gear: I.gear, help: I.help, plus: I.plus, caret: svg('<path d="M5 6.5l3 3 3-3"/>', 12), ext: svg('<path d="M9.5 3H13v3.5M13 3L7.5 8.5M11 9.5V13H3V5h3.5"/>', 13),
   };
   const PAGES = {
     memory: ['Memory', 'what Agentic Coder remembers about you and this project'], profiles: ['Profiles', 'which server and model each AI, task type and skill uses'],
     instructions: ['Instructions', 'AGENTS.md, TOOLS.md, SKILLS.md and the remote set'], harness: ['Harness', 'one harness, every model beside the others'],
     remote: ['Remote models', 'the models on the services you connect to'], arena: ['Arena', 'run a test on one model, or battle two; the test record'],
-    flow: ['Flow', 'how a request moves through Agentic Coder'], builder: ['Test builder', 'make your own tests: easy, medium, hard'],
+    flow: ['Flow', 'how a request moves through Agentic Coder'], map: ['Map', 'every file of this folder as a flow chart, a graph and notes: what each does, what it links to'], builder: ['Test builder', 'make your own tests: easy, medium, hard'],
     bonsai: ['Bonsai', 'Bonsai on this Mac, live'], help: ['Help', 'every command, key and setting'], hub: ['All docs', 'every page about Agentic Coder: reports, diagrams, tests'],
     command: ['Command Center', 'Set up and Lab on one page: every service, profile and test page, and how each is standing'],
   };
@@ -46,6 +47,7 @@
     { id: 'review', ic: 'review', tx: 'Review', why: 'What is not committed yet, change by change: keep or undo each', badge: 'review' },
     { id: 'git', ic: 'git', tx: 'Git', why: 'The branch, its pull requests and their checks, the commits', badge: 'git' },
     { sec: 'Code', key: 'code' }, { codeat: true },
+    { id: 'p:map', ic: 'map', tx: 'Map' },
     { sec: 'Automate', key: 'auto' },
     { run: '/loop', ic: 'loop', tx: 'Loops', why: 'The loops of this conversation: the board and the Library', badge: 'loops' },
     { id: 'p:memory', ic: 'mem', tx: 'Memory' },

@@ -101,6 +101,10 @@ file, ⇧⌘P runs a command, ⌘J shows Problems and a terminal in the folder, 
 never the app's. Since 27 Nov 2026 it also follows Agentic Coder as it works and puts each reply's changes up for review
 (Keep or Undo, file by file), goes to definitions and renames across files (F12, F2), runs and marks your tests, debugs
 a file with breakpoints (F5, F9), previews a page, and writes your commit message.
+**Map** (14 Dec 2026): under Code in the window's rail, the folder you work in as a flow chart of its folders, an
+Obsidian-style graph of every file and what it imports, and a card per folder, each fitting the window; a click on
+anything opens its note (what the file says it does, what it links to and what links back). "Agentic Coder" at the top
+maps this app's own code instead, with its flow chart drawn by hand (`terminal/src/app/map-hub.mjs`, `map.html`).
 **Uninstall:** delete `~/.local/bin/coding`, `~/.agentic-coder` (the model files and
 settings) and `~/agentic-coder`.
 
