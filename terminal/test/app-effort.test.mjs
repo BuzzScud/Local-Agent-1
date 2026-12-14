@@ -24,6 +24,9 @@ const at = (row) => new RegExp(`❯ ${row}\\s`);
 // Who decides and the three Search rows (Embedder, Retriever, Reranker) sit between Effort and the limits.
 const PAST_SEARCH = ['Who decides', 'Embedder', 'Retriever', 'Reranker'].map((row) => ({ key: 'down', until: at(row) }));
 
+// The Thinking cap from auto (14 Dec 2026, "Follow effort") to 8,192: four steps right.
+const TO_8K = ['1,024', '2,048', '4,096', '8,192'].map((n) => ({ key: 'right', until: new RegExp(`Thinking cap\\s+◀ ${n} tokens`) }));
+
 test('/effort: Effort and every limit with its cost, ←→ moves one, enter saves it for next time, Reset all puts them back', async () => {
   const { cwd, env, base } = setup();
   const fake = await startFakeServer([]);
@@ -49,7 +52,7 @@ test('/effort: Effort and every limit with its cost, ←→ moves one, enter sav
   expect(panel).toMatch(/Reranker\s+◀ Off\s+▶\s+default · the search’s own order/);
   expect(panel).toMatch(/Context\s+◀ auto\s+▶\s+↻ default · 32k, or 16k when memory is short/);
   expect(panel).toMatch(/Effort\s+◀ Low\s+▶\s+default · answers straight away/);
-  expect(panel).toMatch(/Thinking cap\s+◀ 4,096 tokens ▶\s+↻ default · High only: not used while Effort is Low/); // Effort is Low
+  expect(panel).toMatch(/Thinking cap\s+◀ auto · follows Effort ▶\s+↻ default · High only: not used while Effort is Low/); // Effort is Low
   expect(panel).toMatch(/Tries per fix\s+◀ 8/);
   expect(panel).toContain('↑↓ choose · ←→ change · enter saves · esc cancels · ↻ restarts model');
   expect(r.snapshots.moved).toMatch(/Tries per fix\s+◀ 12\s+▶ •/);
@@ -65,11 +68,11 @@ test('/effort with a server given by --url: a new thinking cap is saved, and it 
   const r = await runInPty({ cwd, env, args: ['--url', fake.url, '--no-flows'], steps: [
     { wait: 'Welcome' },
     { type: '/effort' }, { key: 'enter' }, { wait: 'Reset all' },
-    ...PAST_SEARCH, { key: 'down', until: at('Context') }, { key: 'down', until: at('Thinking cap') }, { key: 'right', until: /Thinking cap\s+◀ 8,192 tokens/ }, { key: 'enter' }, { wait: 'restart it yourself' },
+    ...PAST_SEARCH, { key: 'down', until: at('Context') }, { key: 'down', until: at('Thinking cap') }, ...TO_8K, { key: 'enter' }, { wait: 'restart it yourself' },
     ...quit,
   ] });
   await fake.close();
-  expect(r.text).toContain('Saved: Thinking cap 4,096 tokens → 8,192 tokens.');
+  expect(r.text).toContain('Saved: Thinking cap auto · follows Effort → 8,192 tokens.');
   expect(settingsOf(base).limits).toEqual({ thinking: 8192 });
 }, T);
 
@@ -81,18 +84,18 @@ test('/effort: High and two limits save with ONE enter; the Thinking cap wakes u
     { type: '/effort' }, { key: 'enter' }, { wait: 'moves a row' }, { sleep: 150 }, { snapshot: 'low' },
     // Effort → High (Thinking cap stops being dimmed), Thinking cap → 8,192, Tries → 12
     { key: 'right', until: /❯ Effort\s+◀ High/ }, { snapshot: 'high', has: ['up to ~5 min per think'] },
-    ...PAST_SEARCH, { key: 'down', until: at('Context') }, { key: 'down', until: at('Thinking cap') }, { key: 'right', until: /Thinking cap\s+◀ 8,192 tokens/ }, { key: 'down', until: at('Tries per fix') }, { key: 'right', until: /Tries per fix\s+◀ 12\s/ }, { snapshot: 'moved' },
+    ...PAST_SEARCH, { key: 'down', until: at('Context') }, { key: 'down', until: at('Thinking cap') }, ...TO_8K, { key: 'down', until: at('Tries per fix') }, { key: 'right', until: /Tries per fix\s+◀ 12\s/ }, { snapshot: 'moved' },
     { key: 'enter' }, { wait: 'restart it yourself' },
     { type: 'hi' }, { key: 'enter' }, { wait: 'Hi.' },
     ...quit,
   ] });
   await fake.close();
-  expect(r.snapshots.low).toMatch(/Thinking cap\s+◀ 4,096 tokens ▶\s+↻ default · High only: not used while Effort is Low/);
+  expect(r.snapshots.low).toMatch(/Thinking cap\s+◀ auto · follows Effort ▶\s+↻ default · High only: not used while Effort is Low/);
   expect(r.snapshots.high).toMatch(/❯ Effort\s+◀ High\s+▶ •\s+thinks first/);
-  expect(r.snapshots.high).toMatch(/Thinking cap\s+◀ 4,096 tokens ▶\s+↻ default · up to ~5 min per think \(High only\)/);
+  expect(r.snapshots.high).toMatch(/Thinking cap\s+◀ auto · follows Effort ▶\s+↻ default · Medium 4,096 · High 8,192 tokens/);
   expect(r.snapshots.moved).toMatch(/Tries per fix\s+◀ 12\s+▶ •/);
   expect(r.text).toContain('Effort is high: it thinks first; stopped at 8,192 tokens.'); // the cap saved in the same enter
-  expect(r.text).toContain('Saved: Thinking cap 4,096 tokens → 8,192 tokens · Tries per fix 8 → 12.');
+  expect(r.text).toContain('Saved: Thinking cap auto · follows Effort → 8,192 tokens · Tries per fix 8 → 12.');
   const saved = settingsOf(base);
   expect([saved.thinking, saved.effort]).toEqual([true, 'high']);
   expect(saved.limits).toEqual({ thinking: 8192, tries: 12 });
@@ -149,7 +152,7 @@ test('saved limits are read at start: /stats lists them', async () => {
     ...quit,
   ] });
   await fake.close();
-  expect(r.text).toContain('context auto · thinking cap 4,096 tokens · 16 tries · 80 steps · /effort moves them');
+  expect(r.text).toContain('context auto · thinking cap auto · follows Effort · 16 tries · 80 steps · /effort moves them');
 }, T);
 
 // The tests below count the stand-in server's starts (its FAKE_LLAMA_ARGS list). On a busy Mac another
@@ -185,8 +188,8 @@ test('/effort on a server Agentic Coder started: a new context and thinking cap 
   const r = await runInPty({ cwd, env: { ...env, FAKE_LLAMA_ARGS: argsFile }, args: ['--no-flows'], timeoutMs: 120_000, steps: [
     { wait: '? for shortcuts', ms: 45_000 }, { wait: ' · effort ', ms: 60_000 }, // ready: a restart is refused while the model still starts
     { type: '/effort' }, { key: 'enter' }, { wait: 'Reset all' },
-    // Effort stays; Context auto → 16k → 32k → 64k; Thinking cap 4,096 → 8,192
-    ...PAST_SEARCH, { key: 'down', until: at('Context') }, { key: 'right', until: rowChanged }, { key: 'right', until: rowChanged }, { key: 'right', until: rowChanged }, { key: 'down', until: at('Thinking cap') }, { key: 'right', until: /Thinking cap\s+◀ 8,192 tokens/ },
+    // Effort stays; Context auto → 16k → 32k → 64k; Thinking cap auto → 8,192 (four steps: 1,024, 2,048, 4,096, 8,192)
+    ...PAST_SEARCH, { key: 'down', until: at('Context') }, { key: 'right', until: rowChanged }, { key: 'right', until: rowChanged }, { key: 'right', until: rowChanged }, { key: 'down', until: at('Thinking cap') }, ...TO_8K,
     { key: 'enter' }, { wait: `Restarting ${D.name}` },
     { wait: 'restarted: context 64k · thinking cap 8,192 tokens', ms: 45_000 },
     { type: 'hello' }, { key: 'enter' }, { wait: 'Hello from the stand-in model.', ms: 45_000 },
@@ -195,10 +198,10 @@ test('/effort on a server Agentic Coder started: a new context and thinking cap 
   const starts = readFileSync(argsFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const val = (a, flag) => a[a.indexOf(flag) + 1];
   expect(starts).toHaveLength(2);
-  expect(val(starts[0], '--reasoning-budget')).toBe('4096');
+  expect(val(starts[0], '--reasoning-budget')).toBe('8192'); // auto: High's, twice the model's own (serverBudget)
   expect(val(starts[1], '-c')).toBe('65536');
   expect(val(starts[1], '--reasoning-budget')).toBe('8192');
-  expect(r.text).toContain(`Saved: Context auto → 64k · Thinking cap 4,096 tokens → 8,192 tokens. Restarting ${D.name} for it`);
+  expect(r.text).toContain(`Saved: Context auto → 64k · Thinking cap auto · follows Effort → 8,192 tokens. Restarting ${D.name} for it`);
   expect(settingsOf(base).limits).toEqual({ context: 65536, thinking: 8192 });
 }, 150_000);
 

@@ -12,7 +12,7 @@ const { MODELS, DEFAULT_MODEL } = await import('../../models/index.mjs');
 
 const model = { ...MODELS[DEFAULT_MODEL], thinkingBudget: 2048 };
 
-async function capsFor() {
+async function capsFor(effort = 'medium') {
   const cwd = mkdtempSync(join(tmpdir(), 'agentic-routine-'));
   writeFileSync(join(cwd, 'a.txt'), 'one\n');
   writeFileSync(join(cwd, 'b.txt'), 'two\n');
@@ -22,7 +22,7 @@ async function capsFor() {
     { tool: { name: 'Read', args: { path: 'b.txt' } } }, // step 2: after a Read that failed
     { text: 'Done.' }, // step 3: after a Read that landed
   ]);
-  const a = new Agent({ url: fake.url, model, cwd, system: 's', thinking: true, ctx: 131072, memory: false, flows: false, way: 'model', hooks: [], confirmPlan: false, mode: 'edits' });
+  const a = new Agent({ url: fake.url, model, cwd, system: 's', thinking: true, effort, ctx: 131072, memory: false, flows: false, way: 'model', hooks: [], confirmPlan: false, mode: 'edits' });
   const caps = [];
   a.on('waiting', (w) => caps.push(w.thinkCap));
   try { await a.send('read the files'); } finally { await fake.close(); }
@@ -35,6 +35,16 @@ test('the first step and a step after a failed tool think fully; routine steps t
   expect(sent[1]).toBe(ROUTINE_THINK);
   expect(sent[3]).toBe(ROUTINE_THINK);
   expect(sent[0] ?? 2048).toBe(2048);
+});
+
+// 14 Dec 2026 (the owner's pick "Follow effort"): High thinks up to twice the model's own budget, Medium its own; the
+// server's cap is High's (serverBudget), so a Medium step sends its own cap with the request.
+test('the full cap follows Effort: Medium the model\'s own, High twice it', async () => {
+  const medium = await capsFor('medium');
+  const high = await capsFor('high');
+  expect([medium.caps[0], high.caps[0]]).toEqual([2048, 4096]);
+  expect(medium.sent[0]).toBe(2048);
+  expect(high.sent[0]).toBeUndefined();
 });
 
 test('AGENTIC_THINK=old keeps the full cap on every step', async () => {

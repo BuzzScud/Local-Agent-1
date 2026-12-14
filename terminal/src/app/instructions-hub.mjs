@@ -9,7 +9,7 @@ import { toolSchemas } from '../agent/tools.mjs';
 import { wayPrompt } from '../agent/way.mjs';
 import { TOP, recall, recallNotes, looksLikeEvent } from '../agent/recall.mjs';
 import { memoryDirs, readFacts } from '../agent/facts.mjs';
-import { MODELS, DEFAULT_MODEL, thinkingKwargs, Embedder, embedderReady, EMBEDDERS, DEFAULT_EMBEDDER, Reranker, rerankerReady, RERANKERS, localAuth } from '../../../models/index.mjs';
+import { MODELS, DEFAULT_MODEL, thinkingKwargs, effortBudget, Embedder, embedderReady, EMBEDDERS, DEFAULT_EMBEDDER, Reranker, rerankerReady, RERANKERS, localAuth } from '../../../models/index.mjs';
 import { loadSettings, saveSettings } from './store.mjs';
 import { readLimits } from './limits.mjs';
 import { howChosen } from '../agent/search.mjs';
@@ -31,7 +31,7 @@ function seesData(cwd, prompt, focused, way = 'app') {
     // Per thinking level: what the template is sent and the reply limit (the agent's replyRoom: 2,048, plus the thinking budget when thinking is on).
     models: Object.values(MODELS).map((m) => ({ id: m.id, name: m.name, budget: m.thinkingBudget ?? null, sampling: m.sampling ?? null, thinkingSampling: m.thinkingSampling ?? null,
       effortDial: (m.thinkingLevels ?? []).filter((l) => l.effort).length > 1,
-      levels: (m.thinkingLevels ?? []).map((l) => ({ ...l, kwargs: thinkingKwargs(m, Boolean(l.effort), l.effort), replyLimit: l.effort ? 2048 + (m.thinkingBudget ?? 2048) : 2048 })) })),
+      levels: (m.thinkingLevels ?? []).map((l) => ({ ...l, kwargs: thinkingKwargs(m, Boolean(l.effort), l.effort), replyLimit: l.effort ? 2048 + effortBudget(m, l.id) : 2048 })) })),
   };
 }
 

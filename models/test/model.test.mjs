@@ -84,7 +84,11 @@ test("the server uses the model's own chat template, an 8-bit cache, a thinking 
   const a = serverArgs(m, { ctx: 32_768, port: 17_600, available: 12e9 });
   expect(a).toContain('--jinja');
   expect(a).not.toContain('--chat-template-file');
-  expect(a[a.indexOf('--reasoning-budget') + 1]).toBe('2048');
+  // The server's cap is High's (14 Dec 2026, "Follow effort": twice the model's own); a request asks for less. A cap
+  // picked in /effort (thinkingFixed) is the server's as it is.
+  expect(a[a.indexOf('--reasoning-budget') + 1]).toBe(String(2 * m.thinkingBudget));
+  const fixed = serverArgs({ ...m, thinkingBudget: 2048, thinkingFixed: true }, { ctx: 32_768, port: 17_600, available: 12e9 });
+  expect(fixed[fixed.indexOf('--reasoning-budget') + 1]).toBe('2048');
   expect(a[a.indexOf('-ctk') + 1]).toBe('q8_0');
   expect(a[a.indexOf('-c') + 1]).toBe('32768');
   // saved states capped: the defaults grew to 9 GB in 13 prompts

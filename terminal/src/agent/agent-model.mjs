@@ -1,7 +1,7 @@
 // The Agent's talk with the model (agent.mjs): one reply streamed, a plain chat, the last word, and how
 // much it thinks (the step-down and the cap).
 // Its methods are put on Agent.prototype by agent.mjs, so this is the Agent: every this.x() is the agent's own.
-import { endpointOf } from '../../../models/index.mjs';
+import { endpointOf, effortBudget, serverBudget } from '../../../models/index.mjs';
 import { streamChat, routeCalls, waitForHearth } from './client.mjs';
 import { isBusy } from './busy.mjs';
 import { display } from './tools.mjs';
@@ -304,14 +304,14 @@ export class ModelPart {
     const onHearth = Boolean(endpointOf(this.url)?.hearth);
     const own = this.turn?.roomUp || this.model?.replyTokens || (this.model?.remote?.ollama ? SERVICE_REPLY : 0);
     const thinks = thinking && (this.model?.thinkingLevels?.length ?? 2) > 1;
-    const room = own ? Math.max(2048, Math.min(own, Math.floor(this.ctx * this.roomAt) - this.estNow())) : replyRoom(thinks, this.model?.thinkingBudget);
+    const room = own ? Math.max(2048, Math.min(own, Math.floor(this.ctx * this.roomAt) - this.estNow())) : replyRoom(thinks, effortBudget(this.model, this.stepEffort()));
     // On hearth too: auto is the service room, 32k (12 Dec 2026); your own Reply length still wins.
     const maxTokens = cap ?? room;
     this.lastRoom = maxTokens;
     // fitContext keeps the answer's 2,048 and this much thinking free: in a tight
     // memory the thinking shrinks (thinkRoom), not the answer.
     const think = this.thinkRoom();
-    const thinkCap = thinking && think < (this.model?.thinkingBudget ?? 2048) ? think : undefined;
+    const thinkCap = thinking && think < serverBudget(this.model) ? think : undefined;
     const effort = this.stepEffort();
     const t0 = Date.now();
     let firstToken = null;
@@ -349,7 +349,7 @@ export class ModelPart {
     const serviceCap = thinking && endpointOf(this.url)?.ollama ? this.model?.thinkingBudget ?? 4096 : 0;
     // readSecs: about how long the service takes to read what is new, at its usual reading speed; past it, a reply that
     // has sent nothing on a service that sends a call whole is writing one (the window's "Writing its next step").
-    this.emit('waiting', { room: maxTokens, thinkCap: !thinking ? 0 : serviceCap ? serviceCap : !this.capsThinking() ? maxTokens : this.steppedDown() ? STEP_DOWN_CAP : thinkCap ?? this.model?.thinkingBudget ?? 2048, whole: Boolean(endpointOf(this.url)?.ollama), tps: usualSpeed(this.stats?.speeds), readSecs: this.stats?.pps > 0 ? fresh / this.stats.pps : null, readTok: fresh });
+    this.emit('waiting', { room: maxTokens, thinkCap: !thinking ? 0 : serviceCap ? serviceCap : !this.capsThinking() ? maxTokens : this.steppedDown() ? STEP_DOWN_CAP : thinkCap ?? effortBudget(this.model, effort), whole: Boolean(endpointOf(this.url)?.ollama), tps: usualSpeed(this.stats?.speeds), readSecs: this.stats?.pps > 0 ? fresh / this.stats.pps : null, readTok: fresh });
     // What this step was asked with, for a call of it asked for again (agent-step.mjs rereadCall).
     // On hearth the whole list stays (agent.mjs tools): a step with only the named tools changed the top of the prompt,
     // and hearth read the whole conversation again for it and once more for the step after (3 Dec 2026).

@@ -130,8 +130,8 @@ test('a saved 65,536 for hearth is let go once; another size, another service an
     expect(file.hearthCtx).toBe(HEARTH_CTX_STEP);
     expect(file.remote.contexts.hearth).toBe(65536);
     expect(loadSettings().remotes.hearth.contexts.hearth).toBe(65536);
-    // Any other size saved before is kept as it was.
-    writeFileSync(SETTINGS_FILE, JSON.stringify({ remote: hearth(131072), remotes: { hearth: hearth(32768) } }));
+    // Any other size saved before is kept by this step (hearthCtxFromDoor lets it go: the test below).
+    writeFileSync(SETTINGS_FILE, JSON.stringify({ hearthDoor: 1, remote: hearth(131072), remotes: { hearth: hearth(32768) } }));
     expect(loadSettings().remote.contexts.hearth).toBe(131072);
     expect(loadSettings().remotes.hearth.contexts.hearth).toBe(32768);
     expect(forgetOldHearthCtx({})).toEqual({ hearthCtx: HEARTH_CTX_STEP });
@@ -157,5 +157,29 @@ test("a service's own settings follow its set-up: a value cleared there is gone 
     const bare = { remote: hearth({ replyTokens: 8192 }), remotes: { hearth: { source: 'hearth', kind: 'openai' } } };
     expect(followServiceTuned(bare)).toBe(bare);
     expect(followServiceTuned({})).toEqual({});
+  } finally { rmSync(SETTINGS_FILE, { force: true }); }
+});
+
+// 14 Dec 2026 (the owner, on "a thinking cap (4096) and an unverified declared context"; picks "Follow effort" and
+// "Always the door's"): once, a Thinking cap saved before and any size saved for hearth on its own service are let go,
+// so Effort and hearth's door decide; a cap or a size picked after the step is kept as picked.
+test('a saved Thinking cap and a size saved for hearth are let go once; picked after, they stay', async () => {
+  const { SETTINGS_FILE, loadSettings, saveSettings, saveService, hearthCtxFromDoor, thinkingFollowsEffort, HEARTH_DOOR_STEP, THINK_AUTO_STEP } = await import('../src/app/store.mjs');
+  const hearth = (ctx) => ({ source: 'hearth', kind: 'openai', model: 'hearth', contexts: { hearth: ctx, 'hearth-9b': 32768 } });
+  try {
+    writeFileSync(SETTINGS_FILE, JSON.stringify({ limits: { thinking: 4096, outputLines: 40 }, remote: hearth(131072), remotes: { hearth: hearth(131072), openai: { source: 'openai', kind: 'openai', contexts: { hearth: 131072 } } } }));
+    const s = loadSettings();
+    expect([s.hearthDoor, s.thinkAuto]).toEqual([HEARTH_DOOR_STEP, THINK_AUTO_STEP]);
+    expect(s.limits).toEqual({ outputLines: 40 }); // the rest of the limits stay
+    expect(s.remote.contexts).toEqual({ 'hearth-9b': 32768 });
+    expect(s.remotes.hearth.contexts).toEqual({ 'hearth-9b': 32768 });
+    expect(s.remotes.openai.contexts).toEqual({ hearth: 131072 }); // not hearth's service: its own pick
+    // Picked after the step (the next save keeps it), each stays.
+    saveService('hearth', (r) => ({ ...r, contexts: { ...r.contexts, hearth: 65536 } }));
+    saveSettings((now) => ({ limits: { ...now.limits, thinking: 2048 } }));
+    const again = loadSettings();
+    expect([again.remotes.hearth.contexts.hearth, again.limits.thinking]).toEqual([65536, 2048]);
+    expect(hearthCtxFromDoor({})).toEqual({ hearthDoor: HEARTH_DOOR_STEP });
+    expect(thinkingFollowsEffort({})).toEqual({ thinkAuto: THINK_AUTO_STEP });
   } finally { rmSync(SETTINGS_FILE, { force: true }); }
 });

@@ -78,7 +78,9 @@ test('the request: system hoisted, tool calls and results paired (results first)
   const high = claudeParams({ model: 'claude-opus-5-5', messages, tools: TOOLS, toolChoice: 'none', thinking: true, effort: 'high', maxTokens: 500 });
   expect([high.output_config.effort, high.thinking.display, high.tool_choice.type, high.max_tokens]).toEqual(['high', 'summarized', 'none', 16_500]);
   const haiku = claudeParams({ model: 'claude-haiku-4-5', messages, thinking: true, maxTokens: 500 });
-  expect(haiku.thinking).toEqual({ type: 'enabled', budget_tokens: 4096 });
+  expect(haiku.thinking).toEqual({ type: 'enabled', budget_tokens: 8192 }); // no effort said: High's
+  // Its budget follows Effort (14 Dec 2026): 4,096 at Medium, 8,192 at High.
+  expect(claudeParams({ model: 'claude-haiku-4-5', messages, thinking: true, effort: 'medium', maxTokens: 500 }).thinking.budget_tokens).toBe(4096);
   expect('output_config' in haiku || 'fallbacks' in haiku || 'betas' in haiku).toBe(false);
   expect(haiku.max_tokens).toBeGreaterThan(4096);
   const old = claudeParams({ model: 'claude-opus-4-8', messages, thinking: false, maxTokens: 500 });

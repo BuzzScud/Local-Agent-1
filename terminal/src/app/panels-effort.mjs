@@ -94,7 +94,7 @@ export function panelsEffort(self, own) {
   };
   // What the note after an effort change says; a level's note can name the
   // thinking cap, so it is given the cap in use.
-  const sayEffort = (lv, cap) => self.push({ type: 'note', text: `Effort is ${lv.label.toLowerCase()}: it ${effortNote(lv, cap) || 'thinks before each step'}.`, tone: 'dim' });
+  const sayEffort = (lv, cap) => self.push({ type: 'note', text: `Effort is ${lv.label.toLowerCase()}: it ${effortNote(lv, cap, self.model) || 'thinks before each step'}.`, tone: 'dim' });
   // The Effort and limits panel saved (`levelId` is null when the model has no
   // levels): the effort and the agent's limits change at once; a new context or
   // thinking cap restarts the model server (the window and conversation stay).

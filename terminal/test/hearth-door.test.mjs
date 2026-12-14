@@ -71,7 +71,8 @@ test('on the door as it is: hearth thinks and takes tools whatever it says, work
   try {
     const ep = endpointOf(c.url);
     expect(ep).toMatchObject({ ollama: true, hearth: true, hearthSizes: [], tools: true, thinks: true });
-    expect(c.ctx).toBe(HEARTH_CTX);
+    // 14 Dec 2026 ("Always the door's"): with no size picked, the window its door says, not the HEARTH_CTX default.
+    expect(c.ctx).toBe(ep.hearthWindow);
     expect(c.hearth).toBe(true);
     const model = remoteModel(hearthRemote(d.base), c.info);
     expect(model.thinkingEffort).toBe('medium');
@@ -156,9 +157,9 @@ test('on the door with sizes: side jobs and helpers go to their size with the si
 
 // 12 Dec 2026 (the owner: "raise it to 131 as the default now / ensure i can change it here fully, based on hearth"): the
 // default is 128k, and the most it takes is what hearth's door says this key can use (its /api/show), not a constant.
-test("hearth's window is hearth's own word: held at 64k it plans for 64k, silent it is the default, at 200k the default is still 128k", async () => {
+test("hearth's window is hearth's own word: held at 64k it plans for 64k, silent it is the default, at 200k it plans for 200k", async () => {
   expect([hearthWindowOf({ ctx: 65536 }), hearthWindowOf({ ctx: 200000 }), hearthWindowOf({}), hearthWindowOf(null), hearthWindowOf({ ctx: null })]).toEqual([65536, 200000, 131072, 131072, 131072]);
-  for (const [window, ctx, most] of [[65536, 65536, 65536], [0, 131072, 131072], [200000, 131072, 200000]]) {
+  for (const [window, ctx, most] of [[65536, 65536, 65536], [0, 131072, 131072], [200000, 200000, 200000]]) {
     const d = await door({ window });
     open.push(d);
     const c = await connectRemote(hearthRemote(d.base), { key: KEY });

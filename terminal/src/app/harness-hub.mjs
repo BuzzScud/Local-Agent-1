@@ -188,7 +188,7 @@ export function harnessPage(d) {
     [`The ${tools.length} tools`, tools.join(', ')],
     ['The 3 safety gates', 'blocked words, your OK, the fence around the project'],
     ['The limits', `${S.steps} steps, ${S.tries} tries, stops on a repeated step or 5 errors in a row`],
-    ['Thinking', `${sameLevels ? `${levels.join(' or ') || 'on or off'}; a reply thinks` : 'A reply thinks'} up to ${num(S.thinkingCap)} tokens${budgets.length === 1 && budgets[0] !== S.thinkingCap ? ` (your setting; ${num(budgets[0])} as it comes)` : ''}`],
+    ['Thinking', `${sameLevels ? `${levels.join(' or ') || 'on or off'}; a reply thinks` : 'A reply thinks'} ${S.thinkingCap ? `up to ${num(S.thinkingCap)} tokens${budgets.length === 1 && budgets[0] !== S.thinkingCap ? ` (your setting; ${num(budgets[0])} as it comes)` : ''}` : `as Effort says: the model’s own budget at Medium${budgets.length === 1 ? ` (${num(budgets[0])})` : ''}, twice it at High`}`],
     ['Conversation size', `${at} now${longest.length === 1 ? `; up to ${k(longest[0])}` : ''}`],
   ];
   const differences = `<h2>${sw('Where the models differ, and where they don’t', 'What {name} brings, and what stays the same')}</h2><p class="lead">The harness is one set of code. These are the only places ${the_model} changes anything.<span class="when-all"> The better number in a row is bold.</span></p>
@@ -255,7 +255,7 @@ export function harnessPage(d) {
   const OPUS = [
     ['1 · Gets a task', 'You type a request.', 'has', 'has it'],
     // Adaptive thinking, the local way (30 Sep): think when it pays, and the step-down (flows/llm.mjs, agent.mjs).
-    ['2 · Thinking at the top setting', `High turns thinking on, up to ${num(S.thinkingCap)} tokens a reply. Like Fable’s adaptive thinking, it thinks where it pays: first tries at tests and drafts go straight to writing, a try after a miss thinks, and past half a request’s time it thinks only briefly.`, 'done', 'built 30 Sep'],
+    ['2 · Thinking at the top setting', `High turns thinking on, ${S.thinkingCap ? `up to ${num(S.thinkingCap)} tokens` : 'twice the model’s own budget'} a reply. Like Fable’s adaptive thinking, it thinks where it pays: first tries at tests and drafts go straight to writing, a try after a miss thinks, and past half a request’s time it thinks only briefly.`, 'done', 'built 30 Sep'],
     ['2 · Room for up to 1 million tokens', `${at} is your setting.${longest.length === 1 ? ` Every model here can go to ${k(longest[0])}.` : ''}`, 'done', 'built 28 Sep'],
     ['2 · A sealed box, safety checks on', 'The fence, blocked words, your OK and your saved /permissions rules.', 'has', 'has it'],
     ['3 · Think, use one tool, read, repeat', `The same loop, up to ${S.steps} steps, plus a shortcut Opus doesn’t have.`, 'has', 'has it'],

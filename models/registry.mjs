@@ -103,6 +103,21 @@ export function thinkingLevel(model, thinking, effort) {
     ?? { id: 'on', label: 'On', effort: null };
 }
 
+// The thinking a reply may use follows Effort (14 Dec 2026, the owner's pick "Follow effort", in place of one cap saved
+// for every level): a model's own budget (thinkingBudget) is Medium's; High gets twice it, Low (where Low still thinks)
+// half, never under THINK_FLOOR. A cap picked in /effort (thinkingFixed, limits.mjs modelWithLimits) holds at every
+// level, and a model on another machine keeps its own (hearth's HEARTH_THINK is the owner's "Cut at 2k").
+// A level's effort word counts as its level (Bonsai's High sends "xhigh").
+export const THINK_SCALE = { low: 0.5, medium: 1, high: 2, xhigh: 2 };
+export const THINK_FLOOR = 512;
+export function effortBudget(model, effort) {
+  const base = model?.thinkingBudget ?? 2048;
+  if (model?.thinkingFixed || model?.remote) return base;
+  return Math.max(THINK_FLOOR, Math.round(base * (THINK_SCALE[effort ?? model?.thinkingEffort] ?? 1)));
+}
+// The most any level may think: llama-server's --reasoning-budget (a request asks for less with its own cap).
+export const serverBudget = (model) => (model?.thinkingFixed || model?.remote ? model?.thinkingBudget ?? 2048 : effortBudget(model, 'high'));
+
 // What to send the chat template for thinking off, or on at an effort.
 // A model's own template switches (templateKwargs: K2 Horizon's tool-call
 // format) go with them.

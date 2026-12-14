@@ -100,6 +100,7 @@ function pairTools(msgs) {
 }
 
 // The request (exported for the tests). drop: fields a model refused before, left out.
+export const CLAUDE_BUDGET = { low: 2048, medium: 4096, high: 8192 };
 export function claudeParams({ model, messages, tools, toolChoice = 'auto', thinking, effort, maxTokens, extra = {}, drop = new Set(), parallel = false }) {
   // Every tool_use id once (tool-ids.mjs): the Claude API refuses a conversation that repeats one, and one carried
   // over from hearth's seats may hold call_0 many times.
@@ -133,10 +134,13 @@ export function claudeParams({ model, messages, tools, toolChoice = 'auto', thin
     }
   }
   const think = Boolean(thinking);
+  // An older Claude with a thinking budget (Haiku 4.5, Sonnet 4.5, Opus 4.5 and 4.1): it follows Effort (14 Dec 2026,
+  // the owner's pick), 4,096 at Medium and 8,192 at High, where it had been 4,096 at every level.
+  const budget = caps.budget && think ? CLAUDE_BUDGET[effort] ?? CLAUDE_BUDGET.high : 0;
   const params = {
     model,
     // Room for the thinking on top of the answer asked for.
-    max_tokens: Math.min(64_000, Math.max(1024, (maxTokens ?? 4096) + (think ? 16_000 : caps.alwaysThinks || caps.binding ? 4000 : 0) + (caps.budget && think ? 4096 : 0))),
+    max_tokens: Math.min(64_000, Math.max(1024, (maxTokens ?? 4096) + (think ? 16_000 : caps.alwaysThinks || caps.binding ? 4000 : 0) + budget)),
     messages: pairTools(turns),
     ...(system ? { system } : {}),
   };
@@ -165,7 +169,7 @@ export function claudeParams({ model, messages, tools, toolChoice = 'auto', thin
   if (!drop.has('thinking')) {
     if (caps.adaptive && (think || caps.alwaysThinks || caps.binding)) {
       params.thinking = { type: 'adaptive', display: think ? 'summarized' : 'omitted', ...(caps.binding && !drop.has('binding') ? { block_binding: { prefix_mismatch_behavior: 'drop_block' } } : {}) };
-    } else if (caps.budget && think) params.thinking = { type: 'enabled', budget_tokens: 4096 };
+    } else if (caps.budget && think) params.thinking = { type: 'enabled', budget_tokens: budget };
   }
   const config = {};
   if (caps.effort && !drop.has('effort')) config.effort = think ? (effort === 'medium' ? 'medium' : 'high') : 'low';

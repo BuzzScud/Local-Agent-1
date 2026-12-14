@@ -9,7 +9,7 @@ import { COMMANDS } from '../src/app/commands.mjs';
 import { Agent } from '../src/agent/agent.mjs';
 import { execute } from '../src/agent/tools.mjs';
 import { systemPrompt } from '../src/agent/prompt.mjs';
-import { MODELS, DEFAULT_MODEL } from '../../models/index.mjs';
+import { MODELS, DEFAULT_MODEL, effortBudget } from '../../models/index.mjs';
 import { startFakeServer } from './fake-server.mjs';
 
 const model = MODELS[DEFAULT_MODEL];
@@ -21,7 +21,7 @@ test('/effort is the one command for the panel (/increase is gone), and every li
   expect(COMMANDS.find((c) => c.name === 'effort').picker).toBe(true);
   const d = defaultLimits(model);
   // the search's rows first (BGE-M3, by meaning, no reranker: as before), then the limits
-  expect(d).toEqual({ embedder: 'bge-m3', retriever: 'meaning', reranker: 'off', context: 0, thinking: model.thinkingBudget, replyTokens: 0, temperature: 'own', presence: 'own', keepLoaded: 'open', tries: 8, steps: 40, rulesRoom: 0, upFront: 0, outputLines: 80, timeoutSecs: 120, trimAt: 0.78, summarizeAt: 0.85, way: 'app', look: 'auto', preset: 'own', topP: 'own', topK: 'own', repeatPenalty: 'own', thinkTime: 0 });
+  expect(d).toEqual({ embedder: 'bge-m3', retriever: 'meaning', reranker: 'off', context: 0, thinking: 0, replyTokens: 0, temperature: 'own', presence: 'own', keepLoaded: 'open', tries: 8, steps: 40, rulesRoom: 0, upFront: 0, outputLines: 80, timeoutSecs: 120, trimAt: 0.78, summarizeAt: 0.85, way: 'app', look: 'auto', preset: 'own', topP: 'own', topK: 'own', repeatPenalty: 'own', thinkTime: 0 });
   // Who decides first, under the Effort row with no heading; then the search's three rows
   expect(LIMITS[0]).toMatchObject({ id: 'way', group: 'Effort', label: 'Who decides' });
   expect(LIMITS.slice(1, 4).map((l) => [l.id, l.group])).toEqual([['embedder', 'Search'], ['retriever', 'Search'], ['reranker', 'Search']]);
@@ -124,7 +124,9 @@ test('←→ moves one step, stops at the ends, and trim stays below summarize',
   expect(v.context).toBe(16384);
   for (let i = 0; i < 9; i++) v = moveLimit(v, 'context', 1, model);
   expect(v.context).toBe(262144);
-  v = moveLimit(v, 'thinking', 1, model);
+  v = moveLimit(v, 'thinking', 1, model); // auto (0) → the first fixed cap
+  expect(v.thinking).toBe(1024);
+  for (let i = 0; i < 3; i++) v = moveLimit(v, 'thinking', 1, model);
   expect(v.thinking).toBe(8192);
   expect(moveLimit(v, 'thinking', 1, model).thinking).toBe(8192);
   v = moveLimit(v, 'trimAt', 1, model); // 78% → 85% would reach summarize (85%)
@@ -175,7 +177,13 @@ test('Effort row: the note names the cap in use, Reset all goes to the model def
   expect(effortNote(high, 8192)).toBe('thinks first; stopped at 8,192 tokens'); // the cap moved in the same panel
   expect(effortNote({ id: 'x', label: 'X' }, 4096)).toBe(''); // a level without a note
   expect(defaultLevelId(model)).toBe('low'); // Gemma starts on Low (thinkingDefault false)
-  const env = { model, freeBytes: 12e9, tps: 13, pps: 130, ctxNow: 32768, values: defaultLimits(model) };
+  // Auto (14 Dec 2026, "Follow effort"): the note names what each level thinks; a level's note names its own.
+  const auto = { model, freeBytes: 12e9, tps: 13, pps: 130, ctxNow: 32768, values: defaultLimits(model) };
+  const b = model.thinkingBudget;
+  expect(limitNote('thinking', auto)).toBe(`Medium ${b.toLocaleString()} · High ${(2 * b).toLocaleString()} tokens`);
+  expect(limitNote('thinking', { ...auto, effortOn: false })).toBe('High only: not used while Effort is Low');
+  expect(effortNote(high, 0, model)).toBe(`thinks first; stopped at ${effortBudget(model, high.id).toLocaleString()} tokens`);
+  const env = { ...auto, values: { ...auto.values, thinking: 4096 } };
   expect(limitNote('thinking', { ...env, effortOn: false })).toBe('High only: not used while Effort is Low');
   expect(limitNote('thinking', { ...env, effortOn: true })).toBe('up to ~5 min per think (High only)');
   expect(limitNote('thinking', env)).toBe('up to ~5 min per think (High only)'); // no Effort row: as before
@@ -191,7 +199,10 @@ test('the thinking cap reaches the model copy; the registry model is never chang
   expect(m.thinkingBudget).toBe(8192);
   expect(m.file).toBe(model.file);
   expect(model.thinkingBudget).toBe(was);
-  expect(modelWithLimits(model, { thinking: was })).toBe(model);
+  expect(modelWithLimits(model, { thinking: 0 })).toBe(model); // auto: the model as it comes, following Effort
+  // A number picked holds at every level, even the model's own (14 Dec 2026).
+  expect(modelWithLimits(model, { thinking: was })).toMatchObject({ thinkingBudget: was, thinkingFixed: true });
+  expect([effortBudget(model, 'medium'), effortBudget(model, 'high'), effortBudget(m, 'high'), effortBudget({ ...model, remote: {} }, 'high')]).toEqual([was, 2 * was, 8192, was]);
 });
 
 test('a test run from the Run tab: the tests\' defaults are the app\'s but 32k, it gets only the rows changed, and a value out of range falls back', () => {

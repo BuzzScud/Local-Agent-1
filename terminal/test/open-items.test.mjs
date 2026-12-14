@@ -11,7 +11,7 @@ import { Agent, filesNamed } from '../src/agent/agent.mjs';
 import { systemPrompt } from '../src/agent/prompt.mjs';
 import { execute } from '../src/agent/tools.mjs';
 import { decide } from '../src/agent/permissions.mjs';
-import { MODELS, DEFAULT_MODEL } from '../../models/index.mjs';
+import { MODELS, DEFAULT_MODEL, effortBudget, serverBudget } from '../../models/index.mjs';
 import { renameInCode, planRename } from '../src/flows/rename.mjs';
 import { outline } from '../src/tools/outline.mjs';
 import { runCommand } from '../src/tools/run.mjs';
@@ -238,7 +238,7 @@ test('code and tests are written at the chosen thinking level; sorting never thi
   await fake.close();
   const [code, sort, plain] = fake.requests;
   expect(code.chat_template_kwargs).toEqual({ enable_thinking: true, reasoning_effort: 'high' });
-  expect(code.max_tokens).toBe(100 + model.thinkingBudget);
+  expect(code.max_tokens).toBe(100 + effortBudget(model, 'high')); // High: twice the model's own (14 Dec 2026)
   expect(code.temperature).toBe(model.thinkingSampling.temperature);
   expect(sort.chat_template_kwargs).toEqual({ enable_thinking: false });
   expect(plain.chat_template_kwargs).toEqual({ enable_thinking: false });
@@ -255,7 +255,7 @@ test('a smaller thinking cap for one call goes with that call; the server\'s cap
   expect(small.thinking_budget_tokens).toBe(SETUP_THINK_CAP);
   expect(small.max_tokens).toBe(100 + SETUP_THINK_CAP);
   expect(big.thinking_budget_tokens).toBeUndefined();
-  expect(big.max_tokens).toBe(100 + model.thinkingBudget);
+  expect(big.max_tokens).toBe(100 + serverBudget(model)); // High's own, the server's cap: never past it
   expect(off.thinking_budget_tokens).toBeUndefined();
   expect(off.max_tokens).toBe(100);
 });

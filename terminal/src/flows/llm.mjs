@@ -4,7 +4,7 @@
 // code and tests. Sorting and choosing (JSON answers) never think.
 import { streamChat } from '../agent/client.mjs';
 import { replyTiming } from '../agent/timing.mjs';
-import { thinkingKwargs, endpointOf, authHeaders } from '../../../models/index.mjs';
+import { thinkingKwargs, endpointOf, authHeaders, effortBudget, serverBudget } from '../../../models/index.mjs';
 
 // Whoever wants a count of every focused call's tokens (the agent, while a
 // focused path runs, for the "done" line and the practice bench).
@@ -32,7 +32,7 @@ export const SETUP_THINK_CAP = 2048;
 export const oldThinking = () => (process.env.AGENTIC_THINK === 'old');
 
 // thinkCap: a smaller thinking cap for this one call (the server's
-// --reasoning-budget stays the model's thinkingBudget).
+// --reasoning-budget stays High's, serverBudget).
 export async function complete({ url, model, slot, system, user, instructions = '', temperature, maxTokens = 1500, schema, signal, onToken, thinking = false, effort, thinkCap, use, what }) {
   system = withInstructions(system, instructions);
   llmCalls.n++;
@@ -103,9 +103,10 @@ async function ask({ url, model, slot, system, user, temperature, maxTokens, sch
   let text = '';
   let tokens = 0;
   let thought = 0;
-  const full = model.thinkingBudget ?? 2048;
+  // Its budget at this effort (effortBudget); the server's own cap is High's (serverBudget), so a lower one is sent.
+  const full = effortBudget(model, effort);
   const budget = think ? Math.min(full, thinkCap ?? full) : 0;
-  for await (const ev of streamChat({ url, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], thinking: think, effort, model, sampling, maxTokens: maxTokens + budget, thinkCap: think && budget < full ? budget : undefined, slot, signal, extra, use, what })) {
+  for await (const ev of streamChat({ url, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], thinking: think, effort, model, sampling, maxTokens: maxTokens + budget, thinkCap: think && budget < serverBudget(model) ? budget : undefined, slot, signal, extra, use, what })) {
     if (ev.type === 'text') { text += ev.text; tokens++; onToken?.(tokens + thought); }
     if (ev.type === 'reasoning') { thought++; onToken?.(tokens + thought); }
     if ((ev.type === 'text' || ev.type === 'reasoning') && firstToken === null) firstToken = Date.now();

@@ -854,8 +854,10 @@ export async function connectRemote(r, { signal, ssh = 'ssh', key = undefined, s
     const loadedOk = o?.loaded && o.loadedCtx >= floorCtx(o) ? o.loadedCtx : null;
     const numCtx0 = o ? ollamaCtxOf(r, info.model) || loadedOk || (serviceSize && !o.loaded ? null : floorCtx(o)) : null;
     // hearth: its door picks the copy and its window, so the room is the door's own: the size picked here (/context, the ctx
-    // pop-up) when there is one, else the default (HEARTH_CTX, or less when its door holds less), never past what its door says.
-    const numCtx = hearth && o ? Math.min(ollamaCtxOf(r, info.model) || Math.min(o.ctx || o.loadedCtx || HEARTH_CTX, HEARTH_CTX), hearthWindow) : numCtx0;
+    // pop-up) when there is one, else what its door says this key can use (hearthWindow; HEARTH_CTX when it says nothing),
+    // never past it. Until 14 Dec 2026 the default was held at HEARTH_CTX even when the door said more (the M2 planned
+    // 128k on keys the door gave 200,000); the owner's pick: "Always the door's".
+    const numCtx = hearth && o ? Math.min(ollamaCtxOf(r, info.model) || hearthWindow, hearthWindow) : numCtx0;
     // Claude: the server's own (1M today), kept to CLAUDE_CTX unless the form asks for more.
     const ctx = numCtx || r.context || (r.kind === 'claude' ? Math.min(info.ctx ?? CLAUDE_CTX, CLAUDE_CTX) : info.ctx) || 32_768;
     // price: dollars a million tokens, in and out (the cost meter, terminal spend.mjs); free: a service of your own.

@@ -2,7 +2,7 @@
 // copies, notes when memory fills, and starting again from them.
 // Its methods are put on Agent.prototype by agent.mjs, so this is the Agent: every this.x() is the agent's own.
 import { oldThinking } from '../flows/llm.mjs';
-import { endpointOf, HEARTH_CTX } from '../../../models/index.mjs';
+import { endpointOf, HEARTH_CTX, effortBudget } from '../../../models/index.mjs';
 import { streamChat } from './client.mjs';
 import { plainRead, resolvePath, toolNameOf } from './tools.mjs';
 import { basename, relative } from 'node:path';
@@ -49,7 +49,8 @@ export class RoomPart {
   // under the trim line with the answer's 2,048 (but never below LEAST_THINK).
   thinkRoom(est = this.estNow()) {
     if (!this.thinking) return 0;
-    const full = this.model?.thinkingBudget ?? 2048;
+    // Its budget at this step's effort (effortBudget: Medium the model's own, High twice it; a cap you picked holds).
+    const full = effortBudget(this.model, this.stepEffort?.() ?? this.effort);
     const cap = this.steppedDown() ? STEP_DOWN_CAP : this.routineStep() ? Math.min(full, ROUTINE_THINK) : full;
     const fits = Math.floor(this.ctx * this.roomAt - est - 2048);
     return Math.max(Math.min(cap, LEAST_THINK), Math.min(cap, fits));

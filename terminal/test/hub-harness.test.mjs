@@ -61,7 +61,7 @@ test('what the tab shows is read, not typed: the model in use, the limits in use
   expect(d.run).toMatchObject({ name: 'Prompt old vs new', thinking: true, limitMins: 15 });
   // Context on auto is sized as 32k; a setting that names no listed model falls back to the first.
   const auto = harnessData(null, { models: CARDS, settings: { model: 'gone' }, record: { run: null, sort: {} } });
-  expect(auto.settings).toMatchObject({ model: 'alpha', context: 32768, auto: true, thinkingCap: 4096 });
+  expect(auto.settings).toMatchObject({ model: 'alpha', context: 32768, auto: true, thinkingCap: 0 }); // 0: the cap follows Effort (14 Dec 2026)
   expect(auto.models[0]).toMatchObject({ write: 17, writeFrom: 'card', sort: null, run: null });
   expect(auto.models[0].needGB).toBeLessThan(d.models[0].needGB);
 });

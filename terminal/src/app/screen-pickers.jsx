@@ -283,7 +283,7 @@ export function LimitsPicker({ app }) {
             <Text color={effortUnsaved ? C.accent : undefined} bold={effortUnsaved}>{lv.label.padEnd(vw)}</Text>
             <Text color={onEffort && pk.level < levels.length - 1 ? C.accent : C.faint}>▶ </Text>
             <Text color={effortUnsaved ? C.accent : C.faint}>{effortUnsaved ? '•' : ' '}</Text>
-            <Text color={C.dim}>{'  '}{suggests(lv.id, sg?.level, (id) => levels.find((l) => l.id === id)?.label ?? id)}{lv.id === defaultLevelId(pk.model) && !svc ? 'default · ' : ''}{effortNote(lv, pk.values.thinking)}</Text>
+            <Text color={C.dim}>{'  '}{suggests(lv.id, sg?.level, (id) => levels.find((l) => l.id === id)?.label ?? id)}{lv.id === defaultLevelId(pk.model) && !svc ? 'default · ' : ''}{effortNote(lv, pk.values.thinking, pk.model)}</Text>
           </Text>
         </>
       ) : null}

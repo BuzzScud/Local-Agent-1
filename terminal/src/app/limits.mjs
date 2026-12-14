@@ -5,7 +5,7 @@
 // value costs (said next to it in the panel). Saved as "limits" in
 // settings.json; only the ones moved off their default are kept, so a new
 // default reaches you.
-import { needBytes, hasDraft, thinkingLevel, loadedBytesOf, searchBytes, EMBEDDERS, RERANKERS, Embedder, embedderReady, Reranker, rerankerReady } from '../../../models/index.mjs';
+import { needBytes, hasDraft, thinkingLevel, effortBudget, loadedBytesOf, searchBytes, EMBEDDERS, RERANKERS, Embedder, embedderReady, Reranker, rerankerReady } from '../../../models/index.mjs';
 import { SEARCH } from '../agent/search.mjs';
 import { rulesRoomFor, upFrontFor, CHARS_PER_TOKEN, SERVICE_REPLY } from '../agent/room.mjs';
 import { LOOK_STEPS, LOOK_BACKS, lookSecs, showLook } from '../agent/look.mjs';
@@ -114,11 +114,14 @@ export const LIMITS = [
   },
   {
     id: 'thinking', label: 'Thinking cap', restart: true,
-    steps: () => [1024, 2048, 4096, 8192],
-    def: (m) => m.thinkingBudget ?? 2048,
-    show: (v) => `${v.toLocaleString()} tokens`,
+    // 0: auto, the cap follows Effort (14 Dec 2026, the owner's pick; models/registry.mjs effortBudget: the model's own
+    // at Medium, twice it at High). A number picked here is fixed at every level.
+    steps: () => [0, 1024, 2048, 4096, 8192],
+    def: () => 0,
+    show: (v) => (v ? `${v.toLocaleString()} tokens` : 'auto · follows Effort'),
     note: (v, e) => {
       const ctx = e.values.context || e.ctxNow || 16384;
+      if (!v) return e.effortOn === false ? 'High only: not used while Effort is Low' : e.model ? `Medium ${effortBudget(e.model, 'medium').toLocaleString()} · High ${effortBudget(e.model, 'high').toLocaleString()} tokens` : 'the model’s own at Medium, twice it at High';
       // The panel says so when Effort is Low: the cap is only used on High.
       const low = e.effortOn === false;
       if (!low && 2048 + v > ctx * 0.5) return `⚠ too big for a ${k(ctx)} context: raise Context first`;
@@ -302,7 +305,8 @@ const byId = Object.fromEntries(LIMITS.map((l) => [l.id, l]));
 // The Effort row's levels, read the way the panel and its save note say them.
 // A level's note can name the thinking cap ("stopped at 4,096 tokens"); the
 // cap moves in the same panel, so the number shown is the one in use.
-export const effortNote = (level, cap) => (level?.note ?? '').replace(/[\d,]+ tokens/, `${(cap ?? 0).toLocaleString()} tokens`);
+// cap 0 (auto): the level's own budget (effortBudget), so each level names what it really thinks.
+export const effortNote = (level, cap, model = null) => (level?.note ?? '').replace(/[\d,]+ tokens/, `${(cap || (model ? effortBudget(model, level?.id) : 0)).toLocaleString()} tokens`);
 // The level a model starts on: what Reset all puts Effort back to.
 export const defaultLevelId = (model) => thinkingLevel(model, model.thinkingDefault ?? true, model.thinkingEffort).id;
 
@@ -401,7 +405,7 @@ export function panelData(models, { freeBytes = null } = {}) {
     const rows = LIMITS.filter((l) => !l.model).map((l) => ({ id: l.id, label: l.label, group: l.group ?? 'Limits', def: defs[l.id],
       steps: l.steps(model).filter((v) => !(l.id === 'context' && v === 0)).map((v) => ({ v, show: showLimit(l.id, v), note: limitNote(l.id, env({ ...defs, [l.id]: v })),
         ...(l.id === 'context' ? { bySearch: Object.fromEntries(pairs.map(([em, rr]) => [`${em}|${rr}`, limitNote('context', env({ ...defs, context: v, embedder: em, reranker: rr }))])) } : {}) })) }));
-    const levels = (model.thinkingLevels ?? []).map((lv) => ({ id: lv.id, show: lv.label ?? lv.id, note: effortNote(lv, defs.thinking) }));
+    const levels = (model.thinkingLevels ?? []).map((lv) => ({ id: lv.id, show: lv.label ?? lv.id, note: effortNote(lv, defs.thinking, model) }));
     out[model.id] = { rows, levels, defs };
   }
   return out;
@@ -455,7 +459,9 @@ export function limitChanges(before, after) {
 export function modelWithLimits(model, values) {
   let out = model;
   const want = values?.thinking;
-  if (want && want !== model.thinkingBudget) out = { ...out, thinkingBudget: want };
+  // A cap picked here holds at every level (thinkingFixed); 0 is auto. A model on a service keeps its own (the row is
+  // not shown there, and hearth's HEARTH_THINK is the owner's "Cut at 2k": a cap saved for this Mac had reached it).
+  if (want && !model.remote) out = { ...out, thinkingBudget: want, thinkingFixed: true };
   const s = {};
   if (typeof values?.temperature === 'number') s.temperature = values.temperature;
   if (typeof values?.presence === 'number') s.presence_penalty = values.presence;

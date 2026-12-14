@@ -8,7 +8,7 @@ import { createConnection, createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
-import { serverBinOf, engineOf, LOG_DIR, SLOT_DIR, HOME, DEFAULT_PORT, DEFAULT_MODEL, modelPath, draftPath, visionPath } from '../registry.mjs';
+import { serverBinOf, engineOf, LOG_DIR, SLOT_DIR, HOME, DEFAULT_PORT, DEFAULT_MODEL, modelPath, draftPath, visionPath, serverBudget } from '../registry.mjs';
 import { setEndpoint } from './remote.mjs';
 import { availableBytes } from './memory.mjs';
 
@@ -163,7 +163,7 @@ export function serverArgs(model, { ctx, port, draft = false, host = '127.0.0.1'
   // the conversation's state and checkpoint itself, so none of the cache, slot and helper flags apply.
   if (engineOf(model).python) {
     return [mlxServerScript(), '--pack', modelPath(model), '--host', host, '--port', String(port), '-c', String(ctx),
-      '--reasoning-budget', String(model.thinkingBudget ?? 2048), '--reasoning-budget-message', BUDGET_MESSAGE];
+      '--reasoning-budget', String(serverBudget(model)), '--reasoning-budget-message', BUDGET_MESSAGE];
   }
   const cache = cacheFlags(model, available);
   return [
@@ -177,7 +177,7 @@ export function serverArgs(model, { ctx, port, draft = false, host = '127.0.0.1'
     '--reasoning-format', 'deepseek',
     // Low-bit models can think forever; after this many tokens the server ends
     // the thinking and the model has to act.
-    '--reasoning-budget', String(model.thinkingBudget ?? 2048),
+    '--reasoning-budget', String(serverBudget(model)),
     '--reasoning-budget-message', BUDGET_MESSAGE,
     // Speculative decoding. With the helper (model.draft): it guesses the next
     // words and the model checks them all in one pass (see draft in model.mjs).

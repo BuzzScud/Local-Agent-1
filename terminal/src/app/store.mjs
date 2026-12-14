@@ -92,6 +92,40 @@ export function forgetOldHearthCtx(data) {
   return out;
 }
 
+// hearth's window is its door's word (14 Dec 2026, the owner, on "an unverified declared context": the M2 had saved
+// 131,072 by hand for hearth on 12 Dec while the door said 200,000 for its keys; their pick "Always the door's").
+// Once (hearthDoor: 1, kept with the next save), any size saved for hearth on its own service is let go, so the
+// connection plans for what the door says this key can use (models/runtime/remote.mjs connectRemote). A size picked
+// after this (the ctx pop-up, /context) is kept as picked.
+export const HEARTH_DOOR_STEP = 1;
+export function hearthCtxFromDoor(data) {
+  if (!data || typeof data !== 'object' || Number(data.hearthDoor) >= HEARTH_DOOR_STEP) return data;
+  const drop = (r) => {
+    if (!r || sourceOf(r) !== 'hearth' || !r.contexts || !('hearth' in r.contexts)) return r;
+    const { hearth: _old, ...contexts } = r.contexts;
+    return { ...r, contexts };
+  };
+  const out = { ...data, hearthDoor: HEARTH_DOOR_STEP };
+  if (data.remote) out.remote = drop(data.remote);
+  if (data.remotes?.hearth) out.remotes = { ...data.remotes, hearth: drop(data.remotes.hearth) };
+  return out;
+}
+
+// The thinking cap follows Effort (14 Dec 2026, the owner's pick "Follow effort"): a Thinking cap saved before
+// (limits.thinking: the M2 had 4,096) is let go once (thinkAuto: 1, kept with the next save), so the model's own
+// budget scaled by the effort decides (models/registry.mjs effortBudget). A cap picked in /effort after this is
+// kept as picked, fixed.
+export const THINK_AUTO_STEP = 1;
+export function thinkingFollowsEffort(data) {
+  if (!data || typeof data !== 'object' || Number(data.thinkAuto) >= THINK_AUTO_STEP) return data;
+  const out = { ...data, thinkAuto: THINK_AUTO_STEP };
+  if (data.limits && typeof data.limits === 'object' && 'thinking' in data.limits) {
+    const { thinking: _old, ...limits } = data.limits;
+    out.limits = limits;
+  }
+  return out;
+}
+
 // A service's own settings for its models (tuned: Reply length, Effort and the rest, app-model.mjs setOwn) are
 // kept twice: in its set-up (remotes[source]) and in the copy for the next start (remote), and the app reads the
 // copy (limits.mjs ownOf). Its set-up is the one every save keeps (saveService, saveUse), so the copy follows it
@@ -105,7 +139,7 @@ export function followServiceTuned(data) {
 }
 
 export function loadSettings(cwd) {
-  const global = { ...DEFAULTS, ...followServiceTuned(forgetOldHearthCtx(readSettingsFile().data)) };
+  const global = { ...DEFAULTS, ...followServiceTuned(thinkingFollowsEffort(hearthCtxFromDoor(forgetOldHearthCtx(readSettingsFile().data)))) };
   // The start-up mode saved with /permissions (its folder's, else everywhere's)
   // wins over the older settings files; modeFrom says which it was.
   const saved = cwd ? startModeFor(cwd) : null;
