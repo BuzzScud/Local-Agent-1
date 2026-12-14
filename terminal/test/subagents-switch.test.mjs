@@ -2,7 +2,7 @@
 // we toggle it on or off, hearth knows to use sub agents to help with the work or not?"). Their picks: "A · App hands work
 // out" (helpers search first, side by side, before the 27b's first step; several Agent calls in one reply run together;
 // a nudge after looks of its own in a row), the pill beside the mode, "As many as are free", OFF stops only the helpers.
-// A pretend hearth door here: the main model is "hearth", its sizes hearth-2b/4b/9b; every request is kept with its
+// A pretend hearth door here: the main model is "hearth" (a helper asks for it too, as a side job); every request is kept with its
 // headers and when it ran, so a test can say who ran beside whom.
 import { test, expect, beforeEach } from 'bun:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -36,7 +36,9 @@ async function fakeDoor({ main, helperMs = 250 } = {}) {
     try { body = raw ? JSON.parse(raw) : {}; } catch {}
     const json = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (req.url !== '/api/chat') return json(req.url === '/api/version' ? { version: '0.40.0' } : {});
-    const isMain = body.model === 'hearth';
+    // The conversation's own step: hearth by name, not a side job. Since 11 Dec 2026 (487a765, "only hearth 3.0") a
+    // helper asks for hearth too, as a side job (X-Hearth-Job: side), where it had asked for hearth-4b.
+    const isMain = body.model === 'hearth' && req.headers['x-hearth-job'] !== 'side';
     const tools = (body.tools ?? []).map((t) => t.function?.name);
     const rec = { model: body.model, main: isMain, headers: { ...req.headers }, tools, messages: body.messages, start: Date.now(), end: null };
     seen.push(rec);
