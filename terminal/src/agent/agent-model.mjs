@@ -2,7 +2,7 @@
 // much it thinks (the step-down and the cap).
 // Its methods are put on Agent.prototype by agent.mjs, so this is the Agent: every this.x() is the agent's own.
 import { endpointOf } from '../../../models/index.mjs';
-import { streamChat, routeCalls } from './client.mjs';
+import { streamChat, routeCalls, waitForHearth } from './client.mjs';
 import { isBusy } from './busy.mjs';
 import { display } from './tools.mjs';
 import { SERVICE_REPLY } from './room.mjs';
@@ -16,6 +16,11 @@ import { CALL_STOPS, CALL_UNREADABLE, SOCKET_CLOSED, STEP_DOWN_CAP, STEP_STALLED
 const PLAN_KEEP = 16_000;
 // A connection that failed this soon, before any word, was one already closed: sent again with nothing said (SOCKET_CLOSED).
 const QUIET_RESEND_MS = 2_000;
+// A step on hearth that went quiet past the app's limit (client.mjs watched: "sent nothing for 10 minutes") is sent again
+// once hearth's door answers (13 Dec 2026, the M2: hearth's staff agent froze and restarted 8:41-9:01 PM EST, the step
+// sent at 8:42 was lost with it, and the task ended "Stopped by an error" after 68 minutes of work). A step quiet while
+// hearth answered all along is sent again this many times; one lost while hearth was away, every time.
+const QUIET_STEP_RESENDS = 2;
 // Thinking on hearth is held by hearth (3 Dec 2026, the owner, after a 47-minute run: picks "Time rules fit hearth").
 // From 21 and 25 Nov the app cut a step's thinking itself, at 1,024 tokens (1,600 for a request's first step) or after
 // 60 s (90 s) of it, and asked again with thinking off. On hearth's busy shared seats that cut was what cost: the cut
@@ -286,7 +291,7 @@ export class ModelPart {
   }
 
   // One model reply, streamed.
-  async generate(signal, { retry = true, textOnly = false, maxTokens: cap, focus, noThink = false, resent = false } = {}) {
+  async generate(signal, { retry = true, textOnly = false, maxTokens: cap, focus, noThink = false, resent = false, quiet = 0 } = {}) {
     // A retry after an answer that skipped the MCP tool its request is about (mcpFocus): this one
     // step offers only that tool, and thinks (a model that cannot think answers without it).
     if (focus === undefined) { focus = this.turn?.mcpFocus ?? null; if (this.turn) this.turn.mcpFocus = null; }
@@ -394,6 +399,11 @@ export class ModelPart {
         } else if (ev.type === 'queued') {
           // hearth's door says why this request still waits in its line (client.mjs): the working line shows it.
           if (ev.why !== turn.queued) { turn.queued = ev.why; this.emit('queued', { why: ev.why, ahead: ev.ahead }); }
+        } else if (ev.type === 'busy' && ev.outage) {
+          // hearth is away (its agent restarting): waited out however long it lasts (busy.mjs outage).
+          const mins = Math.round(ev.down / 60000);
+          this.emit('note', { text: `hearth isn't answering (it may be restarting)${mins ? `, ${mins} min so far` : ''}: this step waits for it and goes as soon as it is back. Esc stops it.`, tone: 'warn' });
+          this.emit('busy', { waitMs: ev.waitMs, until: Date.now() + ev.waitMs, next: null, of: null });
         } else if (ev.type === 'busy') {
           // The service said "too many requests": the client waits and asks again (busy.mjs).
           const secs = Math.max(1, Math.round(ev.waitMs / 1000));
@@ -441,6 +451,19 @@ export class ModelPart {
       else if (retry && STEP_STALLED.test(e.message)) {
         this.emit('note', { text: 'hearth’s server stopped writing mid-answer; sending this step again (hearth picks another server)…', tone: 'warn' });
         return this.generate(signal, { retry: false, textOnly, maxTokens: cap, focus, noThink });
+      }
+      // hearth sent nothing past the app's quiet limit (client.mjs watched, e.stalled): the step is lost on hearth's side (its
+      // agent froze or restarted) or stuck on a server. Once the door answers, the step is sent again; hearth picks a server.
+      else if (e.stalled && onHearth && quiet < QUIET_STEP_RESENDS) {
+        let away = false;
+        this.emit('note', { text: `${e.message}. Checking hearth, then sending this step again (hearth picks a server)…`, tone: 'warn' });
+        let said = false;
+        const back = await waitForHearth(this.url, signal, { onWait: (ms) => {
+          away = true;
+          if (!said || ms >= 300_000 && ms % 300_000 < 30_000) { said = true; this.emit('note', { text: `hearth isn't answering (it may be restarting)${ms >= 60_000 ? `, ${Math.round(ms / 60000)} min so far` : ''}: this step goes again as soon as it is back. Esc stops it.`, tone: 'warn' }); }
+        } });
+        if (!back) { turn.secs = (Date.now() - t0) / 1000; turn.thinkSecs = thinkTime(); return { ...turn, aborted: true }; }
+        return this.generate(signal, { retry, textOnly, maxTokens: cap, focus, noThink, quiet: away ? quiet : quiet + 1 });
       }
       // A kept connection the other end had already closed (SOCKET_CLOSED): it fails before any word, in well under a
       // second, and sent again at once it answers. Sent again once with nothing said; a second failure is a real drop.

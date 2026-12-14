@@ -16,6 +16,12 @@ const busyWaits = () => { const w = process.env.AGENTIC_BUSY_WAITS?.split(',').m
 const BUSY_STATUS = new Set([429, 503, 529]);
 // The longest single wait (seconds) a service may ask for.
 const LONGEST_WAIT = 120;
+// hearth's front door saying its agent is down or restarting (its balancer's 503, after it held the call 150 s): not a
+// busy service but an outage, and the request was never begun there. 13 Dec 2026, the M2: hearth's staff agent was away
+// 8:45-9:01 PM EST, the five tries ran out in about 13 minutes and the step ended; on hearth it now waits until hearth
+// answers again (Esc still stops it), a try every minute at most.
+export const HEARTH_DOWN = /hearth isn.t answering right now/i;
+export const isHearthDown = (e) => e?.status === 503 && HEARTH_DOWN.test(e?.message ?? '');
 
 // In Agentic Coder's home (AGENTIC_HOME, read at each use, so a test's own home holds it).
 const busyFile = () => join(process.env.AGENTIC_HOME ?? HOME, 'remote-busy.json');
@@ -75,7 +81,10 @@ export const pause = (ms, signal) => new Promise((resolve) => {
 // Before any try, a wait another window was told about is waited out. While it waits it yields
 // { type: 'busy', waitMs, next, of, shared }: next = the try about to come, of = BUSY_TRIES.
 // A reply that had begun is never asked again (its words are already on the screen).
-export async function* withBusyRetry(make, { key, signal, file = busyFile(), waits = busyWaits(), tries = BUSY_TRIES } = {}) {
+// outage(e): an error that is the service being away, not busy (hearth's isHearthDown): it is waited out however long it
+// lasts and counts as no try ({ type: 'busy', outage: true, down } events, down = ms since it went away).
+export async function* withBusyRetry(make, { key, signal, file = busyFile(), waits = busyWaits(), tries = BUSY_TRIES, outage = null } = {}) {
+  let downSince = 0;
   for (let n = 1; ; n++) {
     const until = sharedUntil(key, { file });
     // (a wait this window set itself has just ended; only a later one from another window counts)
@@ -90,6 +99,15 @@ export async function* withBusyRetry(make, { key, signal, file = busyFile(), wai
       return;
     } catch (e) {
       if (started || signal?.aborted || !isBusy(e)) throw e;
+      if (outage?.(e)) {
+        downSince ||= Date.now();
+        n--;
+        const waitMs = Math.round((Math.min(60, Math.max(retryAfterOf(e) ?? 0, waits.at(-1) ?? 60)) + Math.random()) * 1000);
+        yield { type: 'busy', waitMs, outage: true, down: Date.now() - downSince, next: null, of: null, shared: false };
+        await pause(waitMs, signal);
+        if (signal?.aborted) return;
+        continue;
+      }
       if (n >= tries) {
         const secs = waits.slice(0, tries - 1).reduce((a, b) => a + b, 0);
         throw Object.assign(new Error(`The service stayed busy (${tries} tries over about ${Math.max(1, Math.round(secs / 60))} min). Nothing was lost: press ↑ then enter to try again, or /remote to pick another service.`), { status: e.status, busy: true, cause: e });

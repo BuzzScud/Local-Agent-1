@@ -14,7 +14,7 @@ import { thinkingKwargs, thinkingLevel, endpointOf, authHeaders, isOutOfMemory, 
 import { streamClaude } from './claude.mjs';
 import { openAIMessages, ollamaMessages } from './images.mjs';
 import { splitThink } from './think-tags.mjs';
-import { withBusyRetry, retryAfterHeader, isBusy } from './busy.mjs';
+import { withBusyRetry, retryAfterHeader, isBusy, isHearthDown, pause } from './busy.mjs';
 import { noteServed, noteSpill } from './profile-meters.mjs';
 import { recordSpend } from './spend.mjs';
 import { recorded, topOf } from './activity.mjs';
@@ -226,9 +226,31 @@ async function* streamOne(args) {
   }, args.signal, ep?.label ?? 'The model server', { whole: Boolean(ep?.hearth) });
   if (!ep?.remote) { yield* once(); return; }
   // Each answer's cost goes on the meter (spend.mjs), whoever asked: the conversation, a flow, a side job.
-  for await (const ev of withBusyRetry(once, { key: ep.label ?? args.url, signal: args.signal })) {
+  for await (const ev of withBusyRetry(once, { key: ep.label ?? args.url, signal: args.signal, outage: ep.hearth ? isHearthDown : null })) {
     if (ev.type === 'done' && ev.usage) { const usd = recordSpend(ep, ev.usage); yield usd == null ? ev : { ...ev, usd }; continue; }
     yield ev;
+  }
+}
+
+// Whether hearth's door answers now: its model list with this key (the staff agent answers it itself; no model server is
+// asked). False when hearth is away (its front door holds the call, then a 503) or the network is down.
+export async function hearthAnswers(url, signal, timeoutMs = 20_000) {
+  try {
+    const t = AbortSignal.timeout(timeoutMs);
+    const res = await fetch(`${bare(url)}/v1/models`, { headers: authHeaders(url), signal: signal ? AbortSignal.any([signal, t]) : t });
+    await res.body?.cancel?.();
+    return res.ok;
+  } catch { return false; }
+}
+// Waits until hearth's door answers (a look every `everyMs`), calling onWait(ms away) before each wait. False when stopped.
+export async function waitForHearth(url, signal, { everyMs = Number(process.env.AGENTIC_HEARTH_LOOK_MS) || 30_000, onWait = null, answers = hearthAnswers } = {}) {
+  const t0 = Date.now();
+  for (;;) {
+    if (signal?.aborted) return false;
+    if (await answers(url, signal)) return true;
+    if (signal?.aborted) return false;
+    onWait?.(Date.now() - t0);
+    await pause(everyMs, signal);
   }
 }
 
