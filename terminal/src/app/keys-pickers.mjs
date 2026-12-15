@@ -68,7 +68,7 @@ export function pickerKeysPart(self) {
         return;
       }
       p.resolve({ choice });
-      if (choice === 'no' && p.req.name !== 'McpProject' && p.req.name !== 'HooksProject') self.setPlaceholder('Tell Agentic Coder what to do instead');
+      if (choice === 'no' && p.req.name !== 'McpProject' && p.req.name !== 'HooksProject' && p.req.name !== 'McpSignIn') self.setPlaceholder('Tell Agentic Coder what to do instead');
     };
     const always = p.options.findIndex((o) => o.choice === 'always');
     const no = p.options.findIndex((o) => o.choice === 'no');

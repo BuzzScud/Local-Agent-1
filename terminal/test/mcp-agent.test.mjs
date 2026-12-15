@@ -265,8 +265,30 @@ test('what you change in /mcp yourself is taken at your next message, with a lin
 
 test('a server still starting when the conversation begins is said, and joins the next one', async () => {
   const r = await run([{ text: 'one' }], { servers: [program('slowpoke', { start: 'hang' })], hubOpts: { startMs: 60_000 }, agentOpts: {}, before: ({ agent }) => { agent.mcp.ready = async () => ['slowpoke']; } });
-  expect(r.notes.some((n) => n.startsWith('MCP: slowpoke is still starting, so its tools are not in this conversation.'))).toBe(true);
+  expect(r.notes.some((n) => n.startsWith('MCP: slowpoke is still starting, so its tools are not in this conversation yet. It joins at your next message once it is up.'))).toBe(true);
   expect(r.names(r.sent[0]).some((n) => n.startsWith('mcp__'))).toBe(false);
+});
+
+// 14 Dec 2026, the owner's pick: "Join at my next message" (before, a late server waited for the next conversation).
+test('a server that connects after the conversation began joins at the next message, with a line saying so', async () => {
+  const docs = program('docs', { name: 'docs', tools: [{ name: 'search', description: 'Search the docs.', does: 'text', text: 'found' }] });
+  const r = await run([{ text: 'one' }, { text: 'two' }, { text: 'three' }], { requests: ['first', 'second', 'third'], between: async ({ hub, i }) => {
+    if (i === 1) { hub.configure([program('shop', {}), docs]); await hub.ready(5000); }
+  } });
+  expect(r.names(r.sent[0])).not.toContain('mcp__docs__search');
+  expect(r.names(r.sent[1])).toContain('mcp__docs__search');
+  expect(r.names(r.sent[2])).toContain('mcp__docs__search');
+  expect(r.notes).toContain('MCP: docs connected after this conversation began, so its tools join now: the model reads the conversation again with them.');
+  expect(r.notes.filter((n) => n.startsWith('MCP: docs connected')).length).toBe(1);
+});
+
+// 14 Dec 2026: a tool of a server set up here but not in the list was told only "There is no MCP tool".
+test('a tool of a server that is set up but not running is told why, not only that it does not exist', async () => {
+  const r = await run([call('mcp__broken__lookup', {}), { text: 'ok' }], { servers: [program('shop', {}), program('broken', { start: 'crash' })], mode: 'bypass' });
+  expect(r.results[0]).toStartWith('There is no MCP tool "mcp__broken__lookup": no MCP server "broken" is in this conversation (its servers: shop).');
+  expect(r.results[0]).toContain(' broken is set up here but is not running: ');
+  expect(r.tools.at(-1)).toMatchObject({ label: 'MCP', error: true, view: { kind: 'error' } });
+  expect(r.tools.at(-1).view.message).toContain('broken is set up here but is not running');
 });
 
 test('a small context gets a big server by name and one line, through Mcp: its arguments first, then the call', async () => {

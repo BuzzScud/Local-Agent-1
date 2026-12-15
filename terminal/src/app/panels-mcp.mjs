@@ -9,7 +9,7 @@ import { readProject, readServers, serverKey, saveServer, removeServerKey, saveS
 import { hearthServerIn, hearthToolsServer, hearthAddressOf } from './hearth-tools.mjs';
 import { openMcpList, mcpWarning, formServer, savedNote as mcpSavedNote, listRows as mcpListRows, toggleTool, formRows as mcpFormRows, startMcpEdit, commitMcpEdit, moveMcpRow, openMcpForm, openMcpTools } from './mcp-form.mjs';
 import { whereOf as mcpWhere } from '../tools/mcp.mjs';
-import { signIn as mcpSignIn, signedIn as mcpSignedIn, signOut as mcpSignOut } from './mcp-auth.mjs';
+import { signIn as mcpSignIn, signedIn as mcpSignedIn, signOut as mcpSignOut, SIGNIN_DAYS } from './mcp-auth.mjs';
 import { short } from './app-common.mjs';
 
 export function panelsMcp(self, own) {
@@ -186,6 +186,34 @@ export function panelsMcp(self, own) {
       self.setPicker((p) => (p?.kind === 'mcp' ? mcpList({ index: p.index }) : p));
     }
   };
+  // A server that needs a sign-in, asked through the one line of questions (the owner's pick, 14 Dec 2026: "at the start
+  // of opening agentic coder, have the user sign in, so everything connects automatically"): Sign in opens the browser,
+  // and its tools join at the next message once it connects (agent-mcp.mjs mcpJoined). Asked once a server a session;
+  // "Not now" leaves it to /mcp. Never with nobody there (the hub's own start opens no browser).
+  const askedSignIn = new Set();
+  const askMcpSignIn = (name) => {
+    const cfg = self.mcpHub?.servers.get(name)?.cfg;
+    if (!cfg || askedSignIn.has(name) || self.mcpSigning.current || cfg.on === false) return;
+    askedSignIn.add(name);
+    const req = { name: 'McpSignIn', title: `${name} needs a sign-in`, args: {}, server: { name, where: mcpWhere(cfg) } };
+    const line = askLineFor(self.setPerm);
+    const entry = { req, selected: 0, options: permissionOptions(req, null), offer: null };
+    entry.resolve = ({ choice }) => { if (line.open === entry) line.open = null; line.next(); if (choice === 'yes') signInNow(cfg); else self.push({ type: 'note', text: `${name} stays signed out for now, so its tools are not here: /mcp, then s on it, signs in.`, tone: 'dim' }); };
+    line.push(entry);
+  };
+  const signInNow = (cfg) => {
+    const note = (text, tone = 'dim') => self.push({ type: 'note', text, tone });
+    if (self.mcpSigning.current) { note('A sign-in is already waiting in your browser: finish it there (or esc in /mcp stops it).'); return; }
+    const ac = new AbortController();
+    self.mcpSigning.current = ac;
+    note(`Opening ${cfg.name}'s sign-in page in your browser…`);
+    mcpSignIn(cfg, { open: self.signinOpen, signal: ac.signal }).then(async (r) => {
+      self.mcpSigning.current = null;
+      if (!r.ok) { note(`Not signed in to ${cfg.name}: ${r.error}. /mcp, then s on it, tries again.`, 'warn'); return; }
+      if (self.mcpHub.has(cfg.name)) await self.mcpHub.start(cfg.name).catch(() => {});
+      note(`Signed in to ${cfg.name} (kept ${SIGNIN_DAYS} days on this Mac): its tools join at your next message.`);
+    });
+  };
   // The hub's news: a server that stopped or would not start, and one that changed its tools (the
   // conversation keeps the list it started with: agent.mjs mcpTake).
   const mcpNews = () => {
@@ -194,7 +222,7 @@ export function panelsMcp(self, own) {
     const onState = ({ name, state, error }) => {
       self.setPicker((p) => (p?.kind === 'mcp' ? { ...p, status: self.mcpHub.status() } : p));
       if (state === 'failed') self.push({ type: 'note', text: `MCP: ${name} is not running: ${error}. /mcp shows it; its log is ${short(mcpLogFile(name))}.`, tone: 'warn' });
-      if (state === 'signin') self.push({ type: 'note', text: `MCP: ${name} needs you to sign in: /mcp, then s on it.`, tone: 'warn' });
+      if (state === 'signin') askMcpSignIn(name);
     };
     const onChanged = ({ name, added, removed, changed }) => {
       const parts = [added.length ? `${added.length} new` : '', changed.length ? `${changed.length} changed` : '', removed.length ? `${removed.length} gone` : ''].filter(Boolean).join(', ');
@@ -203,6 +231,8 @@ export function panelsMcp(self, own) {
     };
     self.mcpHub.on('state', onState);
     self.mcpHub.on('changed', onChanged);
+    // One that was already waiting for a sign-in before this listened (the hub starts with the app).
+    for (const s of self.mcpHub.status()) if (s.on && s.state === 'signin') onState({ name: s.name, state: 'signin' });
     // A project's own servers, when its file has not been answered (or changed since).
     const p = self.mcpRef.current.project;
     const t = p?.servers.length && p.answer === null ? setTimeout(() => askMcpProject(mcpProjectNow()), 50) : null;
@@ -237,5 +267,5 @@ export function panelsMcp(self, own) {
       note(`Signed in to hearth: its tools join at your next message, in every folder (MCP server ${server.name}; /mcp lists them).`);
     });
   };
-  return { offerList, runMcpSignIn, mcpProjectNow, mcpList, openMcpPicker, applyMcp, runMcpTest, saveMcp, mcpKeys, askMcpProject, mcpNews, connectHearthTools };
+  return { offerList, askMcpSignIn, runMcpSignIn, mcpProjectNow, mcpList, openMcpPicker, applyMcp, runMcpTest, saveMcp, mcpKeys, askMcpProject, mcpNews, connectHearthTools };
 }

@@ -14,7 +14,11 @@ export class McpPart {
   // settled: only when no server is still starting (before the model's warm-up, so what it reads
   // ahead holds the tools; a server not there yet must not be shut out of the conversation for that).
   async mcpTake({ settled = false } = {}) {
-    if (!this.mcp || this.isHelper || (this.mcpFrozen && !this.mcpStale)) return;
+    if (!this.mcp || this.isHelper) return;
+    // A server that connected after the list was taken (still starting then, or signed in to since) joins at the next
+    // message (the owner's pick, 14 Dec 2026: "Join at my next message"; before, it waited for the next conversation).
+    const joined = this.mcpFrozen && !this.mcpStale ? this.mcpJoined() : [];
+    if (this.mcpFrozen && !this.mcpStale && !joined.length) return;
     if (settled && this.mcp.status().some((s) => s.state === 'starting')) return;
     const late = await this.mcp.ready(MCP_WAIT_MS);
     const entries = this.mcp.catalog();
@@ -29,8 +33,8 @@ export class McpPart {
     this.mcpStale = false;
     this.mcpFrozen = { entries, stamp, notes: this.mcp.notes?.() ?? {}, connectors: (this.mcp.connectors?.() ?? []).map(({ name, url }) => ({ name, url })) };
     this.mcpPlans = new Map();
-    if (late.length) this.emit('note', { text: `MCP: ${late.join(', ')} ${late.length === 1 ? 'is' : 'are'} still starting, so ${late.length === 1 ? 'its' : 'their'} tools are not in this conversation. They join at the next one (/clear), or when you save in /mcp.`, tone: 'warn' });
-    if (had !== stamp && this.messages.length > 1) this.emit('note', { text: 'The MCP tools changed (/mcp): the model reads the conversation again with the new list.', tone: 'dim' });
+    if (late.length) this.emit('note', { text: `MCP: ${late.join(', ')} ${late.length === 1 ? 'is' : 'are'} still starting, so ${late.length === 1 ? 'its' : 'their'} tools are not in this conversation yet. ${late.length === 1 ? 'It joins' : 'They join'} at your next message once ${late.length === 1 ? 'it is' : 'they are'} up.`, tone: 'warn' });
+    if (had !== stamp && this.messages.length > 1) this.emit('note', { text: joined.length ? `MCP: ${joined.join(', ')} connected after this conversation began, so ${joined.length === 1 ? 'its' : 'their'} tools join now: the model reads the conversation again with them.` : 'The MCP tools changed (/mcp): the model reads the conversation again with the new list.', tone: 'dim' });
     if (top && had !== stamp) this.topBefore = top;
     // The MCP guide and TOOLS.md's MCP lines are in the instructions only while a tool is offered
     // (a prompt this app built; a caller's own is left as it is).
@@ -106,6 +110,23 @@ export class McpPart {
     return plans.get(key).defs;
   }
 
+  // The servers connected now, with tools, that this conversation's list does not have (by name).
+  mcpJoined() {
+    const have = new Set((this.mcpFrozen?.entries ?? []).map((e) => e.server));
+    return (this.mcp?.status?.() ?? []).filter((s) => s.on && s.state === 'connected' && s.tools > 0 && !have.has(s.name)).map((s) => s.name);
+  }
+  // Why a server set up here is not in this conversation's list, said after "no MCP server … is in this conversation"
+  // (14 Dec 2026: the model was only told the tool did not exist). '' for a server that is not set up at all.
+  mcpAway(name) {
+    const st = (this.mcp?.status?.() ?? []).find((s) => s.name.toLowerCase() === String(name ?? '').toLowerCase());
+    if (!st) return '';
+    if (!st.on || st.state === 'off') return ` ${st.name} is set up here but switched off (/mcp).`;
+    if (st.state === 'signin') return ` ${st.name} is set up here but needs the user to sign in (/mcp, then s on it); its tools join at their next message once they do.`;
+    if (st.state === 'starting') return ` ${st.name} is still starting; its tools join at the user's next message.`;
+    if (st.state === 'failed') return ` ${st.name} is set up here but is not running: ${st.error ?? 'it did not start'}.`;
+    if (st.state === 'connected') return ` ${st.name} connected after this conversation's list was made; its tools join at the user's next message.`;
+    return '';
+  }
   // A call to a tool of one of the user's MCP servers (agent/mcp.mjs): by its own name, or through
   // Mcp for a tool listed by name only (Mcp with only "tool" answers with that tool's arguments and
   // runs nothing). The steps: which tool, its arguments made to fit, whether it may run (asked
@@ -126,7 +147,8 @@ export class McpPart {
     if (found.error) {
       // A helper asking for a tool it was not given: said as for the app's own tools.
       const other = this.toolFilter ? findEntry((this.mcpFrozen?.entries ?? []).filter((e) => e.on), asked).entry : null;
-      return fail({ label: 'MCP', arg: String(asked ?? '') }, other ? `${other.name} is not one of this helper's tools${this.toolFilter === EXPLORE_TOOLS ? ': it only reads, and the user has not marked that tool as one that only reads' : ''}. Report what should be done instead.` : found.error, other ? { kind: 'denied', message: this.toolFilter === EXPLORE_TOOLS ? 'this helper only reads' : "not one of this helper's tools" } : undefined);
+      const why = !other && found.unknownServer ? this.mcpAway(found.server) : '';
+      return fail({ label: 'MCP', arg: String(asked ?? '') }, other ? `${other.name} is not one of this helper's tools${this.toolFilter === EXPLORE_TOOLS ? ': it only reads, and the user has not marked that tool as one that only reads' : ''}. Report what should be done instead.` : `${found.error}${why}`, other ? { kind: 'denied', message: this.toolFilter === EXPLORE_TOOLS ? 'this helper only reads' : "not one of this helper's tools" } : why ? { kind: 'error', message: `${found.error.split(':')[0]}:${why}`.slice(0, 200) } : undefined);
     }
     if (found.tools) {
       const text = describeServer(found.server, found.tools);

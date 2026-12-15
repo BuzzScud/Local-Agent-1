@@ -116,7 +116,8 @@ test('Level 1 in the window: sign in to a server (s), attach a resource (@shop:)
   writeFileSync(join(home, 'mcp.json'), JSON.stringify({ servers: { tracker: { url: tracker.url, auth: 'oauth' }, shop: { command: COMMAND, sandbox: false, env: { FAKE_MCP: JSON.stringify(shop) } } } }));
   const fake = await startFakeServer([{ text: 'The number is 8812.' }, { text: 'Reviewed.' }]);
   const r = await runInPty({ cwd, env: { ...env, AGENTIC_REMOTE_KEYSTORE: 'file', AGENTIC_SIGNIN_FOLLOW: '1' }, timeoutMs: 100_000, args: ['--url', fake.url, '--no-flows'], steps: [
-    { wait: '? for shortcuts' }, { wait: 'needs you to sign in' }, { type: '/mcp' }, { key: 'enter' }, { wait: 'sign in: s' }, { sleep: 200 }, { snapshot: 'before' },
+    // At the start the app asks to sign in (14 Dec 2026); Not now leaves it to /mcp.
+    { wait: 'tracker needs a sign-in' }, { sleep: 200 }, { key: '2' }, { wait: '? for shortcuts' }, { wait: 'tracker stays signed out for now' }, { type: '/mcp' }, { key: 'enter' }, { wait: 'sign in: s' }, { sleep: 200 }, { snapshot: 'before' },
     // tracker is first in the list: s signs in (the stand-in "browser" says yes), and it connects.
     { type: 's' }, { wait: 'Signed in to tracker' }, { wait: 'connected' }, { sleep: 300 }, { snapshot: 'after' }, { key: 'esc' }, { sleep: 300 },
     { type: 'what does @shop:' }, { wait: '@shop:shop://notes/release' }, { sleep: 150 }, { snapshot: 'menu' }, { key: 'tab' }, { sleep: 150 }, { type: 'say about the magic number?' }, { key: 'enter' }, { wait: 'The number is 8812.' }, { sleep: 300 }, { snapshot: 'answer' },
@@ -143,6 +144,33 @@ test('Level 1 in the window: sign in to a server (s), attach a resource (@shop:)
   expect(flat(r.snapshots.prompts)).toContain('Review a pull request · number');
   expect(flat(r.snapshots.reviewed)).toContain('shop\'s prompt “review-pr” with number 57 · sent as your message');
   expect(JSON.stringify(fake.requests.filter((q) => q.stream).at(-1).messages)).toContain('Review pull request 57 of the shop, briefly.');
+}, T * 2);
+
+// 14 Dec 2026, the owner's pick: "at the start of opening agentic coder, have the user sign in, so everything connects
+// automatically". A server that needs a sign-in is asked about at once; Sign in opens the browser, and its tools join at
+// the first message.
+test('a server that needs a sign-in is asked about when the app opens; Sign in connects it and its tools join', async () => {
+  const { cwd, env, base } = setup();
+  const home = join(base, 'home');
+  const { startFakeMcp } = await import('./fake-mcp.mjs');
+  const tracker = await startFakeMcp({ oauth: true });
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, 'mcp.json'), JSON.stringify({ servers: { tracker: { url: tracker.url, auth: 'oauth' } } }));
+  const fake = await startFakeServer([{ text: 'Hello.' }]);
+  const r = await runInPty({ cwd, env: { ...env, AGENTIC_REMOTE_KEYSTORE: 'file', AGENTIC_SIGNIN_FOLLOW: '1' }, timeoutMs: 100_000, args: ['--url', fake.url, '--no-flows'], steps: [
+    { wait: 'tracker needs a sign-in' }, { sleep: 200 }, { snapshot: 'ask' }, { key: '1' },
+    { wait: 'Signed in to tracker (kept 30 days on this Mac)' }, { sleep: 300 }, { snapshot: 'signed' },
+    { type: 'hi' }, { key: 'enter' }, { wait: 'Hello.' }, { sleep: 200 }, ...quit,
+  ] });
+  await fake.close();
+  await tracker.close();
+  const ask = flat(r.snapshots.ask);
+  expect(ask).toContain('Sign in to tracker');
+  expect(ask).toContain('Sign in now (opens your browser; kept 30 days on this Mac)');
+  expect(ask).toContain('Not now (/mcp signs in later)');
+  expect(tracker.signin.issued.size).toBe(1);
+  const first = fake.requests.find((q) => q.stream);
+  expect((first.tools ?? []).some((t) => t.function.name.startsWith('mcp__tracker__'))).toBe(true);
 }, T * 2);
 
 test('a server\'s own question while its tool runs is shown as the server\'s, and the answer goes back to it', async () => {

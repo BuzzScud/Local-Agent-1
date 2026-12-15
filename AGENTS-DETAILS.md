@@ -939,7 +939,8 @@ into AGENTS.md: keep a part to one bullet paragraph under its heading, so it com
   into a grammar and refuses what it does not know).
 - **The list is kept for a conversation** (`agent.mjs mcpTake`): taken before the first message (it waits up to 8 s
   for servers still starting; before a warm-up only when all have settled), then the same letter for letter until
-  `/clear`. A server's own change (list_changed) is a note; a late server joins the next conversation. What the owner
+  `/clear`. A server's own change (list_changed) is a note; a server that connects late (still starting, or signed in to since)
+  joins at the next message, with a line (`mcpJoined`; 14 Dec 2026, the owner's pick: "Join at my next message"). What the owner
   changes in `/mcp` sets `mcpStale`: taken at the next message, with a line. Why: on a service the tools sit at the
   top of the prompt, and any change there is a whole re-read (15.7 s for 15.6k tokens, 3 Oct 2026).
 - **Permissions** (`permissions.mjs judge`, `agent.mjs runMcp`): a tool asks before its first use in every mode but
@@ -955,7 +956,12 @@ into AGENTS.md: keep a part to one bullet paragraph under its heading, so it com
 - **The Level 1 extras** (the second part of the build). Sign-in (`terminal/src/app/mcp-auth.mjs`): the official
   client's `auth()` with a page on this Mac taking the browser back (`127.0.0.1:17690–17699/callback`, its state
   checked); registration and tokens are kept as one Keychain secret, `mcp-<server>-signin` (`saveSecret`, base64url:
-  longer than a key may be); a hub starting a server never opens a browser (the server is "sign in: s").
+  longer than a key may be); a hub starting a server never opens a browser (the server is "sign in: s"), but the app asks at once
+  (`askMcpSignIn`: Sign in now / Not now, once a server a session). A sign-in is kept 30 days on this Mac from the
+  browser round trip (`at` in the secret; `signinAge`), whatever the service lets its token last; after that the server
+  needs a sign-in again (14 Dec 2026, the owner's picks). A tool name for a server that is here but does not list it is
+  told with that server's own tools, and one for a server not in the list with why (`mcpAway`: sign-in, off, failed,
+  starting).
   `AGENTIC_SIGNIN_FOLLOW=1` (tests) follows the sign-in page's answer itself. Resources: `@server:uri` is read when
   the message is sent (`resourceMentions`, `resourceParts`), not asked about (you named it). Prompts: `/server:prompt
   args` (`promptCommand`, `promptText`). A server's own question (elicitation; on 2026-07-28 it rides in the result

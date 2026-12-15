@@ -171,6 +171,28 @@ test('a tool named with its own words in another way runs; a name that could be 
   expect(near).not.toContain('mcp__shop__');
 });
 
+// 14 Dec 2026, the owner's screenshot: mcp__hearth__hearth_docs (a tool of hearth's code_read role, not added) was told
+// "There is no MCP tool … The tools: mcp__gitea__…", the first twelve of every server, as if hearth were not there.
+test('a tool its server does not list is told with that server\'s own tools; a server not here is said as one', () => {
+  const hearth = ['get_team_rules', 'set_team_rules', 'list_people', 'usage'].map((name) => ({ name, description: name }));
+  const gitea = Array.from({ length: 14 }, (_, i) => ({ name: `actions_${i}`, description: 'x' }));
+  const cat = mcp.catalogOf([{ name: 'gitea', tools: gitea }, { name: 'hearth', tools: hearth }]);
+  const r = mcp.findEntry(cat, 'mcp__hearth__hearth_docs');
+  expect(r.entry).toBeUndefined();
+  expect(r.error).toStartWith('There is no MCP tool "mcp__hearth__hearth_docs": hearth has no tool "hearth_docs" in this conversation. hearth\'s tools: mcp__hearth__get_team_rules, mcp__hearth__list_people, mcp__hearth__set_team_rules, mcp__hearth__usage.');
+  expect(r.error).toContain("another of hearth's roles");
+  expect(r.error).not.toContain('gitea');
+  expect(r).toMatchObject({ server: 'hearth', missing: 'hearth_docs' });
+  // hearth.hearth_docs and hearth__hearth_docs are the same ask.
+  for (const asked of ['hearth.hearth_docs', 'hearth__hearth_docs']) expect(mcp.findEntry(cat, asked).error).toContain('hearth has no tool "hearth_docs"');
+  // A server that is not in the conversation at all: said so, with the servers that are.
+  const away = mcp.findEntry(cat, 'mcp__jira__get_issue');
+  expect(away.error).toBe('There is no MCP tool "mcp__jira__get_issue": no MCP server "jira" is in this conversation (its servers: gitea, hearth). Close to it: mcp__hearth__get_team_rules. Use one of their tools, or tell the user what is missing.');
+  expect(away).toMatchObject({ server: 'jira', missing: 'get_issue', unknownServer: true });
+  // A bare name close to nothing keeps the first twelve tools, and how many there are.
+  expect(mcp.findEntry(cat, 'zzz').error).toMatch(/^There is no MCP tool "zzz"\. The tools: mcp__gitea__actions_0, .*, … \(18 in all\)\.$/);
+});
+
 test('arguments are made to fit the tool, and a missing one is said with the tool\'s arguments', () => {
   const [add, create] = ['add', 'create_ticket'].map((n) => mcp.catalogOf([{ name: 'shop', tools: DEFAULT_TOOLS }]).find((e) => e.tool === n));
   expect(mcp.checkArgs(add, { a: '2', b: 3 })).toEqual({ args: { a: 2, b: 3 } });
@@ -580,6 +602,28 @@ test('a server you sign in to: not connected until you do; the browser round tri
   expect(opened.length).toBe(1);
   // Signed in already: no page opens.
   expect(await signIn(s, { open: browser })).toEqual({ ok: true, already: true });
+  // 14 Dec 2026, the owner's pick: a sign-in is kept 30 days on this Mac, counted from the browser round trip.
+  const { signinAge, SIGNIN_DAYS } = await import('../src/app/mcp-auth.mjs');
+  expect(SIGNIN_DAYS).toBe(30);
+  const at = signinAge(s).at;
+  expect(Date.now() - at).toBeLessThan(60_000);
+  expect(signinAge(s, at + 29 * 86_400_000).expired).toBe(false);
+  expect(signinAge(s, at + 31 * 86_400_000).expired).toBe(true);
+  // Past it, the kept token is not used: the server waits for a sign-in, and a sign-in opens the browser again.
+  const { saveSecret } = await import('../../models/index.mjs');
+  saveSecret(JSON.stringify({ ...readSignin(s), at: Date.now() - 31 * 86_400_000 }), `${s.keyId}-signin`, 'test');
+  expect(signedIn(s)).toBe(false);
+  expect(oauthProvider(s).tokens()).toBeUndefined();
+  await h.start('tracker');
+  expect(h.status()[0].state).toBe('signin');
+  expect(await signIn(s, { open: browser })).toEqual({ ok: true });
+  expect(opened.length).toBe(2);
+  expect(signedIn(s)).toBe(true);
+  // One saved before the rule (no "at"): its 30 days start when it is first read.
+  const { at: _gone, ...old } = readSignin(s);
+  saveSecret(JSON.stringify(old), `${s.keyId}-signin`, 'test');
+  expect(signedIn(s)).toBe(true);
+  expect(Number(readSignin(s).at)).toBeGreaterThan(Date.now() - 60_000);
   signOut(s);
   expect(signedIn(s)).toBe(false);
 }, 30_000);

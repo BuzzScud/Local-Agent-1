@@ -27,7 +27,19 @@ function writeSignin(server, data) {
   if (!Object.keys(keep).length) { removeKey(secretId(server)); return; }
   saveSecret(JSON.stringify(keep), secretId(server), `Agentic Coder MCP sign-in · ${server.name}`);
 }
-export const signedIn = (server) => Boolean(readSignin(server).tokens?.access_token);
+// A sign-in is kept 30 days on this Mac (the owner's pick, 14 Dec 2026: "remember the device for 30 days"), counted from
+// the browser round trip (at), whatever the service lets its token last (hearth's: 90 days). After that its tokens are
+// not used: the server needs a sign-in again, asked when the app opens. One saved before this rule has no "at": its
+// 30 days start the first time it is read. AGENTIC_SIGNIN_DAYS changes the days (tests).
+const keepMs = () => (Number(process.env.AGENTIC_SIGNIN_DAYS) > 0 ? Number(process.env.AGENTIC_SIGNIN_DAYS) : 30) * 86_400_000;
+export const SIGNIN_DAYS = 30;
+export function signinAge(server, now = Date.now()) {
+  const s = readSignin(server);
+  if (!s.tokens?.access_token) return null;
+  if (!(Number(s.at) > 0)) { writeSignin(server, { ...s, at: now }); return { at: now, expired: false }; }
+  return { at: Number(s.at), expired: now - Number(s.at) > keepMs() };
+}
+export const signedIn = (server) => { const a = signinAge(server); return Boolean(a && !a.expired); };
 export const signOut = (server) => removeKey(secretId(server));
 
 // The provider the official client asks (its OAuthClientProvider). redirectUrl: where the browser
@@ -49,7 +61,7 @@ export function oauthProvider(server, { redirectUrl = null, onRedirect = null } 
     // A registration made for another way back (another port) is made again.
     clientInformation() { const c = saved().client; return c && (!Array.isArray(c.redirect_uris) || c.redirect_uris.includes(redirect)) ? c : undefined; },
     saveClientInformation(info) { writeSignin(server, { ...saved(), client: info }); },
-    tokens() { return saved().tokens; },
+    tokens() { const a = signinAge(server); return a && !a.expired ? saved().tokens : undefined; },
     saveTokens(tokens) { writeSignin(server, { ...saved(), tokens }); },
     redirectToAuthorization(url) {
       if (!onRedirect) throw Object.assign(new Error('it needs you to sign in (/mcp, then s on the server)'), { signin: true });
@@ -135,7 +147,9 @@ export async function signIn(server, { open = openInBrowser, signal, timeoutMs =
     if (params.get('state') !== provider.expectedState()) return { ok: false, error: 'the page that came back was not the one this sign-in opened (its state did not match)' };
     onStep('Signed in in the browser · getting the tokens…');
     const r = await auth(provider, { serverUrl, fetchFn, resourceMetadataUrl, authorizationCode: code, iss: params.get('iss') ?? undefined });
-    return r === 'AUTHORIZED' ? { ok: true } : { ok: false, error: 'the service asked for another sign-in' };
+    if (r !== 'AUTHORIZED') return { ok: false, error: 'the service asked for another sign-in' };
+    writeSignin(server, { ...readSignin(server), at: Date.now() });
+    return { ok: true };
   } catch (e) {
     return { ok: false, error: String(e?.message ?? e).replace(/\s+/g, ' ').slice(0, 240) };
   } finally {

@@ -8,7 +8,7 @@ import { wrap, Diff, diffParts } from '../ui/parts.jsx';
 import { MENU_ROWS } from './screen-footer.jsx';
 import { diffW, fitPath } from './screen-items.jsx';
 
-const PERM_TITLE = { Edit: 'Edit file', Write: 'Create file', Bash: 'Bash command', Rename: 'Rename', Test: 'Approve this test', Ask: 'Agentic Coder asks', WebSearch: 'Web search', WebFetch: 'Read a web page', Screen: 'Look at the screen', Browser: 'Open a page in the browser', Database: 'Look into a database', Mcp: 'MCP tool', McpProject: 'A project brings its own MCP servers', HooksProject: 'A project brings its own hooks' };
+const PERM_TITLE = { Edit: 'Edit file', Write: 'Create file', Bash: 'Bash command', Rename: 'Rename', Test: 'Approve this test', Ask: 'Agentic Coder asks', WebSearch: 'Web search', WebFetch: 'Read a web page', Screen: 'Look at the screen', Browser: 'Open a page in the browser', Database: 'Look into a database', Mcp: 'MCP tool', McpProject: 'A project brings its own MCP servers', McpSignIn: 'An MCP server needs a sign-in', HooksProject: 'A project brings its own hooks' };
 
 // What each permission question offers: permission-options.mjs (plain, so the app's logic needs no screen).
 
@@ -19,7 +19,7 @@ export function PermissionPrompt({ app }) {
   const { perm, width } = app;
   const req = perm.req;
   // A question of an MCP server's own (agent.mjs mcpAsked) is headed as the server's, not the app's.
-  const title = req.kind === 'mcp' ? `${req.asker} asks` : req.name === 'Mcp' ? `MCP tool · ${req.mcp?.server}` : req.name === 'Write' && !req.prepared?.created ? 'Overwrite file' : PERM_TITLE[req.name] ?? req.name;
+  const title = req.kind === 'mcp' ? `${req.asker} asks` : req.name === 'McpSignIn' ? req.title : req.name === 'Mcp' ? `MCP tool · ${req.mcp?.server}` : req.name === 'Write' && !req.prepared?.created ? 'Overwrite file' : PERM_TITLE[req.name] ?? req.name;
   const argLines = req.name === 'Mcp' ? Object.entries(req.args ?? {}).map(([k, v]) => { const t = typeof v === 'string' ? v : JSON.stringify(v); const n = t.split('\n').length; return `${k}: ${n > 1 ? `${n} lines` : t.length > Math.max(20, width - k.length - 12) ? `${t.slice(0, Math.max(19, width - k.length - 13))}…` : t}`; }) : [];
   const hunk = req.prepared?.hunk ?? [];
   // The whole prompt fits the window with a line to spare: a live area as
@@ -56,6 +56,11 @@ export function PermissionPrompt({ app }) {
             </React.Fragment>
           ))}
           <Text color={C.dim} wrap="truncate-end">A server is a program: it runs on this Mac with what its sandbox allows.</Text>
+        </Box>
+      ) : req.name === 'McpSignIn' ? (
+        <Box flexDirection="column" paddingX={2} marginY={1}>
+          <Text wrap="truncate-end"><Text bold>{req.server.name.padEnd(12)}</Text>{String(req.server.where ?? '').split(' · ')[0]}</Text>
+          <Text color={C.dim} wrap="truncate-end">Its tools are not here until you sign in. The sign-in is kept 30 days on this Mac.</Text>
         </Box>
       ) : req.name === 'HooksProject' ? (
         <Box flexDirection="column" paddingX={2} marginY={1}>
@@ -129,6 +134,7 @@ export function PermissionPrompt({ app }) {
         : req.name === 'Screen' ? <Text>Let the model look at <Text bold>{String(req.args?.app ?? '').trim() || 'the whole screen'}</Text>?</Text>
         : req.name === 'Mcp' ? <Text>Let <Text bold>{req.mcp.server}</Text> run <Text bold>{req.mcp.tool}</Text>?</Text>
         : req.name === 'McpProject' ? <Text>Start this project’s server{req.servers.length === 1 ? '' : 's'}?</Text>
+        : req.name === 'McpSignIn' ? <Text>Sign in to <Text bold>{req.server.name}</Text> ({String(req.server.where ?? '').split(' · ')[0]}) so its tools connect?</Text>
         : req.name === 'HooksProject' ? <Text>{req.running ? 'Stop this project’s hooks?' : 'Run this project’s hooks?'}</Text>
         : req.name === 'Rename' ? <Text>Rename <Text bold>{req.args.from}</Text> to <Text bold>{req.args.to}</Text>: {req.prepared.total} use{req.prepared.total === 1 ? '' : 's'} in {req.prepared.files.length} file{req.prepared.files.length === 1 ? '' : 's'}?</Text>
         : req.name === 'Test' ? <Text>Use this test to decide when the change is done? <Text color={C.dim}>(it fails today, as it should)</Text></Text>

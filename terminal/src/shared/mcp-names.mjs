@@ -324,9 +324,31 @@ export function findEntry(entries, asked) {
   if (off) return { error: `${off.name} is switched off (the user turned it off in /mcp). Use another tool, or say what you need it for.` };
   const same = sameWords(on, want);
   if (same) return { entry: same };
+  const named = serverAsked(want);
+  if (!on.length) return { error: 'No MCP tool is on in this conversation.', ...(named ? { server: named.server, missing: named.tool, unknownServer: true } : {}) };
+  const list = (tools) => `${tools.slice(0, 12).map((e) => e.name).join(', ')}${tools.length > 12 ? `, … (${tools.length} in all)` : ''}`;
+  const ofNamed = named ? on.filter((e) => e.server.toLowerCase() === named.server.toLowerCase() || clean(e.server).toLowerCase() === named.server.toLowerCase()) : [];
   const near = nearByWords(on, want);
-  const names = (near.length ? near : on.slice(0, 12)).map((e) => e.name);
-  return { error: on.length ? `There is no MCP tool "${want}". ${near.length ? 'Close to it' : 'The tools'}: ${names.join(', ')}${!near.length && on.length > names.length ? `, … (${on.length} in all)` : ''}.` : 'No MCP tool is on in this conversation.' };
+  // A server that is not in the conversation at all: said as one, with the ones that are (and the tools close to the
+  // name, when one may be what was meant under another server's name).
+  if (named && !ofNamed.length) {
+    const servers = [...new Set(on.map((e) => e.server))];
+    return { error: `There is no MCP tool "${want}": no MCP server "${named.server}" is in this conversation (its servers: ${servers.join(', ')}).${near.length ? ` Close to it: ${near.map((e) => e.name).join(', ')}.` : ''} Use one of their tools, or tell the user what is missing.`, server: named.server, missing: named.tool, unknownServer: true };
+  }
+  if (near.length) return { error: `There is no MCP tool "${want}". Close to it: ${near.map((e) => e.name).join(', ')}.` };
+  // A tool of a server that is here, under a name the server does not list (14 Dec 2026: hearth's model asked for
+  // mcp__hearth__hearth_docs, a tool of hearth's code_read role, with only hearth's /mcp added): that server's own tools,
+  // not the first twelve of every server (they were gitea's, and read as if hearth were not there at all).
+  if (ofNamed.length) {
+    const server = ofNamed[0].server;
+    return { error: `There is no MCP tool "${want}": ${server} has no tool "${named.tool}" in this conversation. ${server}'s tools: ${list(ofNamed)}. "${named.tool}" may belong to another of ${server}'s roles, or another server, that the user has not added (/mcp adds one). Use one of these, or tell the user what is missing.`, server, missing: named.tool };
+  }
+  return { error: `There is no MCP tool "${want}". The tools: ${list(on)}.` };
+}
+// The server and tool a name gives (mcp__hearth__x, hearth__x, hearth.x, hearth/x), as the name has them, or null.
+function serverAsked(want) {
+  const m = String(want ?? '').trim().replace(/^mcp_+/i, '').match(/^([A-Za-z0-9][A-Za-z0-9-]*)(?:__|\.|\/)(.+)$/);
+  return m ? { server: m[1], tool: m[2] } : null;
 }
 
 const typeWord = (p) => (Array.isArray(p?.type) ? p.type.join(' or ') : p?.type === 'array' ? `list of ${typeWord(p.items) || 'values'}` : p?.type ?? (p?.enum ? 'one of' : p?.anyOf ? 'one of several kinds' : ''));

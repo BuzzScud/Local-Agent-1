@@ -31,6 +31,8 @@ export function permissionOptions(req, prefix, saveRule = null) {
   }
   // A project's own MCP servers (.agentic/mcp.json): before they may start.
   if (req.name === 'McpProject') return [{ label: `Yes, start ${req.servers.length === 1 ? req.servers[0].name : 'them'} (asked again if .agentic/mcp.json changes)`, choice: 'yes' }, { label: 'Not now (this session)', choice: 'no' }, { label: 'Never for this project', choice: 'never' }];
+  // A server that needs a sign-in (panels-mcp.mjs askMcpSignIn): the browser now, or /mcp later.
+  if (req.name === 'McpSignIn') return [{ label: 'Sign in now (opens your browser; kept 30 days on this Mac)', choice: 'yes' }, { label: 'Not now (/mcp signs in later)', choice: 'no' }];
   // A project's own hooks (.agentic/hooks.json, user-hooks.mjs): before they run, and to stop them.
   if (req.name === 'HooksProject') return req.running
     ? [{ label: 'Stop running them (asked again next time)', choice: 'stop' }, { label: 'Keep them running (esc)', choice: 'no' }]

@@ -1,7 +1,7 @@
 <!-- map of AGENTS-DETAILS.md: made by bun run rules-map; terminal/test/rules-map.test.mjs keeps it in step -->
 # AGENTS-DETAILS.md, by section
 
-AGENTS-DETAILS.md holds how each part of the app works and why (306k characters). It is not read
+AGENTS-DETAILS.md holds how each part of the app works and why (307k characters). It is not read
 whole at the start. Before you change one of the parts below, open its section in AGENTS-DETAILS.md (search for the heading)
 and read it; AGENTS.md says which parts need that.
 
@@ -22,7 +22,7 @@ and read it; AGENTS.md says which parts need that.
 - Staying on task on a model on another machine (4 Oct 2026) (3k)
 - Follow-through: doing what it was asked (4 Oct 2026) (6k)
 - The model shootout, Cases have tests and the lean harness (4 Oct 2026) (15k)
-- MCP servers (3 Oct 2026) (8k)
+- MCP servers (3 Oct 2026) (9k)
 - Changed files, background commands and your own hooks (3 Oct 2026) (5k)
 - The start page fills the window (4 Oct 2026) (2k)
 - Pictures and PDFs dropped into the prompt (7 Oct 2026) (2k)
