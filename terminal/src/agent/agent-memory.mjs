@@ -18,6 +18,7 @@ import { applySave, knownAlready, practiceWork, saveLessons, saveLine } from './
 import { howChosen } from './search.mjs';
 import { mapsRead, memorySent, openingOn, openingRead } from './opening.mjs';
 import { CORRECTS, SMALL_CTX_NOTES, filesInAnswer, fullPathsIn, tokFor } from './agent-said.mjs';
+import { canOf } from './abilities.mjs';
 
 export class MemoryPart {
   // Remember at the moments that teach something (4 Oct 2026, the owner's picks: your answers to its
@@ -268,7 +269,7 @@ export class MemoryPart {
   notesSent() {
     if (!this.model?.remote) return 'all';
     const sent = memorySent(this.model);
-    return sent === 'project' && endpointOf(this.url)?.hearth ? 'all' : sent;
+    return sent === 'project' && canOf(this).ownServer ? 'all' : sent;
   }
 
   // The pack of Claude's notes (claude-pack.mjs) as this model may see it: its map, its topics and

@@ -56,6 +56,7 @@ import { WorkPart } from './agent-work.mjs';
 import { AnswerPart } from './agent-answer.mjs';
 import { NotesPart } from './agent-notes.mjs';
 import { StartPart } from './agent-start.mjs';
+import { abilitiesOf, canOf } from './abilities.mjs';
 
 // Where the cleanup starts on hearth's API (cleanCap): its window (HEARTH_CTX: 65,536 from 7 Dec 2026, 131,072 again from
 // 12 Dec; 102,400 here before 7 Dec). 45,056 for one evening (the window less a whole reply of 16,384 and the door's reply room of 4,096).
@@ -79,6 +80,8 @@ export class Agent extends EventEmitter {
   tokPer = TOK_PER;
   tokRateOf = null; // the model the rate was learnt on
   tok(s) { return tokensAt(s, this.tokPer); }
+  // What this conversation's server can do and needs (abilities.mjs): the core asks this, never which server it is.
+  can() { return abilitiesOf(endpointOf(this.url)); }
   // A reply's own count of what it was sent: chars sent ÷ prompt tokens, blended with what was known (half and half), only
   // for a request big enough to say (2,000 tokens) and within reason (a server that counts only the part it had not cached
   // would say too few tokens; past TOK_PER_MAX that is what it is, and nothing is learnt).
@@ -239,7 +242,7 @@ export class Agent extends EventEmitter {
   systemNext = null;
   systemKnown = null;
   topBefore = null; // the top the server held before the tool list changed (agent-mcp.mjs mcpTake; agent-room.mjs fitContext)
-  systemHeld() { return !this.isHelper && Boolean(endpointOf(this.url)?.hearth) && this.messages.some((m) => m.role !== 'system'); }
+  systemHeld() { return !this.isHelper && canOf(this).holdsTop && this.messages.some((m) => m.role !== 'system'); }
   // → true when the conversation keeps its instructions and the change waits for the next message.
   holdSystem(next) {
     if (!this.systemHeld() || typeof next !== 'string' || typeof this.messages[0]?.content !== 'string') return false;
@@ -284,7 +287,7 @@ export class Agent extends EventEmitter {
     return this.toolsKept.list;
   }
   toolsKept = null;
-  toolsHeld() { return !this.isHelper && !this.toolFilter && Boolean(endpointOf(this.url)?.hearth); }
+  toolsHeld() { return !this.isHelper && !this.toolFilter && canOf(this).holdsTop; }
   toolsNow() {
     const own = this.ownTools();
     // Tools on demand (tool-groups.mjs): the start set, MoreTools, and the groups added so far.
@@ -324,7 +327,7 @@ export class Agent extends EventEmitter {
     const can = (t) => !off.has(t.function.name);
     const list = (this.toolFilter ? all.filter((t) => this.toolFilter.has(t.function.name)) : all).filter(can);
     // On hearth, Write adds a big file in parts (tools-defs.mjs HEARTH_WRITE_DEF); every other service's list is as it was.
-    return endpointOf(this.url)?.hearth ? list.map((t) => (t.function.name === 'Write' ? { type: 'function', function: HEARTH_WRITE_DEF } : t)) : list;
+    return canOf(this).writesInParts ? list.map((t) => (t.function.name === 'Write' ? { type: 'function', function: HEARTH_WRITE_DEF } : t)) : list;
   }
   // ---- Tools on demand (tool-groups.mjs) ----
   // "toolsOnDemand" (settings.json, set by the app): "auto", "on" or "off"; null (a test, a practice
@@ -416,7 +419,7 @@ export class Agent extends EventEmitter {
   ownOn() { return this.selfOn() || isOwnOpen(this.mode, endpointOf(this.url)); }
   // Working alone (agent-checks.mjs answerAlone): in Bypass permissions on hearth the model answers its own Ask.
   // "alone": false in settings.json, or AGENTIC_ALONE=off, puts every question to you again; a helper never asks.
-  aloneOn() { return this.mode === 'bypass' && Boolean(endpointOf(this.url)?.hearth) && this.alone !== false && process.env.AGENTIC_ALONE !== 'off'; }
+  aloneOn() { return this.mode === 'bypass' && canOf(this).aloneInBypass && this.alone !== false && process.env.AGENTIC_ALONE !== 'off'; }
   // The Screen tool (tools/screen.mjs): on a Mac, for a model that can look at pictures now or
   // once its vision is turned on (visionOn); "screen": false in settings.json leaves it out.
   // mayLook: the app says whether this model can turn its vision on (App.jsx).
@@ -454,7 +457,7 @@ export class Agent extends EventEmitter {
   // and its second opinion had left the server it named.
   hearthUse(id) {
     const ep = endpointOf(this.url);
-    const size = ep?.hearth && ep.hearthSizes?.length ? HEARTH_JOBS[id] : null;
+    const size = abilitiesOf(ep).sizes ? HEARTH_JOBS[id] : null;
     if (!size) return undefined;
     const held = String(ep.model ?? '').includes('@');
     return { url: this.url, model: held ? ep.model : size, thinks: true, tools: true, family: '', ...(held ? { side: true } : {}) };
@@ -526,7 +529,8 @@ export class Agent extends EventEmitter {
   // so a long run met the door's 413 first (Cline on Neptune did, twice that morning). Since 7 Dec 2026 the door's own
   // count is held too (agent-room.mjs doorOver).
   get cleanCap() {
-    const room = this.workRoom > 0 ? this.workRoom : endpointOf(this.url)?.hearth ? hearthCleanAt(endpointOf(this.url).hearthWindow || HEARTH_CTX) : 0;
+    const can = canOf(this);
+    const room = this.workRoom > 0 ? this.workRoom : can.holdsTop ? hearthCleanAt(can.window || HEARTH_CTX) : 0;
     return room > 0 && this.model?.remote ? Math.min(this.ctx, room) : this.ctx;
   }
   get lookSecsNow() { return this.lean ? 0 : lookSecs(this.look, { thinking: this.thinking, effort: this.effort }); }

@@ -8,6 +8,7 @@ import { decide, refusedAsk } from './permissions.mjs';
 import { MCP_TOOL, argLines, argsPreview, catalogStamp, checkArgs, describeEntry, describeServer, findEntry, gateCall, mcpBrief, mcpPlan, mcpRule, mcpToolDefs, resultParts, resultText, unwrapArgs } from './mcp.mjs';
 import { pictureFor } from '../tools/mcp.mjs';
 import { MCP_WAIT_MS } from './agent-said.mjs';
+import { abilitiesOf } from './abilities.mjs';
 
 export class McpPart {
   // settled: only when no server is still starting (before the model's warm-up, so what it reads
@@ -77,7 +78,7 @@ export class McpPart {
   // the Mcp tool), or any other.
   mcpKind() {
     const ep = endpointOf(this.url);
-    return ep?.kind === 'claude' ? 'claude' : ep?.hearth ? 'hearth' : 'other';
+    return abilitiesOf(ep).mcpFamily;
   }
   // As tool definitions (agent/mcp.mjs mcpPlan): by name, by name and one line with the Mcp tool,
   // or deferred on the Claude API. Worked out once per conversation, kind of server and context

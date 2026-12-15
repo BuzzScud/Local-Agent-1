@@ -32,6 +32,7 @@ import { endpointOf } from '../../../models/index.mjs';
 import { PR_NOT_ASKED, asksForPr, opensPr } from './agent-notes.mjs';
 import { usesSsh } from '../tools/ssh.mjs';
 import { cutWrite } from './write-guard.mjs';
+import { canOf } from './abilities.mjs';
 
 export class StepPart {
   // A step, with your hooks around it: PreToolUse may stop it (the model is told why), allow it
@@ -183,7 +184,7 @@ export class StepPart {
     }
     // On hearth, as hearth 3.0 does (22 Nov 2026, its prGate): a command that opens, changes or merges a pull request runs
     // only when this request asked for one; else nothing runs and the model is told to say the work is ready on its branch.
-    if (call.name === 'Bash' && endpointOf(this.url)?.hearth && opensPr(args.command) && !asksForPr(this.turn?.request)) {
+    if (call.name === 'Bash' && canOf(this).asksBeforePr && opensPr(args.command) && !asksForPr(this.turn?.request)) {
       this.emit('tool', { id, name: call.name, ...shown, view: { kind: 'denied', message: 'a pull request only when you ask for one' }, error: true });
       return { text: PR_NOT_ASKED, error: true };
     }
@@ -346,7 +347,7 @@ export class StepPart {
       }
     }
     // On hearth, a Write without append that would cut a file to under half its lines: once, asked whether it is a part.
-    if (call.name === 'Write' && endpointOf(this.url)?.hearth) {
+    if (call.name === 'Write' && canOf(this).writesInParts) {
       const cut = cutWrite(prepared, args.content, this.cutAsked ??= new Map());
       if (cut) {
         this.emit('tool', { id, name: call.name, ...shown, view: { kind: 'error', message: cut.shown }, error: true });

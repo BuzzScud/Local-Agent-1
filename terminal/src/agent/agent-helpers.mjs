@@ -13,6 +13,7 @@ import { HELPER_STEPS, LOOKUP_STEPS, LIMIT_REPORT, OWN_HELPER_CTX, aboutTheCode,
 import { checkReport, proofBlock, recheckNote } from './helper-proof.mjs';
 import { SUBAGENTS_OFF } from './agent-notes.mjs';
 import { Agent } from './agent.mjs';
+import { canOf } from './abilities.mjs';
 
 export class HelpersPart {
   // A question about the code, with the helpers on a smaller model of this service (/subagents <model>): the app hands
@@ -156,7 +157,7 @@ export class HelpersPart {
     // Sent back: the same helper, its conversation as it left it.
     const helper = kept?.helper ?? new Agent({
       // On a model of its own it has that model's room (OWN_HELPER_CTX), so it summarizes in time.
-      url: this.url, model: this.model, cwd: wt?.cwd ?? this.cwd, system: small ? smallHelperPrompt(kind, { hearth: Boolean(endpointOf(this.url)?.hearth) }) : helperPrompt(this.messages[0].content, kind, own), thinking: this.thinking, effort: this.effort, ctx: ownUse && !claudeOwn ? Math.min(this.ctx, OWN_HELPER_CTX) : this.ctx,
+      url: this.url, model: this.model, cwd: wt?.cwd ?? this.cwd, system: small ? smallHelperPrompt(kind, { hearth: canOf(this).costlySteps }) : helperPrompt(this.messages[0].content, kind, own), thinking: this.thinking, effort: this.effort, ctx: ownUse && !claudeOwn ? Math.min(this.ctx, OWN_HELPER_CTX) : this.ctx,
       mode, flows: false, verify: false, confirmPlan: false, checkIns: false, maxSteps: kind === 'lookup' ? LOOKUP_STEPS : HELPER_STEPS, slots: slot, bash: this.bash, home: this.home,
       way: this.way, hooks: [...(this.hooks ?? [])], web: this.web, mcp: this.mcp, permissions: this.permissions, waitForServer: this.waitForServer, instructions: this.rulesSet(),
       // Its questions to you come one at a time, as the conversation's do (several helpers may ask at once on the Claude API).

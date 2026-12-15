@@ -10,6 +10,7 @@ import { SeenFiles } from './seen.mjs';
 import { pairedResults } from './tool-ids.mjs';
 import { replyTiming, keptOf } from './timing.mjs';
 import { AUTO, CALL_STOPS, CUT_MARK, DOOR_MARGIN, DOOR_PER, DOOR_PER_MIN, DOOR_REPLY, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, ROUTINE_THINK, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokFor } from './agent-said.mjs';
+import { canOf } from './abilities.mjs';
 
 export class RoomPart {
   // How full a request may get before it tidies (agent-said.mjs LATE_AT): Trim at, or later.
@@ -30,7 +31,7 @@ export class RoomPart {
   // filled up 10 times and trimmed 5, each a read of 35-60k tokens, and every set of notes lost what it had read) hearth
   // tidies between messages again once the conversation is within TIDY_EARLY of the request's line, so the next request
   // starts with room: older copies, then old output, never notes; agent-work.mjs reads it ahead while you read.
-  lateTidy() { return Boolean(endpointOf(this.url)?.hearth); }
+  lateTidy() { return canOf(this).tidiesLate; }
   async tidyBetween() {
     const before = this.estNow();
     const at = this.lateTidy() ? this.roomAt - TIDY_EARLY : Math.max(TRIM_TO + 0.05, this.trimAt - TIDY_EARLY);
@@ -207,7 +208,7 @@ export class RoomPart {
     if (!this.lateTidy() || this.workRoom > 0 || !(est > 0) || !(at > 0)) return Infinity;
     const count = this.doorCount();
     if (!(count > 0)) return Infinity;
-    const line = (endpointOf(this.url)?.hearthWindow || HEARTH_CTX) - DOOR_REPLY - DOOR_MARGIN;
+    const line = (canOf(this).window || HEARTH_CTX) - DOOR_REPLY - DOOR_MARGIN;
     const perToken = Math.max(1, count / est);
     return Math.floor((line / perToken + room) / at);
   }

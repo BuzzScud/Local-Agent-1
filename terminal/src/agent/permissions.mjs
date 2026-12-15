@@ -7,6 +7,7 @@ import { bareSite } from '../tools/browser.mjs';
 import { pushDir, pushGate } from '../tools/outside.mjs';
 import { isMcpCall, mcpRule, parseMcpRule } from './mcp.mjs';
 import { BLOCKED, CMD, at, blockedReason, isReadOnly, outsidePaths, readerPart, shellText, shellWords, splitCommand } from './command-words.mjs';
+import { abilitiesOf } from './abilities.mjs';
 export { BLOCKED, blockedReason, isReadOnly, outsidePath, runsTests, splitCommand, testRunOf } from './command-words.mjs';
 
 // Which tool calls run straight away, which ask you first, and which are
@@ -40,7 +41,7 @@ export const modeOf = (word) => { const w = String(word ?? '').trim().toLowerCas
 export const isSelf = (mode, kind) => mode === 'bypass' && kind === 'claude';
 // The App tool on hearth too (25 Nov 2026, the owner: "we need it to just access everything … to do everything alone").
 // ep: the model's endpoint (models endpointOf).
-export const isOwnOpen = (mode, ep) => mode === 'bypass' && Boolean(ep?.hearth);
+export const isOwnOpen = (mode, ep) => mode === 'bypass' && abilitiesOf(ep).appInBypass;
 // The record of the full checks the app saw pass (tools/outside.mjs pushGate, 5 Dec 2026): a push waits for it, so only the
 // app writes it, Bypass included; with it writable, the model could let its own push through.
 export const CHECKS_RECORD = ['checks.json'];

@@ -20,6 +20,7 @@ import { pathToFileURL } from 'node:url';
 import { streamChat } from './client.mjs';
 import { commandChrome } from '../flows/layoutcheck.mjs';
 import { authHeaders, endpointOf } from '../../../models/index.mjs';
+import { abilitiesOf } from './abilities.mjs';
 
 export const MAIN = 'main';
 // The context each helper is loaded at: small, so it fits beside the main model.
@@ -66,7 +67,7 @@ export const describedNote = (images, model, text) => `(The user attached ${imag
 // 142 s to the end of its 3,000 tokens and wrote no word, so the change was not read at all. hearth's other side jobs
 // ask for no thinking either, and its door takes no thinking cap).
 export function reviewThink(use, ep) {
-  if (ep?.hearth) return false;
+  if (!abilitiesOf(ep).sideJobsThink) return false;
   return use?.thinks ? (/gpt-?oss/i.test(`${use.family ?? ''} ${use.model}`) ? 'low' : true) : undefined;
 }
 export async function reviewChange({ url, use, request, diff, signal, send = helperText }) {

@@ -11,6 +11,7 @@ import { replyTiming, keptOf, reusedWords, readAgain, compactTok } from './timin
 import { freshIds } from './tool-ids.mjs';
 import { COOL_MS } from './profile-spill.mjs';
 import { CALL_STOPS, CALL_UNREADABLE, SOCKET_CLOSED, STEP_DOWN_CAP, STEP_STALLED, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tailOf, toolCallInText, tokFor } from './agent-said.mjs';
+import { canOf } from './abilities.mjs';
 
 // The most of a reply's thinking kept when it passed the cap (keepPlan): about 4.5k tokens.
 const PLAN_KEEP = 16_000;
@@ -91,7 +92,7 @@ export class ModelPart {
   // are failing in a row, as above. (gpt-oss cannot stop thinking: off is its lowest level.)
   // Never on hearth (3 Dec 2026, the note on thinking near the top of this file): its door holds each step's thinking.
   serviceSteppedDown() {
-    if (!this.thinking || !(this.thinkBudgetSecs > 0) || !this.requestStarted || oldThinking() || !endpointOf(this.url)?.ollama || endpointOf(this.url)?.hearth) return false;
+    if (!this.thinking || !(this.thinkBudgetSecs > 0) || !this.requestStarted || oldThinking() || !canOf(this).appStepsDownThinking) return false;
     if (Date.now() - this.requestStarted < this.thinkBudgetSecs * 500) return false;
     if (this.turn?.errorsInRow > 0) return false;
     if (this.steppedAt == null) {
@@ -301,7 +302,7 @@ export class ModelPart {
     // context has left under the trim line (at least the answer's 2,048).
     // One that cannot think (a single level: a remote's None) gets no room for thinking.
     // Auto on a service: SERVICE_REPLY, the same way (its thinking and its file both fit).
-    const onHearth = Boolean(endpointOf(this.url)?.hearth);
+    const can = canOf(this);
     const own = this.turn?.roomUp || this.model?.replyTokens || (this.model?.remote?.ollama ? SERVICE_REPLY : 0);
     const thinks = thinking && (this.model?.thinkingLevels?.length ?? 2) > 1;
     const room = own ? Math.max(2048, Math.min(own, Math.floor(this.ctx * this.roomAt) - this.estNow())) : replyRoom(thinks, effortBudget(this.model, this.stepEffort()));
@@ -455,7 +456,7 @@ export class ModelPart {
       }
       // hearth sent nothing past the app's quiet limit (client.mjs watched, e.stalled): the step is lost on hearth's side (its
       // agent froze or restarted) or stuck on a server. Once the door answers, the step is sent again; hearth picks a server.
-      else if (e.stalled && onHearth && quiet < QUIET_STEP_RESENDS) {
+      else if (e.stalled && can.resendsStalls && quiet < QUIET_STEP_RESENDS) {
         let away = false;
         this.emit('note', { text: `${e.message}. Checking hearth, then sending this step again (hearth picks a server)…`, tone: 'warn' });
         let said = false;
@@ -512,7 +513,7 @@ export class ModelPart {
       this.stats.outTokens += tokFor(this, turn.reasoning);
       // On hearth the thought is kept and this one step acts on it with thinking off; the next step thinks again (21 Nov
       // 2026, the owner's picks: the plan kept, then "think short, write, do commands, then think again").
-      if (onHearth && this.keepPlan(turn.reasoning, { first: (this.turn?.steps ?? 0) === 0 })) {
+      if (can.keepsCutThought && this.keepPlan(turn.reasoning, { first: (this.turn?.steps ?? 0) === 0 })) {
         this.emit('note', { text: `Thought to this step's limit (${kTok(serviceCap)}): the thought is kept, it acts on it now, and it thinks again after the result.`, tone: 'dim', fold: true });
         return this.generate(signal, { retry, textOnly, maxTokens: cap, focus, noThink: true });
       }

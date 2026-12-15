@@ -22,6 +22,7 @@ import { MCP_GROUP } from './tool-groups.mjs';
 import { ALONE_NOTE, BYPASS_OPEN, CORRECTS, OWN_OPEN, SELF_OPEN, asksForWork, webAddresses, tokFor } from './agent-said.mjs';
 import { sshNamed, sshNote } from '../tools/ssh.mjs';
 import { endpointOf } from '../../../models/index.mjs';
+import { canOf } from './abilities.mjs';
 
 // How to work on hearth (21 Nov 2026, the owner: "make it think short, write, do commands, then think again … like claude"):
 // its 27b planned a whole page in its head for 10 minutes before a single step. With each request there, so the prompt above
@@ -89,7 +90,7 @@ export class NotesPart {
       const news = this.takeSystemNews();
       if (news) { this.turn.system = { request, notes: news }; this.ctxUsed += tokFor(this, news); }
     }
-    if (!this.isHelper && endpointOf(this.url)?.hearth && request?.role === 'user' && typeof request.content === 'string') this.turn.shortSteps = { request, notes: `${HEARTH_STEPS_NOTE} ${HEARTH_WORK_NOTE}${!this.hearthUse('lookup') ? '' : this.agentsOn() ? HEARTH_HELPERS_NOTE : this.agentsOffered() ? HEARTH_HELPERS_OFF_NOTE : ''}` };
+    if (!this.isHelper && canOf(this).shortSteps && request?.role === 'user' && typeof request.content === 'string') this.turn.shortSteps = { request, notes: `${HEARTH_STEPS_NOTE} ${HEARTH_WORK_NOTE}${!this.hearthUse('lookup') ? '' : this.agentsOn() ? HEARTH_HELPERS_NOTE : this.agentsOffered() ? HEARTH_HELPERS_OFF_NOTE : ''}` };
     if (!this.isHelper && !follow) { if (this.lean && !this.leanSaid) this.emit('note', { text: LEAN_NOTE, tone: 'dim', fold: true }); this.leanSaid = this.lean; }
     if (lookFloor && request?.role === 'user' && typeof request.content === 'string') {
       this.turn.look = { request, notes: folder?.kind === 'data' ? LOOK_NOTE_DATA : LOOK_NOTE };

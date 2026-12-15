@@ -1,3 +1,4 @@
+import { abilitiesOf } from './abilities.mjs';
 // Tools on demand (the owner's pick, 19 Nov 2026: "Tools on demand, like hearth"): a model on another
 // machine starts with a small set of tools, and a group of the others joins the conversation when it
 // asks with MoreTools, as hearth's more_tools does (hearth docs/agent-loop.md, "hearth starts smaller").
@@ -38,7 +39,7 @@ export function onDemandOf(setting, ep, env = process.env) {
   // 40k tokens from nothing in 175 s; at 19:13 and 19:18 an MCP server joined because "double check" matched its
   // check_tool. There every tool is offered from the first step (a big MCP server behind the Mcp tool, as everywhere),
   // and the list is kept for the conversation (agent.mjs tools). "on" still means on demand there.
-  return Boolean(ep?.remote) && ep.kind !== 'claude' && !ep.hearth;
+  return Boolean(ep?.remote) && ep.kind !== 'claude' && !abilitiesOf(ep).holdsTop;
 }
 
 // The group a tool is in: one of the app's, mcp:<server> for an MCP tool, or null (always offered).

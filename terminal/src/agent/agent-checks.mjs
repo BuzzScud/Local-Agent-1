@@ -17,6 +17,7 @@ import { chasedQuestion } from './claude-notes.mjs';
 import { reviewChange } from './helper-models.mjs';
 import { MODEL_TOOL_LINES, offeredToolLines, GUIDES_FIRST, GUIDES_WHEN_STUCK } from './way.mjs';
 import { BIG_MEMORY, CASE_ITEM, CHANGES, CUT_MARK, LOOKS, PLAN_EVERY, REQUEST_EVERY, asksForCount, claimsFound, namesAFix, planList, planReminder, requestReminder, severalAsks, stepCountLine } from './agent-said.mjs';
+import { canOf } from './abilities.mjs';
 
 // The app's own checks of a turn (listing the cases, reading the code against them, checking it did everything) on a
 // model on another machine (21 Nov 2026, the hearth fit audit): each was a call of the conversation's own model with no
@@ -79,7 +80,7 @@ export class ChecksPart {
   // 2026, the full hearth set-up). Done on each request, the same way each time, so the prompt does not move.
   hearthGuides(messages) {
     const sys = messages[0];
-    if (!this.lean || !endpointOf(this.url)?.hearth || sys?.role !== 'system' || typeof sys.content !== 'string' || !sys.content.includes(GUIDES_FIRST)) return messages;
+    if (!this.lean || !canOf(this).costlySteps || sys?.role !== 'system' || typeof sys.content !== 'string' || !sys.content.includes(GUIDES_FIRST)) return messages;
     return [{ ...sys, content: sys.content.replace(GUIDES_FIRST, GUIDES_WHEN_STUCK) }, ...messages.slice(1)];
   }
 

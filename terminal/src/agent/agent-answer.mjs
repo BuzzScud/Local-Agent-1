@@ -18,6 +18,7 @@ import { SERVICE_REPLY } from './room.mjs';
 import { endpointOf } from '../../../models/index.mjs';
 import { qwenRawFits } from './qwen-raw.mjs';
 import { LAYOUT_ROUNDS, LOST_CALL, MENTIONS_WALL, aboutTheCode, announcesNextStep, asksForWork, commandInText, asksTheUser, auto, claimsAllGood, claimsAlreadyThere, claimsDone, claimsFound, emptyCutNote, kTok, lostCall, searchWords, tokensOf, wholeFilePasted, writesCodeInstead } from './agent-said.mjs';
+import { canOf } from './abilities.mjs';
 
 export class AnswerPart {
   // The answer, with no tool call: the app's checks before it stands (moved out of work() on 13 Oct 2026 so each
@@ -287,7 +288,7 @@ export class AnswerPart {
         this.messages.push({ role: 'user', content: auto('You ran out of room while thinking. Think less and take the next step.') });
         this.emit('note', { text: `The model ran out of room while thinking (${size}); asked it to act.`, tone: 'warn' });
       } else {
-        this.messages.push({ role: 'user', content: auto(emptyCutNote({ append: Boolean(endpointOf(this.url)?.hearth) })) });
+        this.messages.push({ role: 'user', content: auto(emptyCutNote({ append: canOf(this).appendsNotes })) });
         this.emit('note', { text: `The reply was cut off at the limit (${size}) and nothing of it arrived, most likely a file too long for one reply: asked it to build the file in parts.`, tone: 'warn' });
       }
       return 'continue';

@@ -8,6 +8,7 @@ import { runFlows } from '../flows/index.mjs';
 import { tallies } from '../flows/llm.mjs';
 import { OWN_HELPER_CTX, tokensOf } from './agent-said.mjs';
 import { endpointOf, preloadOllama } from '../../../models/index.mjs';
+import { abilitiesOf } from './abilities.mjs';
 
 export class StartPart {
   loadChanges() {
@@ -53,7 +54,7 @@ export class StartPart {
   loadMainFirst() {
     const ep = endpointOf(this.url);
     // hearth's door loads nothing for a tool, and an empty request there is a job in its line like any other.
-    if (!ep?.ollama || ep.hearth) return Promise.resolve();
+    if (!abilitiesOf(ep).warmsHelpers) return Promise.resolve();
     return (this.mainLoading ??= preloadOllama({ url: this.url, key: ep.key, model: ep.model, numCtx: ep.numCtx ?? null, keepAlive: ep.keepAlive }).catch(() => {}).finally(() => { this.mainLoading = null; }));
   }
   // The helpers' smaller model on this conversation's own Ollama service, loaded while the conversation reads its
@@ -62,7 +63,7 @@ export class StartPart {
   warmHelper() {
     const call = this.router?.helper?.('helpers', { url: this.url, model: this.modelName() });
     const ep = endpointOf(this.url);
-    if (!call?.model || !ep?.ollama || ep.hearth || endpointOf(call.url) !== ep || process.env.AGENTIC_WARM_HELPER === 'off') return;
+    if (!call?.model || !abilitiesOf(ep).warmsHelpers || endpointOf(call.url) !== ep || process.env.AGENTIC_WARM_HELPER === 'off') return;
     this.loadMainFirst().then(() => preloadOllama({ url: this.url, key: ep.key, model: call.model, numCtx: OWN_HELPER_CTX, keepAlive: '30m' })).catch(() => {});
   }
 

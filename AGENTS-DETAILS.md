@@ -2942,3 +2942,10 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
   from 2,000 tokens up and between 1.5 and 6 a token, so a server counting only its uncached part teaches nothing), and
   a new model starts from 3.6 again. A part used on its own (a test's stand-in) counts at 3.6 (`tokFor`). The door's own
   count on hearth (`doorPer`) is the door's rule and is unchanged. `terminal/test/token-rate.test.mjs`.
+- **What a server can do, asked, not named** (`terminal/src/agent/abilities.mjs` `abilitiesOf`, `canOf`; `Agent.can`):
+  the core asked "is this hearth?" in 39 files. Now it asks the server's abilities (`holdsTop`, `appendsNotes`,
+  `tidiesLate`, `window`, `writesInParts`, `resendsStalls`, `keepsCutThought`, `shortSteps`, `aloneInBypass`,
+  `appInBypass`, `sizes`, `asksBeforePr`, `appStepsDownThinking`, `warmsHelpers`, `costlySteps`, `ownServer`,
+  `btwBeside`, `sideJobsThink`, `mcpFamily`), each answered as the core did by kind before, so nothing behaves
+  differently. A new kind of server is an entry there. The transport (how a request goes and its stream is read) stays in
+  client.mjs; hearth's sizes and windows themselves are models/runtime/remote.mjs's. `terminal/test/abilities.test.mjs`.

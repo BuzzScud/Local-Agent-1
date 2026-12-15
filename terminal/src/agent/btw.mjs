@@ -7,6 +7,7 @@
 import { streamChat } from './client.mjs';
 import { CLAUDE_MODELS, claudeName, ollamaCatalog, authHeaders, endpointOf, HEARTH_BTW, HEARTH_BTW_CTX } from '../../../models/index.mjs';
 import { HELPER_CTX, HELPER_KEEP } from './helper-models.mjs';
+import { canOf } from './abilities.mjs';
 
 const tokensOf = (s) => Math.ceil((s?.length ?? 0) / 3.6);
 
@@ -257,7 +258,7 @@ export async function askAside({ agent, question, live, signal, onText, onNote, 
   // job beside the conversation's step, to the 4b, else hearth's 27b (HEARTH_BTW: the door gives it whichever is free). No
   // lowest model is tried first: the Ollama way below tried hearth-2b, gone since 10 Dec, for 8 s (in fact the 27b, as
   // every size went since 11 Dec), threw it away and asked again, and the panel never said hearth's line was full.
-  if (endpointOf(agent.url)?.hearth) {
+  if (canOf(agent).btwBeside) {
     const messages = sideMessages({ messages: agent.messages, question, now: right, room: HEARTH_SIDE_COPY });
     if (!messages) return { noRoom: true };
     let who = 'hearth';

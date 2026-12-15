@@ -18,6 +18,7 @@ import { RESTARTED_PROMPT } from './self.mjs';
 import { SUBAGENTS_TIP } from './agent-notes.mjs';
 import { MCP_TOOL, callHint, isMcpCall, mcpCallInText } from './mcp.mjs';
 import { CALL_MARK, EXPLAIN, LOOK_TOOLS, MAX_CALLS, MCP_BACKS, READ_TIP, ROUND_NOTE, SAME_STEP, asksTheUserDirectly, goingRound, auto, bareCallInText, beforeCall, cutCallNote, kTok, keptPart, keptWriteNote, keyLines, safeArgs, toolCallInText, endsReply, OUTSIDE_RESULTS } from './agent-said.mjs';
+import { canOf } from './abilities.mjs';
 
 export class WorkPart {
   async work(text, { signal, images, wake = false } = {}) {
@@ -293,13 +294,13 @@ export class WorkPart {
             this.emit('note', { text: `File too long for one reply (${size}): saving its first ${kept.lines} lines, then carrying on from there`, tone: 'dim' });
             const out = await this.runTool({ id, name: 'Write', args }, signal);
             this.messages.push({ role: 'tool', tool_call_id: id, content: out.text });
-            const append = Boolean(endpointOf(this.url)?.hearth);
+            const append = canOf(this).appendsNotes;
             this.messages.push({ role: 'user', content: auto(out.error ? cutCallNote('Write', path, { append }) : keptWriteNote(path, kept, { append })) });
             if (!out.error) cuts = 0; // a step landed: cut-off replies are no longer "in a row"
             continue;
           }
           this.messages.push({ role: 'assistant', content: beforeCall(text), ...(thought ? { reasoning_content: thought } : {}) });
-          this.messages.push({ role: 'user', content: auto(cutCallNote(cutCall.name, path, { append: Boolean(endpointOf(this.url)?.hearth) })) });
+          this.messages.push({ role: 'user', content: auto(cutCallNote(cutCall.name, path, { append: canOf(this).appendsNotes })) });
           this.emit('note', { text: `${cutCall.name === 'Write' || cutCall.name === 'Edit' ? 'File too long' : 'Call too long'} for one reply (${size}): asked it to ${cutCall.name === 'Write' || cutCall.name === 'Edit' ? `build ${path ?? 'the file'} in parts` : 'do it in smaller pieces'}`, tone: 'dim' });
           continue;
         }
@@ -364,7 +365,7 @@ export class WorkPart {
         // Several helpers in one reply on the Claude API run side by side (each has its own
         // conversation there); on this Mac one after the other, on the server's side slot. On hearth with sub agents on
         // too (4 Dec 2026): each is a side job on the door, on the first free copy of its size.
-        const sideBySide = endpointOf(this.url)?.kind === 'claude' || (Boolean(endpointOf(this.url)?.hearth) && this.subagents !== false && Boolean(this.hearthUse('helpers')));
+        const sideBySide = canOf(this).kind === 'claude' || (canOf(this).sizes && this.subagents !== false && Boolean(this.hearthUse('helpers')));
         const together = calls.length > 1 && calls.every((c) => c.name === 'Agent') && sideBySide ? Promise.all(calls.map((c) => this.runTool(c, signal))) : null;
         for (const [ci, c] of calls.entries()) {
           if (stopped || signal?.aborted) {
@@ -393,7 +394,7 @@ export class WorkPart {
           // reads) and the rest of the search goes to helpers: a line on the end of the 3rd such result, and the 8th.
           const looking = !out.error && c.name !== 'Agent' && (LOOK_TOOLS.has(c.name) || (c.name === 'Bash' && isReadOnly(String(parseArgs('Bash', c.args).args?.command ?? ''))));
           this.turn.looksInRow = looking ? (this.turn.looksInRow ?? 0) + 1 : 0;
-          const helperTip = looking && !this.isHelper && (this.turn.looksInRow === 3 || this.turn.looksInRow === 8) && Boolean(endpointOf(this.url)?.hearth) && this.agentsOn() ? SUBAGENTS_TIP : '';
+          const helperTip = looking && !this.isHelper && (this.turn.looksInRow === 3 || this.turn.looksInRow === 8) && canOf(this).costlySteps && this.agentsOn() ? SUBAGENTS_TIP : '';
           // A subfolder's own AGENTS.md or CLAUDE.md, once a conversation, with the first file read or changed there (rule-imports.mjs nestedRules)
           let rulesThere = '';
           if (!out.error && ['Read', 'Edit', 'Write'].includes(c.name) && process.env.AGENTIC_RULE_IMPORTS !== 'off') {
@@ -559,7 +560,7 @@ export class WorkPart {
     await this.deliverDesktop(reason);
     // Tidied now if it needs it, then read ahead: an Ollama service reads the tidied conversation while you read.
     // On hearth a tidy that changed it is read ahead even after an answer that didn't think (agent-room.mjs tidyBetween).
-    if (reason !== 'interrupted') { const tidied = await this.tidyBetween(); this.warmNext({ force: tidied && Boolean(endpointOf(this.url)?.hearth) }); }
+    if (reason !== 'interrupted') { const tidied = await this.tidyBetween(); this.warmNext({ force: tidied && canOf(this).tidiesLate }); }
     this.emit('turn-end', { reason, secs: (Date.now() - started) / 1000, steps: t.steps ?? 0, reads: (t.readsRun ?? 0) + (t.given ?? 0), readFirst: t.ranked?.files?.length ?? 0, thinkTokens: t.thinkTokens ?? 0, tokens: t.tokens ?? 0, stuckAsks: t.stuckAsks ?? 0, rereads: t.rereads ?? 0, rereadSecs: t.rereadSecs ?? 0, made: this.madeSummary() });
     return reason;
   }
