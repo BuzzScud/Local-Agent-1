@@ -457,6 +457,9 @@ button { font: inherit; color: inherit; }
 .body.homepage > .convo-wrap { flex: none; }
 .body.homepage .convo { position: static; overflow: visible; padding: 0; -webkit-mask-image: none; mask-image: none; }
 .body.homepage > * { width: 100%; max-width: 860px; margin-left: auto; margin-right: auto; flex-shrink: 0; }
+/* the 8 px of scroll bar's room (above) would push the chat box to the right edge: on the home page there is no
+   scroll bar, so the box stays centred */
+.body.homepage #pframe { margin-right: auto; }
 .body.homepage .pframe.on { border-radius: 14px; background: var(--raise); box-shadow: 0 10px 30px rgba(0,0,0,.3); }
 .body.homepage .pframe.on:focus-within { border-color: var(--accent-line); }
 .body.homepage .prompt { padding: 14px 14px 12px 18px; }
