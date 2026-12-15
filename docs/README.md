@@ -8,7 +8,10 @@ files with nothing loaded from outside; download one and open it in a browser to
 
 | File | Kind | Title | Size | Saved |
 |---|---|---|---|---|
-| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 887 KB | 2026-12-14 |
+| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 896 KB | 2026-12-15 |
+| [reports/agentic-coder-core-rebuild-before-after-2026-12-14.html](reports/agentic-coder-core-rebuild-before-after-2026-12-14.html) | page | Agentic Coder: the core rebuild, before and after · 14 Dec 2026 | 16 KB | 2026-12-15 |
+| [reports/agentic-coder-architecture-audit-2026-12-14.html](reports/agentic-coder-architecture-audit-2026-12-14.html) | page | Agentic Coder: architecture audit and comparison · 14 Dec 2026 | 25 KB | 2026-12-15 |
+| [tests/agentic-coder-hearth-room-2026-12-14-2040.html](tests/agentic-coder-hearth-room-2026-12-14-2040.html) | page | hearth room check | 11 KB | 2026-12-15 |
 | [tests/agentic-coder-model-menu-2026-12-14.html](tests/agentic-coder-model-menu-2026-12-14.html) | page | Model menu · API or This Mac | 652 KB | 2026-12-14 |
 | [tests/agentic-coder-model-check-bonsai25-2026-12-14-1125.html](tests/agentic-coder-model-check-bonsai25-2026-12-14-1125.html) | page | New model check · Bonsai 2.5 27B | 8 KB | 2026-12-14 |
 | [design rounds/agentic-coder-command-center-design-2026-12-12.html](design%20rounds/agentic-coder-command-center-design-2026-12-12.html) | page | Command Center — design · Agentic Coder | 21 KB | 2026-12-13 |

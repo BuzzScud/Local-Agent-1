@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Coder: architecture audit and comparison · 14 Dec 2026</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#16191d;--muted:#5b6470;--line:#e2e5ea;--accent:#2b7bbd;--ok:#1f8a4c;--okbg:#e3f4ea;--warn:#a86400;--warnbg:#fdf0dc;--bad:#c0392b;--badbg:#fbe4e1;--grey:#6b7280;--greybg:#eef0f3}
+@media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#1b1e23;--ink:#e8eaed;--muted:#9aa3ae;--line:#2c3138;--accent:#5fb0ef;--ok:#5cc98a;--okbg:#17301f;--warn:#f0b35a;--warnbg:#33270f;--bad:#f07b6c;--badbg:#3a1c18;--grey:#a0a7b1;--greybg:#262a30}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+header{max-width:1400px;margin:0 auto;padding:16px 24px 0}
+h1{font-size:21px;margin:0}
+.date{color:var(--muted);font-size:13px;margin-top:2px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+main{max-width:1400px;margin:0 auto;padding:14px 24px 24px}
+section{display:none}section.on{display:block}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:15px;margin:0 0 6px}
+p{margin:0 0 10px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 14px}
+.num b{display:block;font-size:24px}.num span{color:var(--muted);font-size:13px}
+.tag{display:inline-block;align-self:start;justify-self:start;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;white-space:nowrap}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}.grey{background:var(--greybg);color:var(--grey)}
+ul{margin:0;padding-left:18px}li{margin:0 0 5px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:12.5px}
+td:first-child{font-weight:600;width:150px}
+.lead{font-size:16px}
+.small{font-size:12.5px;color:var(--muted)}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
+.find{display:grid;grid-template-columns:70px 1fr;gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.find:last-child{border-bottom:0}
+.find .t{font-weight:600}
+.find .why{color:var(--muted);font-size:13px}
+/* diagram */
+.dia{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:stretch}
+.box{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);font-size:13px}
+.box b{display:block;font-size:13.5px;margin-bottom:2px}
+.box.hot{border-color:var(--warn)}
+.box.big{border:2px solid var(--accent)}
+.row{grid-column:1/-1;display:grid;gap:10px}
+.lbl{grid-column:1/-1;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:4px}
+.arrow{grid-column:1/-1;text-align:center;color:var(--muted);font-size:13px;line-height:1}
+.opt{display:grid;grid-template-columns:28px 1fr 110px;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);align-items:start}
+.opt:last-child{border-bottom:0}
+.opt .k{font-weight:700;color:var(--accent);font-size:16px}
+.paths{font:12px ui-monospace,Menlo,monospace;color:var(--muted);margin-top:10px}
+@media (max-width:900px){.cols,.dia,.nums{grid-template-columns:1fr}.row{grid-template-columns:1fr!important}td:first-child{width:auto}.opt{grid-template-columns:24px 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Agentic Coder: is the design right?</h1>
+  <div class="date">Audit and comparison · 14 Dec 2026 · code at main f50d297 · read-only, nothing changed</div>
+  <nav role="tablist">
+    <button role="tab" data-t="verdict">1 · The verdict</button>
+    <button role="tab" data-t="built">2 · How it is built</button>
+    <button role="tab" data-t="compare">3 · Side by side</button>
+    <button role="tab" data-t="right">4 · What is right</button>
+    <button role="tab" data-t="wrong">5 · What needs work</button>
+    <button role="tab" data-t="plan">6 · Your call</button>
+  </nav>
+</header>
+<main>
+
+<section id="verdict">
+  <div class="nums">
+    <div class="card num"><b>~86k</b><span>lines of app code (plus 60k of tests, 33k of evals)</span></div>
+    <div class="card num"><b>24</b><span>tools the model can use (Claude Code has a similar set)</span></div>
+    <div class="card num"><b>15 of 15</b><span>repo checks pass today, 7 with warnings, 0 wrong</span></div>
+    <div class="card num"><b>17</b><span>tests that failed once then passed (flaky, last 7 days)</span></div>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h2>Short answer</h2>
+      <p class="lead"><b>The core design is right. The way it has grown around that core needs work.</b></p>
+      <p>The heart of Agentic Coder works the same way Claude Code does: send the conversation to the model, run the tool it asks for (after a permission check), send the result back, and repeat. Its safety parts are solid too: a real macOS sandbox, permission modes, hooks, MCP, and saves after every step.</p>
+      <p>What is off is the structure around that heart. Three months of fixes went into one giant object. It holds two different harnesses, one for small local models and one "lean" one like Claude Code. It also has the hearth servers' special rules woven through the core. Nothing is broken today. But each new change gets slower and riskier to make, and harder for a model to read.</p>
+    </div>
+    <div class="card">
+      <h2>Scorecard</h2>
+      <table>
+        <tr><th>Part</th><th>State</th><th>In one line</th></tr>
+        <tr><td>Agent loop</td><td><span class="tag ok">Right</span></td><td>Standard tool loop, streaming, stops cleanly</td></tr>
+        <tr><td>Safety</td><td><span class="tag ok">Right</span></td><td>OS sandbox, 5 modes, rules, hooks, push gate</td></tr>
+        <tr><td>Saving / undo</td><td><span class="tag ok">Right</span></td><td>Saved after each step; /rewind keeps copies of the folder</td></tr>
+        <tr><td>MCP / tools</td><td><span class="tag ok">Right</span></td><td>Official client; tool list frozen per chat to keep the prompt cache</td></tr>
+        <tr><td>Code structure</td><td><span class="tag bad">Needs work</span></td><td>One object built from 16 files that all share ~124 fields</td></tr>
+        <tr><td>Harness</td><td><span class="tag bad">Needs work</span></td><td>Two harnesses in one loop; the lean one now runs for your main models</td></tr>
+        <tr><td>Model servers</td><td><span class="tag bad">Needs work</span></td><td>hearth's rules are inside the core (360 mentions in 39 files)</td></tr>
+        <tr><td>Windows / front ends</td><td><span class="tag warn">Behind</span></td><td>The Mac window copies the terminal screen; there is no shared event feed</td></tr>
+        <tr><td>Context handling</td><td><span class="tag warn">Behind</span></td><td>Smart cleanup, but it guesses tokens from the number of characters</td></tr>
+        <tr><td>Settings</td><td><span class="tag warn">Behind</span></td><td>164 environment switches, read in 289 places</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="built">
+  <h2>How it is built today</h2>
+  <div class="dia">
+    <div class="lbl">Ways in (front ends)</div>
+    <div class="row" style="grid-template-columns:repeat(5,1fr)">
+      <div class="box"><b>Terminal app</b>Ink + React screen. It holds the Agent itself (<code>app-agent.mjs</code>)</div>
+      <div class="box hot"><b>Mac window</b>Tauri. It runs the terminal app in a pretend terminal and copies what it draws. Keys go back as typing</div>
+      <div class="box"><b>Background sessions / door</b>A keeper process holds the app; other windows and Macs attach</div>
+      <div class="box"><b>Web</b>Starts <code>coding -p</code> runs for each job</div>
+      <div class="box"><b><code>coding -p</code> / loops</b>Headless. With <code>--loop-events</code> it prints one JSON line per step (the only structured feed)</div>
+    </div>
+    <div class="arrow">▼</div>
+    <div class="lbl">The agent (one object)</div>
+    <div class="row" style="grid-template-columns:2fr 1fr 1fr">
+      <div class="box big"><b>Agent (agent.mjs, 802 lines) + 16 "part" files mixed into it (6,813 lines)</b>Work · Step · Model · Room (context) · Read · Checks · Answer · Pages · Memory · MCP · Helpers · Edits · Undo · Notes · Start · Lost writes. They all read and write the same ~124 fields. A test stops two parts from defining the same name.</div>
+      <div class="box hot"><b>Two harnesses</b><i>App way:</i> rules about wording pick a path (fix / change / rename), 23 checks, 15 detectors that read the model's words ("claims done"…).<br><i>Lean way:</i> the model decides, the checks are off. Lean is automatic on Claude and hearth.</div>
+      <div class="box hot"><b>hearth rules inside</b>The door's limit, a tool list held letter for letter, instructions held, job sizes (2b/4b/9b/27b), think caps</div>
+    </div>
+    <div class="arrow">▼</div>
+    <div class="row" style="grid-template-columns:repeat(4,1fr)">
+      <div class="box"><b>Tools (24)</b>Read, Edit, MultiEdit, Write, Bash, Search, List, WebFetch/Search, Agent, MCP, LSP, Jobs, Screen, Browser…</div>
+      <div class="box"><b>Permissions + sandbox</b><code>judge()</code> per call. macOS <code>sandbox-exec</code>: the project only, no internet. Bypass turns it off</div>
+      <div class="box"><b>Memory + rules</b>Facts per project and about you, notes after each answer, AGENTS.md / CLAUDE.md + imports, skills</div>
+      <div class="box"><b>Model client</b>One stream for llama.cpp, Ollama, OpenAI-style, Claude (own Messages API adapter), hearth. Profiles pick a server for each job</div>
+    </div>
+    <div class="arrow">▼</div>
+    <div class="row" style="grid-template-columns:1fr 1fr">
+      <div class="box"><b>models/ (part 2)</b>Model registry, llama-server runtime, memory sizing, remote / Ollama / Claude connections, Arena and evals. It meets the terminal through one file each way, and a test enforces that.</div>
+      <div class="box"><b>Size by area (lines)</b>agent 25.3k · app (screen, commands, panels) 37.0k · window 7.5k · tools 4.7k · flows 4.6k · web 3.1k · runtime 2.9k · tests 60k · evals 33k</div>
+    </div>
+  </div>
+  <p class="small" style="margin-top:10px">Orange edge = the parts the findings are about.</p>
+</section>
+
+<section id="compare">
+  <h2>Side by side with other coding agents</h2>
+  <table>
+    <tr><th>Part</th><th>Agentic Coder</th><th>Claude Code</th><th>Codex CLI · OpenCode</th><th></th></tr>
+    <tr><td>Who decides each step</td><td>Two ways in one loop: rules about wording + 23 checks (App), or the model alone (Lean, automatic on Claude and hearth)</td><td>The model alone. Tools, permissions and hooks sit around it</td><td>Both: the model alone</td><td><span class="tag warn">Heavier</span></td></tr>
+    <tr><td>Core shape</td><td>One Agent object built from 16 files at run time, with shared state</td><td>A single loop with tools as separate units (the inner code is not public)</td><td>Codex: a <code>core</code> library apart from the TUI. OpenCode: separate session, provider and tool modules</td><td><span class="tag bad">Behind</span></td></tr>
+    <tr><td>Front ends</td><td>Terminal holds the agent. The Mac window copies the terminal screen. <code>-p --loop-events</code> is the only JSON feed</td><td>Terminal, IDE, desktop and web, plus an SDK with a JSON stream</td><td>Codex: app-server (JSON-RPC) that the IDE extension uses. OpenCode: an HTTP server the TUI is a client of</td><td><span class="tag bad">Behind</span></td></tr>
+    <tr><td>Model servers</td><td>llama.cpp, Ollama, OpenAI-style, Claude, hearth. hearth's rules sit inside the agent</td><td>Claude only (API, Bedrock, Vertex)</td><td>Codex: providers in config. OpenCode: many providers behind one SDK layer</td><td><span class="tag warn">Wider, leakier</span></td></tr>
+    <tr><td>Full memory (context)</td><td>Notes, then a fresh start from them. Drops older copies first. Tidies between messages. Counts characters ÷ 3.6</td><td>Auto-compact (a summary), /compact, uses the server's own token counts</td><td>Both summarise the conversation when it is nearly full</td><td><span class="tag ok">Smarter</span> <span class="tag warn">guesses</span></td></tr>
+    <tr><td>Sandbox</td><td>macOS sandbox-exec: project only, internet closed. Off in Bypass</td><td>Optional sandbox (Seatbelt / bubblewrap). Off in bypass</td><td>Codex: sandbox on by default (Seatbelt / Landlock). OpenCode: permissions only</td><td><span class="tag ok">Same or stricter</span></td></tr>
+    <tr><td>Permissions</td><td>5 modes with Claude Code's names, saved rules, Auto asks the model to check, protected files</td><td>Same modes, rules, auto-mode classifier</td><td>Codex: approval policy × sandbox mode. OpenCode: allow / ask / deny for each tool</td><td><span class="tag ok">Same</span></td></tr>
+    <tr><td>Hooks</td><td>7 events, in Claude Code's file layout</td><td>More events, plus plugins</td><td>OpenCode: plugins with events</td><td><span class="tag ok">Close</span></td></tr>
+    <tr><td>Helpers (sub agents)</td><td>Agent tool, helper files, own worktrees, helpers on other models</td><td>Subagents with their own context and agent files</td><td>OpenCode: agents and subagents</td><td><span class="tag ok">Same</span></td></tr>
+    <tr><td>MCP</td><td>Official client, both protocol eras, sign-in, resources, prompts, deferred tools on Claude</td><td>Full</td><td>Both: yes</td><td><span class="tag ok">Same</span></td></tr>
+    <tr><td>Undo</td><td>/rewind: private git copies around each message</td><td>Checkpoints + /rewind</td><td>OpenCode: undo through snapshots</td><td><span class="tag ok">Same</span></td></tr>
+    <tr><td>Settings</td><td>settings.json, /effort rows, profiles, <b>164</b> <code>AGENTIC_*</code> switches read in 289 places</td><td>Layered settings.json (user / project / local) + some environment switches</td><td>Config file (TOML / JSON)</td><td><span class="tag warn">Sprawling</span></td></tr>
+    <tr><td>Rules files</td><td>AGENTS.md / CLAUDE.md + imports; parts of the details file chosen for each request</td><td>CLAUDE.md + imports</td><td>AGENTS.md</td><td><span class="tag ok">Same</span></td></tr>
+  </table>
+  <p class="small" style="margin-top:8px">Other tools: from their public docs and source as I know them up to mid-2026. Claude Code's inner code is not public, so its row says how it behaves, not how it is written.</p>
+</section>
+
+<section id="right">
+  <h2>What is right: keep these</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>The design choices that hold up</h3>
+      <ul>
+        <li><b>Two parts with one door each way</b> (<code>terminal/</code> ↔ <code>models/</code>), enforced by a test. This is the cleanest boundary in the code.</li>
+        <li><b>A plain tool loop</b> that streams, runs a tool, sends back the result and stops on Esc. Messages are stored in one format, and the Claude adapter translates them (it keeps thinking blocks the way the API requires).</li>
+        <li><b>Real OS sandbox</b> for commands, not just word checks. The project is writable, home is closed, the internet is closed. Word checks give the plain reason first.</li>
+        <li><b>Changed-since-read guard</b>: an edit to a file that changed on disk is turned back with the changed lines.</li>
+        <li><b>Saved after each step</b>, written whole (a temp file renamed over it), so a crash loses at most 10 seconds.</li>
+        <li><b>The prompt cache is treated as a design rule.</b> The tool list and instructions are frozen for each conversation, notes go on the end, and one effort level per turn. Result: 94% cache reads on Claude.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Also good</h3>
+      <ul>
+        <li><b>Permission modes, rules and hooks in Claude Code's shapes</b>, so a hook or rule copies straight over.</li>
+        <li><b>MCP done properly</b>: the official client, a fingerprint on each tool (a changed tool asks again), keys in the Keychain.</li>
+        <li><b>A push gate</b>: a push waits for the repo's full check to pass on that exact commit.</li>
+        <li><b>Background jobs</b> that wake the model when they end.</li>
+        <li><b>A repo check</b> covering secrets, known hosts, private pages and file sizes. It runs in 17 s.</li>
+        <li><b>Tests isolate the home folder</b> and clean up after themselves (this came from the incident where a test deleted the real settings.json).</li>
+        <li><b>Retries</b>: a reply that stalls or a socket that closes gets resent once (since 13 Dec).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="wrong">
+  <h2>What needs work, worst first</h2>
+  <div class="cols">
+    <div class="card">
+      <div class="find"><span class="tag bad">High</span><div><div class="t">1 · One giant object</div>The Agent is built at run time from 16 part files (7,600 lines together). They all share about 124 fields, and any part can change any of them. <span class="why">Why it matters: a change in one part can break another with nothing to warn you. It is also why the files keep hitting the 1,000-line limit (<code>app-run.mjs</code> is at 1,020 today).</span></div></div>
+      <div class="find"><span class="tag bad">High</span><div><div class="t">2 · Two harnesses in one loop</div>The "App" way (wording rules, focused paths, 23 checks, 15 detectors of phrases like "claims done") was built for small local models. Since 7 Oct (Claude) and 13 Dec (hearth), your main models run <b>lean</b>, with all of that switched off. It still sits in the hot path: 64 branches on who decides and 63 on "is this a helper". <span class="why">Why it matters: most of the complexity serves a mode you rarely use now. Claude Code, Codex and OpenCode have only the lean loop.</span></div></div>
+      <div class="find"><span class="tag bad">High</span><div><div class="t">3 · hearth's rules live inside the agent</div>"hearth" appears 360 times in 39 of the 97 agent files (281 more in the app). Examples: the door's limit, holding the tool list, holding the instructions, job sizes, think caps. <span class="why">Why it matters: each server quirk becomes a branch in the core. These belong behind one "what this server can do" object that the loop asks.</span></div></div>
+      <div class="find"><span class="tag bad">High</span><div><div class="t">4 · No shared event feed for front ends</div>The Mac window runs the terminal app inside a pretend terminal, copies the screen's state, and sends keys back as typing. The web starts separate runs. <span class="why">Why it matters: every window feature has to be built twice, and terminal screen bugs show up in the window too (several flaky tests are this). <code>--loop-events</code> already has the start of a proper feed.</span></div></div>
+    </div>
+    <div class="card">
+      <div class="find"><span class="tag warn">Medium</span><div><div class="t">5 · Tokens guessed from characters</div><code>tokensOf = length ÷ 3.6</code> decides when to clean up and when the door would refuse a request. The server's real count arrives only after the request. <span class="why">Code and non-English text are off by 20–40%. That is how requests hit the door's 413 "too long" error.</span></div></div>
+      <div class="find"><span class="tag warn">Medium</span><div><div class="t">6 · Errors swallowed without a word</div>561 <code>catch {}</code> blocks in the app code. <span class="why">The memory link stayed broken for 9 days with no message (Oct) because of this. Save, memory and network paths should at least write a log line.</span></div></div>
+      <div class="find"><span class="tag warn">Medium</span><div><div class="t">7 · Settings everywhere</div>164 <code>AGENTIC_*</code> switches read in 289 places, plus settings.json, /effort and profiles. <span class="why">There is no single place to see what a window is running with.</span></div></div>
+      <div class="find"><span class="tag warn">Medium</span><div><div class="t">8 · The rules file is 300 KB</div><code>CLAUDE.md</code> imports <code>AGENTS-DETAILS.md</code> whole: 2,916 lines, about 80k tokens. <span class="why">Every Claude Code session in this repo reads all of it before your first word. Comments carry history too: 1,172 dates and 442 "the owner" mentions. That history belongs in git and the reports.</span></div></div>
+      <div class="find"><span class="tag warn">Medium</span><div><div class="t">9 · Inner layers leak</div>The agent imports from the screen code (<code>design</code>, <code>self</code>, <code>studio</code> → <code>app/</code>), and tools import from the agent (5 files). Only the outer seam is tested.</div></div>
+      <div class="find"><span class="tag grey">Low</span><div><div class="t">10 · Small things</div>17 flaky tests in 7 days (mostly ones that drive the real window). 2 unused names and 18 exports used only in their own file. The installed app is not byte-for-byte what a build here makes.</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="plan">
+  <h2>Your call: ways to fix it</h2>
+  <div class="cols">
+    <div class="card">
+      <div class="opt"><span class="k">A</span><div><b>One "server abilities" object.</b> Move hearth, Claude, Ollama and llama.cpp differences behind one adapter that the loop asks ("holds a prefix cache?", "window?", "think cap?", "sizes?"). The core stops naming hearth.</div><span class="tag grey">1–2 days</span></div>
+      <div class="opt"><span class="k">B</span><div><b>Lean is the loop; the App way becomes an add-on.</b> Move the wording rules, focused paths and 23 checks into one optional "small-model pack" that hooks into the loop. Big models never load it.</div><span class="tag grey">1–2 days</span></div>
+      <div class="opt"><span class="k">C</span><div><b>One event feed for every window.</b> Grow <code>--loop-events</code> into the agent's own protocol. The Mac window and web read it instead of copying the terminal screen.</div><span class="tag grey">3–5 days</span></div>
+    </div>
+    <div class="card">
+      <div class="opt"><span class="k">D</span><div><b>Split the Agent into real pieces.</b> Conversation, context manager, tool runner and checks, each with its own state and a small interface. Easiest after A and B.</div><span class="tag grey">3–4 days</span></div>
+      <div class="opt"><span class="k">E</span><div><b>Quick tidy.</b> One settings module for the 164 switches. A log line instead of silence on save, memory and network errors. CLAUDE.md points to a short map instead of importing 300 KB. Dated history moves out of the code comments.</div><span class="tag grey">½–1 day</span></div>
+      <div class="opt"><span class="k">F</span><div><b>Real token counts.</b> Use the server's tokenizer or count endpoint where one exists, and remember the ratio for each model. Keep ÷ 3.6 only as the fallback.</div><span class="tag grey">½ day</span></div>
+      <p class="small" style="margin-top:10px">Suggested order if you want all of it: E → A → B → F → D → C. Each step keeps the app working and the tests green.</p>
+    </div>
+  </div>
+  <div class="paths">Checked: bun run check --fast (15 of 15, 7 to look at, 0 wrong, 17 s) · the full test suite was not run · page: ~/Desktop/PROJECTS/agentic-coder/docs/reports/agentic-coder-architecture-audit-2026-12-14.html</div>
+</section>
+</main>
+<script>
+const tabs=[...document.querySelectorAll('nav button')],secs=[...document.querySelectorAll('section')];
+function show(id){if(!secs.some(s=>s.id===id))id='verdict';secs.forEach(s=>s.classList.toggle('on',s.id===id));tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===id));history.replaceState(null,'','#'+id)}
+tabs.forEach(b=>b.onclick=()=>show(b.dataset.t));
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const i=tabs.findIndex(b=>b.getAttribute('aria-selected')==='true');if(/^[1-6]$/.test(e.key))show(tabs[e.key-1].dataset.t);else if(e.key==='ArrowRight')show(tabs[(i+1)%tabs.length].dataset.t);else if(e.key==='ArrowLeft')show(tabs[(i+tabs.length-1)%tabs.length].dataset.t)});
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

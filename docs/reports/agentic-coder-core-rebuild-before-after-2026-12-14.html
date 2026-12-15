@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Coder: the core rebuild, before and after · 14 Dec 2026</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#16191d;--muted:#5b6470;--line:#e2e5ea;--accent:#2b7bbd;--ok:#1f8a4c;--okbg:#e3f4ea;--warn:#a86400;--warnbg:#fdf0dc;--bad:#c0392b;--badbg:#fbe4e1;--grey:#6b7280;--greybg:#eef0f3}
+@media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#1b1e23;--ink:#e8eaed;--muted:#9aa3ae;--line:#2c3138;--accent:#5fb0ef;--ok:#5cc98a;--okbg:#17301f;--warn:#f0b35a;--warnbg:#33270f;--bad:#f07b6c;--badbg:#3a1c18;--grey:#a0a7b1;--greybg:#262a30}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+header{max-width:1400px;margin:0 auto;padding:16px 24px 0}
+h1{font-size:21px;margin:0}
+.date{color:var(--muted);font-size:13px;margin-top:2px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+main{max-width:1400px;margin:0 auto;padding:14px 24px 24px}
+section{display:none}section.on{display:block}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:15px;margin:0 0 6px}
+p{margin:0 0 10px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 14px}
+.num b{display:block;font-size:24px}.num span{color:var(--muted);font-size:13px}
+.tag{display:inline-block;align-self:start;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;white-space:nowrap}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}.grey{background:var(--greybg);color:var(--grey)}
+ul{margin:0;padding-left:18px}li{margin:0 0 5px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:12.5px}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lead{font-size:16px}
+.small{font-size:12.5px;color:var(--muted)}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
+.row{display:grid;grid-template-columns:90px 1fr;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .tag{justify-self:start}
+.paths{font:12px ui-monospace,Menlo,monospace;color:var(--muted);margin-top:10px}
+@media (max-width:900px){.cols,.nums{grid-template-columns:1fr}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Agentic Coder: the core rebuild, before and after</h1>
+  <div class="date">14 Dec 2026 · before = main at f50d297 · after = main at 75e47d0 · pushed to GitHub</div>
+  <nav role="tablist">
+    <button role="tab" data-t="verdict">1 · The verdict</button>
+    <button role="tab" data-t="numbers">2 · Before → after</button>
+    <button role="tab" data-t="steps">3 · What changed</button>
+    <button role="tab" data-t="hearth">4 · hearth and your model</button>
+    <button role="tab" data-t="left">5 · Not done yet</button>
+  </nav>
+</header>
+<main>
+
+<section id="verdict">
+  <div class="nums">
+    <div class="card num"><b>2,618</b><span>tests pass after, all of them (2,571 of 2,571 before)</span></div>
+    <div class="card num"><b>30 → 0</b><span>"is this hearth?" checks inside the agent's core</span></div>
+    <div class="card num"><b>302k → 8k</b><span>characters Claude Code reads at the start of every session in this repo</span></div>
+    <div class="card num"><b>9 → 1</b><span>files that change the context count (now only its owner)</span></div>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h2>Short answer</h2>
+      <p class="lead"><b>Yes, it got better: the core is simpler, safer to change, and the model gets cleaner, truer input.</b></p>
+      <p>All ten findings from the audit were worked on, and every change passed the full test suite and the repo check before the push. The agent no longer names hearth anywhere in its core. The checks built for small local models sit in an optional pack that hearth and Claude never load. The context count has one owner and follows the server's real token count. Tests now guard the inner layers, the shared fields and the list of switches.</p>
+      <p>Two parts are only partly done: the Mac window gets the new event feed but still draws from the terminal's screen, and the Agent's split went as far as one owner for the count plus a guarded list of shared fields. The comment clean-up and the flaky tests are not done. Tab 5 lists what's left.</p>
+    </div>
+    <div class="card">
+      <h2>What you will notice</h2>
+      <ul>
+        <li><b>/status</b> now shows the switches you set and any errors that were hidden in the last day.</li>
+        <li><b>npm install, pip install, git clone from GitHub</b> work in Manual, Accept edits and Auto, with no Bypass needed. Add sites with <code>/permissions net add &lt;site&gt;</code>.</li>
+        <li>A command the sandbox blocks asks you <b>once</b>: "Run it once outside the sandbox?"</li>
+        <li>On hearth the app <b>cleans up closer to the door's real limit</b>: it counts at the model's own rate, learnt after the first reply.</li>
+        <li><code>coding -p --events</code> prints everything the agent does as JSON lines.</li>
+        <li>Nothing else should look different: every other change sits inside the app.</li>
+      </ul>
+      <p class="small" style="margin-top:8px">Your installed app picks this up with <code>/update</code> in a window, or the next time <code>coding</code> starts.</p>
+    </div>
+  </div>
+</section>
+
+<section id="numbers">
+  <h2>Before → after, measured the same way on both copies</h2>
+  <table>
+    <tr><th>What</th><th class="n">Before</th><th class="n">After</th><th>What it means</th><th></th></tr>
+    <tr><td>Tests passing</td><td class="n">2,571 / 2,571</td><td class="n">2,618 / 2,618</td><td>The full suite: everything that worked still works, plus 47 new tests</td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>Repo check</td><td class="n">15 / 15</td><td class="n">16 checks, 0 wrong</td><td>Secrets, private pages, known hosts, file sizes, the suite</td><td><span class="tag ok">Held</span></td></tr>
+    <tr><td>"Is this hearth?" in the agent core</td><td class="n">30</td><td class="n">0</td><td>The core asks what a server can do; hearth's needs are one entry in one file</td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>Files that change the context count</td><td class="n">9</td><td class="n">1</td><td>One owner (the Ledger); a test fails if a part writes the count itself</td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>Fixed ÷ 3.6 token guesses in the core</td><td class="n">67</td><td class="n">3</td><td>The rest count at the rate the server reports; the 3 left are ratios, not sizes</td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>Small-model steps inside the main loop</td><td class="n">5</td><td class="n">0</td><td>Moved to the optional pack; a test proves none of it runs on hearth or Claude</td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>Agent imports screen code</td><td class="n">3</td><td class="n">0</td><td>Held by a new layers test</td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>Tools import the agent or screen</td><td class="n">6</td><td class="n">0</td><td>Shared helpers moved to <code>shared/</code></td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>Switches with one written list</td><td class="n">0 of 159</td><td class="n">160 of 160</td><td>A test fails if the code reads one the list does not name</td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>Save / write / fetch errors logged</td><td class="n">0</td><td class="n">66</td><td>Kept in <code>~/.agentic-coder/logs/errors.jsonl</code>, counted in /status</td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>What Claude Code reads at the start here</td><td class="n">302k chars</td><td class="n">8k chars</td><td>About 80k tokens → about 2k; Agentic Coder still reads the details as before</td><td><span class="tag ok">Better</span></td></tr>
+    <tr><td>Agent fields written from 2+ parts</td><td class="n">14, unguarded</td><td class="n">13, listed + guarded</td><td>A new crossing now fails a test until someone lists it with a reason</td><td><span class="tag warn">Partly</span></td></tr>
+    <tr><td>Event feed for front ends</td><td class="n">loop runs only</td><td class="n">every event</td><td>Versioned JSON lines; the window receives them, still draws from the screen</td><td><span class="tag warn">Partly</span></td></tr>
+    <tr><td>Commands reaching package sites</td><td class="n">Bypass only</td><td class="n">listed sites, any mode</td><td>Through a local filter; every other site still refused</td><td><span class="tag ok">Better</span></td></tr>
+  </table>
+  <p class="small" style="margin-top:8px">Code measures: one script run on both copies (the unchanged one at f50d297 and the rebuilt one). The change: 10 commits, 124 files, about 3,060 lines added and 1,510 taken out.</p>
+</section>
+
+<section id="steps">
+  <h2>What changed, step by step</h2>
+  <div class="cols">
+    <div class="card">
+      <div class="row"><span class="tag ok">Step 1</span><div><b>One list of switches, hidden errors kept, a short rules map.</b> All 160 switches are in one file with who each is for. About 60 catch blocks around writes, saves and fetches, plus the memory save's own, now keep a line instead of nothing. <code>CLAUDE.md</code> imports a 4k map of the details file.</div></div>
+      <div class="row"><span class="tag ok">Step 2</span><div><b>Real token counts.</b> After each reply the server's own count of the prompt teaches the agent its characters-per-token. Cleanup, the door's line and a result's room all use it.</div></div>
+      <div class="row"><span class="tag ok">Step 3</span><div><b>Ask what the server can do.</b> One abilities object answers questions like "keeps the prompt top?", "writes in parts?" and "window?". hearth's rules live there, not in the loop.</div></div>
+      <div class="row"><span class="tag ok">Step 4</span><div><b>The small-model pack.</b> The clarifying question, the focused paths, the request's kind and reading ahead moved out of the main loop. Only small local models use them.</div></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="tag warn">Step 5</span><div><b>Splitting the Agent, first part.</b> A Ledger owns what the conversation holds. A test lists the 13 shared fields with reasons and fails on any new one.</div></div>
+      <div class="row"><span class="tag ok">Step 6</span><div><b>Inner layers.</b> A new <code>shared/</code> folder holds the words, secrets, search, command words, maps, MCP names, docs folder and repo helpers. A test keeps the agent away from screen code and the tools away from the agent.</div></div>
+      <div class="row"><span class="tag ok">Step 6b</span><div><b>Sandbox.</b> A filter on this Mac lets fenced commands reach only listed sites (<code>/permissions net</code>). A blocked command is asked about once.</div></div>
+      <div class="row"><span class="tag warn">Step 7</span><div><b>Event feed.</b> Every agent event as a JSON line: <code>coding -p --events</code>, and the Mac window's bridge. The window keeps the feed but doesn't draw from it yet.</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="hearth">
+  <h2>hearth and your model: where the time goes</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>Your last 650 hearth steps (12–14 Dec), from the app's own record</h3>
+      <table>
+        <tr><td>Steps</td><td class="n">650</td></tr>
+        <tr><td>Time a step (median · slowest 10%)</td><td class="n">127 s · 406 s</td></tr>
+        <tr><td>Steps where the server read everything again</td><td class="n">183 (28%) · 479 min</td></tr>
+        <tr><td>… because a <b>different server</b> answered</td><td class="n">122</td></tr>
+        <tr><td>… same server, same prompt top (its copy was gone)</td><td class="n">42</td></tr>
+        <tr><td>… first step of a window / after a cleanup</td><td class="n">13 · 5</td></tr>
+        <tr><td>Errors (103 from one outage, 12 Dec 06–07 UTC)</td><td class="n">63 steps</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>What this rebuild changes there, and what it can't</h3>
+      <ul>
+        <li><b>Fixed in the app:</b> cleanup and the door's line follow the model's real token count, so fewer "too long" refusals and fewer early cleanups. Each cleanup costs a full reread on hearth.</li>
+        <li><b>Fixed in the app:</b> none of the small-model steps run on hearth, so each request carries less of the app's own extra work.</li>
+        <li><b>Not this repo's to fix:</b> 122 of the 183 full rereads happened because hearth's door sent the next step to a different server, which didn't have the conversation cached. That's hearth's routing. I didn't touch any hearth server.</li>
+        <li><b>Not measured yet:</b> the after numbers on hearth need your own use. The record will show them once you've done about 20 steps on the new version.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="left">
+  <h2>Not done yet, honestly</h2>
+  <div class="cols">
+    <div class="card">
+      <div class="row"><span class="tag grey">Window</span><div><b>The Mac window still draws from the terminal's screen.</b> It now receives the full event feed. Redrawing its page from that feed is the next big piece: the page is about 1,900 lines and was redesigned by another session today.</div></div>
+      <div class="row"><span class="tag grey">Agent</span><div><b>The Agent is still one object.</b> The count has one owner and the shared fields are guarded. Splitting it into conversation, context, tools and model pieces is still to do.</div></div>
+      <div class="row"><span class="tag grey">Comments</span><div><b>Dated history is still in the code comments</b> (about 1,170 dates). A safe clean-up needs reading each one; a blind rewrite could break code.</div></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="tag grey">Flaky</span><div><b>The 17 flaky tests are not fixed.</b> The suite reruns a failed file once, and these passed on their rerun. One of them (/tune) failed once during this work.</div></div>
+      <div class="row"><span class="tag grey">Feed</span><div><b><code>--events</code> only sends.</b> Its questions follow <code>--mode</code>; answering through it is not built yet.</div></div>
+      <div class="row"><span class="tag grey">hearth</span><div><b>The after numbers on hearth</b> come from your own use (tab 4).</div></div>
+    </div>
+  </div>
+  <div class="paths">Commits: acfe322 … 75e47d0 on main · branch work in ~/worktrees/ac-core · audit page: docs/reports/agentic-coder-architecture-audit-2026-12-14.html</div>
+</section>
+</main>
+<script>
+const tabs=[...document.querySelectorAll('nav button')],secs=[...document.querySelectorAll('section')];
+function show(id){if(!secs.some(s=>s.id===id))id='verdict';secs.forEach(s=>s.classList.toggle('on',s.id===id));tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===id));history.replaceState(null,'','#'+id)}
+tabs.forEach(b=>b.onclick=()=>show(b.dataset.t));
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const i=tabs.findIndex(b=>b.getAttribute('aria-selected')==='true');if(/^[1-5]$/.test(e.key))show(tabs[e.key-1].dataset.t);else if(e.key==='ArrowRight')show(tabs[(i+1)%tabs.length].dataset.t);else if(e.key==='ArrowLeft')show(tabs[(i+tabs.length-1)%tabs.length].dataset.t)});
+show(location.hash.slice(1));
+</script>
+</body>
+</html>
