@@ -163,8 +163,9 @@ export function shellPath(exists = existsSync) {
 export const SHELL = shellPath();
 
 // [file, args] that run `command` in the shell inside the fence around `root`.
-export function sandboxed(command, root, { readOnly, open, self, own } = {}) {
-  return [SANDBOX_EXEC, ['-p', sandboxProfile(root, { readOnly, open, self, own }), SHELL, '-c', command]];
+export function sandboxed(command, root, { readOnly, open, self, own, proxy } = {}) {
+  // proxy: the port of this Mac's proxy for the sites on the list (net-proxy.mjs), the one listening port left open.
+  return [SANDBOX_EXEC, ['-p', sandboxProfile(root, { readOnly, open, self, own, ...(proxy ? { local: [proxy] } : {}) }), SHELL, '-c', command]];
 }
 
 // What a blocked command prints, turned into a hint for the model. A blocked
@@ -182,7 +183,20 @@ const WEB_ADDRESS = /\bhttps?:\/\/[^\s'"`<>|)\\]+/i;
 export function netHint(output, command) {
   const url = WEB_ADDRESS.exec(String(command ?? ''))?.[0];
   if (!url || !(NET_FAIL.test(output) || !String(output ?? '').trim())) return '';
-  return `\n(Commands cannot reach the internet here: only Bypass permissions opens it to them, and the user turns that on. To read the page, call the WebFetch tool: WebFetch {"url": "${url}"}. Do not try curl, wget or another language again.)`;
+  return `\n(Commands reach only the sites on the sandbox's list here (package registries and code hosts; the user adds more with /permissions net add <site>), and Bypass permissions opens everything. To read a page, call the WebFetch tool: WebFetch {"url": "${url}"}. Do not try curl, wget or another language again.)`;
+}
+
+// A command the fence turned away, by what it printed: a file or a program it may not touch, a server it may not reach,
+// the internet. Not ps or top (the app runs those itself, proclook.mjs) and not a failed ssh or signature (their own
+// hints say why). → a short line saying what was blocked, for the question "run it once outside?", or '' (not the fence).
+export function fenceBlocked(output, command = '') {
+  const out = String(output ?? '');
+  if (SETUID_LOOK.test(out) || sshHint(out, { command }) || signHint(out)) return '';
+  if (netHint(out, command)) return 'the sandbox closes the internet to commands';
+  if (/Cannot run while sandboxed/i.test(out)) return 'this program does not run inside the sandbox';
+  if (new RegExp(`operation not permitted: (?:${LAUNCHERS})\\b`, 'i').test(out)) return 'the sandbox does not let commands start apps';
+  if (/Operation not permitted|operation not permitted|\bEPERM\b|deny\(\d+\)|sandbox/i.test(out)) return 'the sandbox turned it away (a file, a program or a server outside the project)';
+  return '';
 }
 
 const LOCAL_SERVER = /\b(?:connect(?:ion)?|socket)\b[^\n]*(?:Operation not permitted|EPERM)|(?:Operation not permitted|EPERM)[^\n]*\bconnect/i;

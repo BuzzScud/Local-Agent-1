@@ -13,6 +13,7 @@ import { outlineText } from '../tools/outline.mjs';
 import { definitionsAt } from '../tools/definition.mjs';
 import { diffLines } from '../tools/edit.mjs';
 import { runCommand } from '../tools/run.mjs';
+import { fenceBlocked, sandboxAvailable } from '../tools/sandbox.mjs';
 import { took } from '../tools/jobs.mjs';
 import { keysReady, loginAnswer, signHint, signingReady, sshHint, sshLogin, usesSsh } from '../tools/ssh.mjs';
 import { listFiles, searchFiles } from '../tools/fs.mjs';
@@ -470,7 +471,17 @@ export async function execute(name, args, prepared, env) {
       // A wait the model chose ("sleep 115; grep … run.log") ends early when a message of yours comes in.
       const wait = env.heard && waitsFirst(args.command);
       const signal = wait ? AbortSignal.any([env.signal, env.heard].filter(Boolean)) : env.signal;
-      const r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', ...(sandbox === null ? {} : { sandbox }) });
+      let r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', ...(sandbox === null ? {} : { sandbox }) });
+      // Turned away by the fence, outside Bypass: one question, run it once outside the sandbox (as Claude Code asks), with
+      // no change of mode. Only where someone can answer (env.askOutside: not a helper, not coding -p with nobody there).
+      let ranOutside = false;
+      if (!bypass && r.code !== 0 && !signal?.aborted && env.askOutside && sandboxAvailable()) {
+        const why = fenceBlocked(r.lines.join('\n'), args.command);
+        if (why && await env.askOutside(args.command, why)) {
+          r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', sandbox: false });
+          ranOutside = true;
+        }
+      }
       if (scripts) r.lines = r.lines.map(outputWithScripts);
       // With no sandbox no fence hint comes (run.mjs); why an ssh or a signed commit failed is still said (ssh.mjs).
       if (bypass) { const out = r.lines.join('\n'); const hint = sshHint(out, { open: true, command: args.command }) || signHint(out); if (hint) r.lines.push(...hint.replace(/^\n/, '').split('\n')); }
@@ -493,8 +504,8 @@ export async function execute(name, args, prepared, env) {
       // Output too long to show: kept whole as SCRIPTS/out-<n>.txt, to Read in parts instead of running it again.
       const kept = r.whole || body.length > max ? saveOutput(scripts ? outputWithScripts(r.whole ?? body) : r.whole ?? body, env.cwd) : null;
       const keptNote = kept ? `(The whole output, ${kept.lines.toLocaleString('en-US')} lines, is saved as ${kept.name}: Read it with offset and limit, or find, instead of running the command again.)` : '';
-      const after = [where, failed ? tildeHint(body) : '', failed ? nodeHint(body) : '', saved ? savedNote(saved) : '', keptNote].filter(Boolean).join('\n');
-      return { text: cut(body || '(no output)', max) + status + (after ? `\n${after}` : ''), error: failed, view: { kind: 'bash', code: r.code, lines: r.lines, ms: r.ms, timedOut: r.timedOut, ...(diff ? { differs: true } : {}), ...(r.timedOut ? { after: took } : {}), ...(saved ? { saved: saved.name } : {}) }, ...(saved ? { saved } : {}) };
+      const after = [ranOutside ? '(Run once outside the sandbox, after the user said yes.)' : '', where, failed ? tildeHint(body) : '', failed ? nodeHint(body) : '', saved ? savedNote(saved) : '', keptNote].filter(Boolean).join('\n');
+      return { text: cut(body || '(no output)', max) + status + (after ? `\n${after}` : ''), error: failed, view: { kind: 'bash', code: r.code, lines: r.lines, ms: r.ms, timedOut: r.timedOut, ...(ranOutside ? { outside: true } : {}), ...(diff ? { differs: true } : {}), ...(r.timedOut ? { after: took } : {}), ...(saved ? { saved: saved.name } : {}) }, ...(saved ? { saved } : {}) };
     }
     case 'Jobs': return jobsTool(args, env, max);
     case 'App': return appTool(args, env, max);

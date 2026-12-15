@@ -10,6 +10,8 @@ import { homedir } from 'node:os';
 import { BLOCKED, PROTECTED, checkRule, judge, coverage, runsGitCommit, runsGitPush, ruleFor, modeOf } from '../agent/permissions.mjs';
 import { MAX_RULES, entries, addRule, removeRule, promoteRule, setStartMode, startModeFor, readState, permissionsFile, setTests, testsFor } from './perm-store.mjs';
 import { trustedFolders, forgetTrust, realFolder } from './trust.mjs';
+import { loadSettings, saveSettings } from './store.mjs';
+import { NET_DEFAULT } from '../tools/net-proxy.mjs';
 
 const tilde = (p) => (String(p).startsWith(homedir()) ? `~${String(p).slice(homedir().length)}` : p);
 const MODE_WORDS = { auto: 'auto', ask: 'manual', edits: 'accept edits', plan: 'plan', bypass: 'bypass permissions' };
@@ -214,11 +216,24 @@ export function changePermissions(cwd, arg, { mode, session } = {}) {
     const inIt = realFolder(cwd) === realFolder(f.path) || realFolder(cwd).startsWith(`${realFolder(f.path)}/`);
     return { text: `Forgot ${tilde(f.path)}: the safety check asks again the next time Agentic Coder starts there.${inIt ? ' This window keeps working until you leave it.' : ''}`, changed: true };
   }
+  // The sites commands may reach inside the sandbox (tools/net-proxy.mjs): the list, add, remove. Saved in settings.json
+  // "netAllow" for every folder; the package registries and code hosts are always on it.
+  if (what === 'net') {
+    const [verb = '', site = ''] = rest.map((x) => x.toLowerCase());
+    const yours = (loadSettings().netAllow ?? []).filter((h) => typeof h === 'string');
+    if (!verb) return { text: `Sites commands may reach inside the sandbox: ${NET_DEFAULT.length} package registries and code hosts${yours.length ? `, and yours: ${yours.join(', ')}` : ''}. /permissions net add <site> · /permissions net remove <site>. Bypass reaches every site.`, tone: 'dim' };
+    const host = site.replace(/^https?:\/\//, '').replace(/[/:].*$/, '');
+    if (!['add', 'remove'].includes(verb) || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return warn('Say a site by its name: /permissions net add example.org · /permissions net remove example.org');
+    if (verb === 'add' && (NET_DEFAULT.includes(host) || yours.includes(host))) return { text: `${host} is on the list already.`, tone: 'dim' };
+    if (verb === 'remove' && !yours.includes(host)) return warn(NET_DEFAULT.includes(host) ? `${host} is one of the registries the list always has.` : `${host} is not on your list.`);
+    saveSettings({ netAllow: verb === 'add' ? [...yours, host] : yours.filter((h) => h !== host) });
+    return { text: verb === 'add' ? `Commands may reach ${host} (and the names under it) from now on, in every folder.` : `${host} is off the list: commands cannot reach it from now on.`, changed: true };
+  }
   if (what === 'test') {
     if (!text) return warn('Say what to try: /permissions test npm test && git commit -m x · /permissions test edit .env');
     return tryIt(cwd, text, { mode, session });
   }
-  return warn(`Unknown: /permissions ${word}. Try allow, never, protect, remove, everywhere, mode, forget, folders, tests or test.`);
+  return warn(`Unknown: /permissions ${word}. Try allow, never, protect, remove, everywhere, mode, forget, folders, tests, net or test.`);
 }
 
 export { ruleFor, MAX_RULES };

@@ -8,6 +8,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { sandboxAvailable, sandboxed, fenceHint, SHELL } from './sandbox.mjs';
 import { prepareLooks } from './proclook.mjs';
 import { outsideFence, headOf, recordCheck, testRunOutside } from './outside.mjs';
+import { netProxyPort, proxyEnv } from './net-proxy.mjs';
 
 // The lines of a test run with its passing tests folded into one line (squeeze: a model on another
 // machine, 3 Oct 2026): node --test writes TAP when its output is not a terminal, five lines a passing
@@ -54,7 +55,12 @@ let commands = 0;
 const COMMAND_MARK = 'AGENTIC_COMMAND';
 // look: the stand-ins for the ps and top a fenced command names (looksFor, proclook.mjs), first on its PATH; removed when
 // the command's shell has gone.
-export function startShell(command, { cwd, sandbox = {}, look = null } = {}) {
+// The proxy's port for a command that runs inside the fence (net-proxy.mjs), started on first use; null outside it.
+export async function proxyFor(sandbox) {
+  return sandbox !== false && sandboxAvailable() && !sandbox?.open ? netProxyPort() : null;
+}
+
+export function startShell(command, { cwd, sandbox = {}, look = null, proxy = null } = {}) {
   const mark = `${process.pid}-${++commands}`;
   // A command the model runs gets no keys (18 Nov 2026, the audit: every command had the whole environment, the
   // Claude and service keys included, and "echo $ANTHROPIC_API_KEY" put one in the conversation). One you type
@@ -74,10 +80,12 @@ export function startShell(command, { cwd, sandbox = {}, look = null } = {}) {
   }
   const fenced = sandbox !== false && sandboxAvailable();
   if (fenced && look) env.PATH = `${look.path}:${env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin'}`;
+  // The sites on the list, through this Mac's proxy (net-proxy.mjs); the fence opens its one port and nothing else.
+  if (fenced && proxy) Object.assign(env, proxyEnv(proxy));
   // The full check run with no sandbox at all (Bypass since 7 Dec 2026, or one you typed): its pass is kept as above.
   const before = sandbox === false && testRunOutside(command, cwd)?.check ? headOf(cwd) : null;
   const child = fenced
-    ? spawn(...sandboxed(command, cwd, sandbox), { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env })
+    ? spawn(...sandboxed(command, cwd, { ...(sandbox || {}), ...(proxy ? { proxy } : {}) }), { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env })
     : spawn(command, { cwd, shell: SHELL, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env });
   if (before?.clean) child.once('close', (code) => { const after = headOf(cwd); if (code === 0 && after?.clean && after.sha === before.sha) recordCheck(after); });
   if (look) { child.once('close', look.done); child.once('error', look.done); }
@@ -142,9 +150,10 @@ export function keepEnds(keep = OUT_KEEP) {
 
 export async function runCommand(command, { cwd, timeoutMs = 120_000, maxLines = 60, signal, sandbox = {}, squeeze = false } = {}) {
   const look = await looksFor(command, sandbox);
+  const proxy = await proxyFor(sandbox);
   return new Promise((resolve) => {
     const started = Date.now();
-    const { child, fenced, mark } = startShell(command, { cwd, sandbox, look });
+    const { child, fenced, mark } = startShell(command, { cwd, sandbox, look, proxy });
     let timedOut = false;
     let done = false;
     let force = null;

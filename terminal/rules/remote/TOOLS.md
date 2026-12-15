@@ -24,7 +24,7 @@ The lines under **MCP tools** join them only while an MCP server is on (/mcp).
 ## Web tools
 
 - To read a web page, call WebFetch with its address: it is one of your tools. It returns the page as text and keeps it a quarter of an hour, so find and offset read more of it without fetching it again.
-- Commands reach the internet only in Bypass permissions. Outside it a plain curl or wget of a page runs as WebFetch, and anything else is refused: use WebFetch.
+- Commands reach only the sites on the sandbox's list (package registries, code hosts) outside Bypass permissions. A plain curl or wget of a page runs as WebFetch; for any other page use WebFetch.
 
 ## MCP tools
 

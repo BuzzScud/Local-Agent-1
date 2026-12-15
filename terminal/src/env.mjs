@@ -80,6 +80,7 @@ export const SWITCHES = {
   AGENTIC_MEMORY_LINE: { for: 'tests', about: 'off: no memory line on the screen.' },
   AGENTIC_MEMORY_SAVE: { for: 'you', about: 'on|off: saving to the memory.' },
   AGENTIC_MODEL_AT_START: { for: 'you', about: 'on: the model on this Mac loads as the window opens.' },
+  AGENTIC_NET_PROXY: { for: 'you', about: 'off: no proxy for the sites on the sandbox\'s list (commands reach no site at all).' },
   AGENTIC_NEWS: { for: 'tests', about: 'off: no What\'s new on the start page.' },
   AGENTIC_NO_MEMORY: { for: 'you', about: '1: no memory at all.' },
   AGENTIC_NO_OPEN: { for: 'tests', about: 'Nothing is opened in a browser or app.' },

@@ -260,7 +260,7 @@ export class StepPart {
     if (call.name === 'Read' && !this.canSee && this.visionOn && needsSight(this.cwd, args)) { try { await this.visionOn(); } catch { /* Read says why it cannot see */ } }
     if ((call.name === 'Screen' || (call.name === 'Browser' && args.action === 'shot')) && !this.canSee && this.visionOn) { try { await this.visionOn(); } catch { /* the picture goes with a line saying it cannot be seen */ } }
     // checks: the lsp helper also checks JSX, TypeScript and a page's scripts before an edit lands.
-    const env = { cwd: this.cwd, home: this.home, jobs: this.jobs, app: this.isHelper ? null : this.app ?? null, rulesSet: this.rulesSetUsed ?? 'local', notes: () => this.notesView(), rewrite: (abs) => this.readFiles.has(abs), agents: this.agentsOffered(), mcp: this.mcpOn(), permissionsNow: () => ({ mode: this.mode, rules: this.savedRules(), session: this.allowedPrefixes, self: this.selfOn(), own: this.ownOn() }), signal, maxResultChars: this.maxResultChars, bash: this.bash, read: this.model?.harness?.read, canSee: Boolean(this.canSee), onScreenSetup: () => this.emit('screen-setup', {}), web: { search: this.web?.search, key: () => searchKey(this.web?.search) }, request: this.turn?.request ?? '', searches: this.turn?.searches ?? [], blocked: this.hook('blocked'), workFolder: this.turn?.workFolder ?? null, checks: this.helpers.has('lsp'), setTodos: (t) => { this.todos = t; this.emit('todos', t); }, todos: () => this.todos, outsideOk: (name, abs) => this.mode === 'bypass' || this.desktopOpen(name, abs) };
+    const env = { cwd: this.cwd, home: this.home, jobs: this.jobs, app: this.isHelper ? null : this.app ?? null, rulesSet: this.rulesSetUsed ?? 'local', notes: () => this.notesView(), rewrite: (abs) => this.readFiles.has(abs), agents: this.agentsOffered(), mcp: this.mcpOn(), permissionsNow: () => ({ mode: this.mode, rules: this.savedRules(), session: this.allowedPrefixes, self: this.selfOn(), own: this.ownOn() }), signal, maxResultChars: this.maxResultChars, bash: this.bash, read: this.model?.harness?.read, canSee: Boolean(this.canSee), onScreenSetup: () => this.emit('screen-setup', {}), web: { search: this.web?.search, key: () => searchKey(this.web?.search) }, request: this.turn?.request ?? '', searches: this.turn?.searches ?? [], blocked: this.hook('blocked'), workFolder: this.turn?.workFolder ?? null, checks: this.helpers.has('lsp'), setTodos: (t) => { this.todos = t; this.emit('todos', t); }, todos: () => this.todos, outsideOk: (name, abs) => this.mode === 'bypass' || this.desktopOpen(name, abs), askOutside: this.outsideAsker(signal) };
     // A new file goes to the Desktop unless the request says where (tools.mjs desktopDefault); a new code
     // file at the top of a code project is asked about once a message. AGENTIC_DESKTOP_DEFAULT=off: as before (the tests).
     // The page the request names, not read yet (Look before answering; 5 Oct 2026: asked to scrape a link, Qwen3.6
@@ -654,6 +654,20 @@ export class StepPart {
   // The model's own tools (tools.mjs MODEL_TOOL_DEFS): what the app did for it before its
   // first step, now when it asks. Rename and TestFirst change files, so plan mode refuses them
   // (as it refuses Edit); each change they make still asks as your mode says.
+  // A command the fence turned away: may it run once outside the sandbox? One question, as a permission question with the
+  // reason on its own line; never in Plan or Don't ask, never inside a helper, and only where someone can answer.
+  // → a function (command, why) → true for a yes, or null where nobody is asked.
+  outsideAsker(signal) {
+    if (this.isHelper || typeof this.ask !== 'function' || this.mode === 'plan' || this.mode === DONT_ASK) return null;
+    return async (command, why) => {
+      const id = `outside_${Date.now()}`;
+      const shown = { label: 'Bash', arg: String(command).slice(0, 200) };
+      this.emit('tool-ask', { id, name: 'Bash', ...shown });
+      const answer = await this.ask({ id, name: 'Bash', args: { command }, prepared: {}, ...shown, once: true, outside: `Blocked: ${why}. Run it once outside the sandbox?` });
+      return !signal?.aborted && (answer?.choice === 'yes' || answer?.choice === 'always');
+    };
+  }
+
   async runModelTool(name, args, shown, id, signal) {
     const seen = (view, error = false) => this.emit('tool', { id, name, ...shown, view, error });
     const d = decide(name, args, { mode: this.mode });

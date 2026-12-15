@@ -338,7 +338,7 @@ test('the second round (2 Oct): CONTEXT, PERMISSIONS, DEBUGGING, RECOVERY and SE
   const p = systemPrompt({ cwd: proj, git: 'g', set: 'remote' });
   for (const g of ['CONTEXT', 'PERMISSIONS', 'DEBUGGING', 'RECOVERY', 'SECURITY']) expect(p).toContain(`- RULES/${g}.md: `);
   expect(p).toContain('- RULES/DEBUGGING.md: when the cause of a problem is not known yet');
-  expect(harnessOf().how).toContain('Commands here have no internet: use the packages already installed.');
+  expect(harnessOf().how).toContain("Commands here reach only the package registries and code hosts on the sandbox's list (npm, PyPI, GitHub and the like); other sites are refused.");
   expect(harnessOf().how).toContain("read a neighbouring file for its naming, formatting, comment density and how it handles errors");
   const read = (g) => readFileSync(join(SOURCE, 'remote', `${g}.md`), 'utf8');
   expect(PF.sectionOf(read('TESTING'), 'Prove the claim')).toContain('not "should work"');

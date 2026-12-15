@@ -2969,3 +2969,16 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
   (was app/), `repo.mjs` (findRepo, isAppCode, from app/update.mjs). The old files give the names on, so no import
   changed. The test holds three rules: shared/ imports nothing of the app; the agent never imports app/, window/ or web/;
   the tools never import the agent or the screen (the browser tool may take Chrome's finder from flows/layoutcheck.mjs).
+- **The sandbox: sites on a list, and once outside** (`terminal/src/tools/net-proxy.mjs`, `tools/sandbox.mjs`
+  `fenceBlocked`, agent-step.mjs `outsideAsker`, the Bash tool in agent/tools.mjs; 14 Dec 2026, the owner's pick in the
+  core rebuild). Outside Bypass a command reached no site and anything the fence turned away needed Bypass, which opens
+  everything. Now a proxy on 127.0.0.1 (a free port, started the first time a fenced command runs; `AGENTIC_NET_PROXY=off`
+  for none) takes a fenced command's requests through `HTTP_PROXY`/`HTTPS_PROXY` (`proxyEnv`; nothing local goes through
+  it) and lets through only the sites on the list (`NET_DEFAULT`: npm, PyPI, GitHub, crates, Go, RubyGems, bun; and
+  settings.json `netAllow`, `/permissions net add|remove <site>`); a name under a listed one counts, an address never.
+  The fence opens that one port (`sandboxed` `proxy` → the profile's `local`) and nothing else, so a tool that ignores
+  proxy settings still reaches nothing. Any other site gets a 403 that names `/permissions net add`. A command the fence
+  turned away (`fenceBlocked`: a file, a program, a server, the internet; not ps or top, not ssh or signing) gets one
+  question with the reason ("Run it once outside the sandbox?", the ask card's `outside` line) and, after a yes, runs
+  once with no sandbox (`view.outside`); never in Plan or Don't ask, never in a helper, never with nobody there.
+  The remote rules (PERMISSIONS, HARNESS, TOOLS) say so. `terminal/test/net-proxy.test.mjs`, `fence-outside.test.mjs`.
