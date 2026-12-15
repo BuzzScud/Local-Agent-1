@@ -13,26 +13,13 @@
 import { spawn } from 'node:child_process';
 import { existsSync, statSync, lstatSync, readFileSync, writeFileSync, unlinkSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
+import { isAppCode, findRepo } from '../shared/repo.mjs';
+export { isAppCode, findRepo };
 
 const EVERY_MS = 20_000;
 const FETCH_EVERY_MS = 5 * 60_000;
 const FETCH_FIRST_MS = 30_000;
 
-// The files a rebuild picks up: the same list the launcher checks (agentic-coder-launcher.sh
-// app_code_between), so the badge and the rebuild agree. The package files; the files under evals/ that
-// are part of the app: the test record, the list of tests the Arena and /test know (a new test is there
-// only once the app is rebuilt), the test prompts (models/index.mjs) and the arena's own files the hub's
-// Test builder runs (models/evals/battle/*.mjs, not its sets); and the code under terminal/src,
-// terminal/rules and models, with the text files the app reads in (a font, the Swift media helper, the
-// MLX server script), not tests, results or READMEs.
-export function isAppCode(path) {
-  if (/^(package\.json|bun\.lock|bunfig\.toml)$/.test(path) || path.startsWith('patches/')) return true;
-  if (/^models\/evals\/(record|run-tests|prompts)\.mjs$/.test(path) || /^models\/evals\/battle\/[^/]+\.mjs$/.test(path)) return true;
-  if (!/^(terminal\/src|terminal\/rules|models)\//.test(path)) return false;
-  if (/(^|\/)(node_modules|results|evals|test)\//.test(path)) return false;
-  if (/(^|\/)README\.md$/.test(path)) return false;
-  return /\.(mjs|js|jsx|json|md|html|txt|swift|py)$/.test(path);
-}
 
 // Every git call runs without a terminal: in its own session, so neither git
 // nor ssh can open /dev/tty to ask for a password or a host key (a prompt fails
@@ -64,12 +51,6 @@ const git = async (repo, args) => { const r = await runGit(repo, args); return r
 const rev = (repo, ref) => git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
 const changed = async (repo, from, to) => ((await git(repo, ['diff', '--name-only', `${from}..${to}`])) ?? '').split('\n').filter(isAppCode);
 
-// Where Agentic Coder's code lives: the launcher passes AGENTIC_REPO; run from the
-// source (bun run start), it is the repo this file sits in.
-export function findRepo() {
-  const tries = [process.env.AGENTIC_REPO, join(import.meta.dir, '..', '..', '..')].filter(Boolean);
-  return tries.find((d) => { try { return statSync(join(d, 'terminal', 'src', 'cli.jsx')).isFile(); } catch { return false; } }) ?? null;
-}
 
 // When the running code was built: the app file's time at start (another
 // `coding` may replace the file later), or now when run from the source.

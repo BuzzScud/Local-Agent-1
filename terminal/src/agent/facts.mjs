@@ -14,6 +14,8 @@ import { join, dirname, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { memoryFile } from './memory.mjs';
 import { noted } from '../quiet.mjs';
+import { looksSecret } from '../shared/secrets.mjs';
+export { looksSecret };
 
 // you: how the user likes to work · project: where things are, commands that
 // work · worked / failed: what a check proved · mistake: what Agentic Coder did
@@ -61,14 +63,6 @@ const norm = normText;
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 // A key, a token or a password is never saved.
-const SECRETS = [
-  /\b(api[_-]?key|secret|passw(or)?d|passphrase|token|bearer)\b\s*(is|[:=])\s*\S{6,}/i,
-  /\b(ghp_|gho_|github_pat_|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{12,}|xox[abprs]-|AIza[0-9A-Za-z_-]{20,})/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\b[A-Fa-f0-9]{40,}\b/,
-  /\b[A-Za-z0-9+/]{48,}={0,2}(?![A-Za-z0-9+/])/,
-];
-export const looksSecret = (text) => SECRETS.some((re) => re.test(String(text)));
 
 // A note that only says what happened ("Created notes.html on the Desktop…")
 // rather than how to work. Sent along, it told the model a page it was asked

@@ -17,7 +17,7 @@ import { EventEmitter } from 'node:events';
 import { appendFileSync, mkdirSync, statSync, renameSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-import { catalogOf, fingerprint, saysOf } from '../agent/mcp.mjs';
+import { catalogOf, fingerprint, saysOf } from '../shared/mcp-names.mjs';
 import { SANDBOX_EXEC, sandboxProfile, sandboxAvailable } from './sandbox.mjs';
 import { preparedImage } from './media.mjs';
 import { discoveryFetch } from './mcp-discovery.mjs';

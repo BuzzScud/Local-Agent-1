@@ -17,7 +17,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import { splitCommand } from '../agent/command-words.mjs';
+import { splitCommand } from '../shared/command-words.mjs';
 
 // The word anywhere, so `timeout 20 ssh …` and `sh -c 'ssh …'` count too; a grep for the word costs one
 // quick look at the agent at most, and a hint only answers ssh's own messages.

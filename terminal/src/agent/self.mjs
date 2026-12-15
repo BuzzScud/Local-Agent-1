@@ -7,7 +7,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
-import { findRepo, isAppCode } from '../app/update.mjs';
+import { findRepo, isAppCode } from '../shared/repo.mjs';
 
 export const KEEP_DAYS = 14;
 // What a resumed conversation is told after the App tool's restart (app/app-self.mjs), its first message, from the app.

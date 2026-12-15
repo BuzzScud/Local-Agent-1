@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { walk, skipName, byPath } from './fs.mjs';
 import { outline } from './outline.mjs';
 import { HOME } from '../../../models/index.mjs';
-import { readLadder, fitLines } from '../agent/ladder.mjs';
+import { readLadder, fitLines } from '../shared/ladder.mjs';
 import { noted } from '../quiet.mjs';
 
 export const CODE_FILE = /\.(m?[jt]sx?|cjs|mts|cts|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|vue|svelte)$/i;

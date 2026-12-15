@@ -11,6 +11,8 @@ import { homedir } from 'node:os';
 import { memoryDirs, readFacts, markUsed, namesMissingFile, fileNames, filesIn, looksLikeEvent, countDay, noteDay } from './facts.mjs';
 import { choose } from './search.mjs';
 import { noted } from '../quiet.mjs';
+import { wordsOf, STOP } from '../shared/words.mjs';
+export { wordsOf };
 
 // At most this many facts travel with a request (3 until 1 Oct 2026, the user's pick "keep more notes"). How
 // close a fact must be (the embedder's cut and margin) decides first, so most requests still bring one.
@@ -52,17 +54,6 @@ async function vectorsFor(dir, facts, embedder, signal) {
 const wording = (f) => `${f.text}${f.steps?.length ? ` ${f.steps.join('. ')}` : ''}`;
 const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
 
-const STOP = new Set('a an the and or of to in on at for with from by is are was were be it its this that these those i me my we our you your do does did can could should would will what where when why how which who not no so as if then than there here have has had one only each every all any some more most such also into out up down over under again very just about before after'.split(' '));
-export function wordsOf(text) {
-  const out = [];
-  // Words in any language (the audit, 18 Nov 2026: a-z only, so a fact in another language shared no word with anything).
-  for (let w of String(text).normalize('NFKC').toLowerCase().replace(/z-index/g, 'zindex').match(/[\p{L}\p{N}][\p{L}\p{N}_+#-]*/gu) ?? []) {
-    w = w.replace(/^[-_]+|[-_]+$/g, '');
-    if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
-    if (w.length > 1 && !STOP.has(w)) out.push(w);
-  }
-  return out;
-}
 // By words: a rare word shared with the request counts for more than a
 // common one, and one shared word is never enough: a fact comes back when
 // it shares two words or more that together weigh more than one word found

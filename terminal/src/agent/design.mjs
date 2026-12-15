@@ -36,7 +36,7 @@
 //                 studio.mjs, which take the example card's place) win over it
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve, sep, relative, isAbsolute } from 'node:path';
-import { findPrivateDir } from '../app/docs-dir.mjs';
+import { findPrivateDir } from '../shared/docs-dir.mjs';
 import { instructionHome } from './instructions.mjs';
 import { noted } from '../quiet.mjs';
 

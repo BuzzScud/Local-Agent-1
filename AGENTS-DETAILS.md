@@ -2963,3 +2963,9 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
   number and the rate (`learn`). `terminal/test/ledger.test.mjs` fails if a part writes the count itself.
   `terminal/test/agent-parts.test.mjs` lists the 13 fields more than one part writes (busy, carried, the per-message
   lines, the cut Write, the plan…) with why; a new field written from a second part fails it until it is listed.
+- **The inner layers** (`terminal/src/shared/`, `terminal/test/layers.test.mjs`): what two layers both need lives in
+  `shared/` and imports nothing of the app: `words.mjs` (wordsOf, from recall.mjs), `secrets.mjs` (looksSecret,
+  holdsSecret), `search.mjs`, `command-words.mjs`, `ladder.mjs`, `mcp-names.mjs` (was agent/mcp.mjs), `docs-dir.mjs`
+  (was app/), `repo.mjs` (findRepo, isAppCode, from app/update.mjs). The old files give the names on, so no import
+  changed. The test holds three rules: shared/ imports nothing of the app; the agent never imports app/, window/ or web/;
+  the tools never import the agent or the screen (the browser tool may take Chrome's finder from flows/layoutcheck.mjs).

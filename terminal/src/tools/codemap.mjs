@@ -19,8 +19,8 @@ import { skipName, byPath } from './fs.mjs';
 import { outline } from './outline.mjs';
 import { CODE_FILE, SET_ASIDE } from './repomap.mjs';
 import { HOME } from '../../../models/index.mjs';
-import { holdsSecret } from '../agent/claude-notes.mjs';
-import { splitPart, PART_CHARS, MAP_FILE } from '../agent/ladder.mjs';
+import { holdsSecret } from '../shared/secrets.mjs';
+import { splitPart, PART_CHARS, MAP_FILE } from '../shared/ladder.mjs';
 
 export const MAP_DIR = join('docs', 'map');
 const FILES_PER_FOLDER = 5; // labelled; the others are named

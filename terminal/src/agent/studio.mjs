@@ -30,7 +30,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep, relative, isAbsolute, dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { findPrivateDir, mainFolder } from '../app/docs-dir.mjs';
+import { findPrivateDir, mainFolder } from '../shared/docs-dir.mjs';
 import { askedThing, fitScore, kindHits, plainScore, scoreCard } from './design.mjs';
 import { libraryFiles, libraryStamp, libraryDir, readLooks, askedLook, lookTheme, lookCard } from './library.mjs';
 import { layoutCheck, findChrome } from '../flows/layoutcheck.mjs';

@@ -16,7 +16,8 @@ import { createHash } from 'node:crypto';
 import { join, basename, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { HOME } from '../../../models/index.mjs';
-import { looksSecret } from './facts.mjs';
+import { holdsSecret } from '../shared/secrets.mjs';
+export { holdsSecret };
 import { wordsOf } from './recall.mjs';
 import { choose } from './search.mjs';
 import { packDir, sameProject } from './claude-pack.mjs';
@@ -149,8 +150,6 @@ export function leftOut(note) {
 
 // A line that holds a secret or a way in. Counting words a model reads
 // ("32,000 tokens", "tokens a second") is not one.
-const HOLDS = /\b(passw(or)?ds?|passcodes?|passphrase|credentials?|api[ _-]?keys?|keychain|bearer|private key|shared secret|secrets?\b(?! scan))|(^|[\s\/`'"(])\.env\b|\b(ssh|scp|sftp)\s+\S|\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)\d{1,3}(?:\.\d{1,3}){3}\b|\b(access|auth|session|refresh|local|desk)[ _-]?tokens?\b|\btokens?\s*(is|[:=])\s*\S/i;
-export const holdsSecret = (line) => looksSecret(line) || HOLDS.test(line);
 
 // The note in pieces: its paragraphs and bullets, without the lines that
 // hold a secret.

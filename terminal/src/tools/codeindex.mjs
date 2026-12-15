@@ -18,7 +18,7 @@ import { byPath } from './fs.mjs';
 import { outline } from './outline.mjs';
 import { codeFiles, pruneMapsOnce, touchMap } from './repomap.mjs';
 import { HOME } from '../../../models/index.mjs';
-import { Words, terms, WORD_TOP } from '../agent/search.mjs';
+import { Words, terms, WORD_TOP } from '../shared/search.mjs';
 import { noted } from '../quiet.mjs';
 
 // How close a part must be to come along: the best one at least CUT, the
