@@ -147,6 +147,27 @@ test('the line: one run a person, two at once, and nobody\'s second run starts b
   expect(q.snapshot().running.map((r) => r.id).sort()).toEqual(['a2', 'c1']);
 });
 
+test('the line knows the wait: eta plays the line forward at a typical run length', () => {
+  let t = 1_000_000;
+  const q = new FairQueue({ limits: () => ({ perUser: 1, total: 2 }), now: () => t });
+  const started = [];
+  const add = (id, user) => q.add({ id, user, start: () => started.push(id) });
+  expect(add('a1', 'ann')).toBe(0);
+  expect(add('b1', 'bob')).toBe(0);
+  expect(add('c1', 'cy')).toBe(1);
+  expect(add('a2', 'ann')).toBe(2);
+  const T = 600; // a typical run of ten minutes
+  expect(q.eta('a1', T)).toBe(0); // running now: no wait
+  expect(q.eta('zz', T)).toBe(0); // not in the line
+  expect(q.eta('c1', T)).toBe(600); // the first of the two running finishes, then cy's first
+  expect(q.eta('a2', T)).toBe(1200); // then the other slot: ann's second after everyone else's first
+  expect(q.eta('c1', 120)).toBe(120); // the estimate follows the typical length given
+  t += 300_000; // the two running have each gone five minutes
+  expect(q.eta('c1', T)).toBe(300); // what is left of the running, then cy's turn
+  expect(q.eta('a2', T)).toBe(600); // two slots open before ann may start: cy's first, then ann's second
+  expect(started).toEqual(['a1', 'b1']); // only the two that fitted at add: the estimate never starts anything
+});
+
 // ---- accounts ---------------------------------------------------------------------------------
 
 test('sign-in: twenty wrong tries from one address lock it whatever the names; four password checks at once at most; only the last minute\'s tries are kept', async () => {

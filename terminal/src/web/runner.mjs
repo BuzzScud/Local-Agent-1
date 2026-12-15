@@ -91,7 +91,16 @@ export class Runner {
   stateOf(chatId) {
     const l = this.live.get(chatId);
     if (!l) return null;
-    return { run: l.run, state: l.state, place: l.state === 'waiting' ? this.queue.place(l.run) : 0, asking: [...l.asks.keys()], model: l.model, laguna: l.laguna };
+    return { run: l.run, state: l.state, place: l.state === 'waiting' ? this.queue.place(l.run) : 0, eta: l.state === 'waiting' ? this.queue.eta(l.run, this.typicalSecs()) : 0, asking: [...l.asks.keys()], model: l.model, laguna: l.laguna };
+  }
+  // The typical length of recent finished runs, in seconds — the one number the wait estimate uses
+  // (7 minutes until there is history of its own).
+  typicalSecs() {
+    try {
+      const r = this.db.query('select avg(ended - started) as avg from (select started, ended from runs where status = ?1 and started is not null and ended is not null and ended > started order by ended desc limit 20)').get('done');
+      const v = Number(r?.avg);
+      return v > 0 ? Math.round(v / 1000) : 420;
+    } catch { return 420; }
   }
 
   // ---- how big a message's reading is ----
@@ -185,7 +194,7 @@ export class Runner {
     const now = Date.now();
     this.db.query('insert into runs (id, chat, user, model, service, status, queued, laguna) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').run(run, chat.id, chat.user, model, st.id, 'waiting', now, laguna ? 1 : 0);
     const place = this.queue.add({ id: run, user: chat.user, start: () => this.start(user, chat, run) });
-    if (place > 0) this.append(chat, { t: 'run', run, state: 'waiting', place });
+    if (place > 0) this.append(chat, { t: 'run', run, state: 'waiting', place, eta: this.queue.eta(run, this.typicalSecs()) });
     return { ok: true, run, place };
   }
 

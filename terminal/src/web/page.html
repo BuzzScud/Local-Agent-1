@@ -423,6 +423,8 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const fmtN = (n) => (Number.isInteger(n) ? n.toLocaleString('en-US') : Number(n).toLocaleString('en-US', { maximumFractionDigits: 10 }));
 const ago = (t) => { if (!t) return '—'; const m = (Date.now() - t) / 60000; return m < 1 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const bytes = (b) => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 102.4) / 10} KB` : `${Math.round(b / 104857.6) / 10} MB`);
+// The wait estimate in words: an estimate, never a promise.
+const fmtWait = (s) => (s > 0 ? (s < 60 ? `about ${Math.max(1, Math.round(s))} sec` : s < 600 ? `about ${Math.round(s / 60)} min` : `about ${Math.round(s / 60)} min or more`) : 'your turn is next');
 
 async function api(path, { method = 'GET', body, raw } = {}) {
   const res = await fetch(path, { method, headers: body !== undefined && !raw ? { 'content-type': 'application/json' } : {}, body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined), credentials: 'same-origin' });
@@ -620,7 +622,7 @@ async function loadChats(openLast) {
 function renderChats() {
   $('#chats-h').textContent = S.viewingUser ? `${S.viewingUser}'s chats` : 'Chats';
   $('#newchat').hidden = Boolean(S.viewingUser);
-  $('#chats').innerHTML = S.chats.map((c) => `<button type="button" data-c="${esc(c.id)}" class="${S.chat?.id === c.id ? 'on' : ''}">${S.viewingUser ? '' : `<span class="del" data-del="${esc(c.id)}" title="Delete this chat">×</span>`}<b>${esc(c.title)}</b><small>${c.live ? (c.live.state === 'waiting' ? `waiting · ${c.live.place} in line` : c.live.state === 'asking' ? 'asks you' : 'running') : ago(c.updated)}${c.model ? ` · ${esc(c.model)}` : ''}</small></button>`).join('') || `<div class="fine" style="padding:6px 10px">${S.viewingUser ? 'No chats.' : 'No chats yet.'}</div>`;
+  $('#chats').innerHTML = S.chats.map((c) => `<button type="button" data-c="${esc(c.id)}" class="${S.chat?.id === c.id ? 'on' : ''}">${S.viewingUser ? '' : `<span class="del" data-del="${esc(c.id)}" title="Delete this chat">×</span>`}<b>${esc(c.title)}</b><small>${c.live ? (c.live.state === 'waiting' ? `waiting · ${c.live.eta ? fmtWait(c.live.eta) : `${c.live.place} in line`}` : c.live.state === 'asking' ? 'asks you' : 'running') : ago(c.updated)}${c.model ? ` · ${esc(c.model)}` : ''}</small></button>`).join('') || `<div class="fine" style="padding:6px 10px">${S.viewingUser ? 'No chats.' : 'No chats yet.'}</div>`;
   $$('#chats [data-c]').forEach((b) => { b.onclick = (e) => { if (e.target.dataset.del) return; openChat(b.dataset.c); show('chat'); }; });
   $$('#chats [data-del]').forEach((x) => { x.onclick = (e) => { e.stopPropagation(); const c = S.chats.find((y) => y.id === x.dataset.del); modal('Delete this chat?', `<p>“${esc(c?.title)}” and its steps go for good. Files it made stay in your folder.</p>`, 'Delete', async () => { await api(`/api/chats/${x.dataset.del}`, { method: 'DELETE' }); if (S.chat?.id === x.dataset.del) newChat(); loadChats(); }, true); }; });
 }
@@ -647,7 +649,7 @@ async function openChat(id) {
     }
     if (S.events.some((x) => x.n === e.n)) return;
     S.events.push(e);
-    if (e.t === 'run') S.live = { ...(S.live ?? {}), run: e.run, state: e.state, place: e.place ?? 0, model: e.model ?? S.live?.model };
+    if (e.t === 'run') S.live = { ...(S.live ?? {}), run: e.run, state: e.state, place: e.place ?? 0, eta: e.eta ?? 0, model: e.model ?? S.live?.model };
     if (e.t === 'ask') S.live = { ...(S.live ?? { state: 'asking' }), asking: [...(S.live?.asking ?? []), e.id] };
     if (e.t === 'answered') S.live = S.live ? { ...S.live, asking: (S.live.asking ?? []).filter((x) => String(x) !== String(e.id)) } : S.live;
     if (e.t === 'end') { S.live = null; S.partial = ''; S.status = ''; loadChats(); }
@@ -698,7 +700,7 @@ function renderChat() {
     let sinceUserFinal = false;
     for (const e of S.events) {
       if (e.t === 'user') { sinceUserFinal = false; html += e.note ? `<div class="u" style="opacity:.8"><span class="fine" style="margin:0">note to the run · </span>${esc(e.text)}</div>` : `<div class="u">${esc(e.text)}</div>`; }
-      else if (e.t === 'run') html += e.state === 'waiting' ? `<div class="note">· Waiting for its turn (${e.place} in line)</div>` : `<div class="note">· Started on ${esc(e.model ?? '')}${e.laguna ? ' (the last resort, after your yes)' : ''}</div>`;
+      else if (e.t === 'run') html += e.state === 'waiting' ? `<div class="note">· Waiting for its turn (${e.place} in line${e.eta ? ` · ${fmtWait(e.eta)}` : ''})</div>` : `<div class="note">· Started on ${esc(e.model ?? '')}${e.laguna ? ' (the last resort, after your yes)' : ''}</div>`;
       else if (e.t === 'tool') html += stepHtml(e);
       else if (e.t === 'note') html += `<div class="note">· ${esc(e.text)}</div>`;
       else if (e.t === 'heard') html += `<div class="note">· It read your note: “${esc(e.text)}”</div>`;
@@ -711,7 +713,7 @@ function renderChat() {
       }
     }
     if (S.partial) html += `<div class="a partial">${md(S.partial)}</div>`;
-    if (S.live && S.live.state !== 'asking') html += `<div class="status live">${esc(S.status || (S.live.state === 'waiting' ? `Waiting for its turn · ${S.live.place || 1} in line` : 'Working…'))}</div>`;
+    if (S.live && S.live.state !== 'asking') html += `<div class="status live">${esc(S.status || (S.live.state === 'waiting' ? `Waiting for its turn · ${S.live.place || 1} in line${S.live.eta ? ` · ${fmtWait(S.live.eta)}` : ''}` : 'Working…'))}</div>`;
   }
   $('#msgs-in').innerHTML = html;
   $$('#msgs-in [data-ans]').forEach((b) => { b.onclick = async () => {
@@ -728,7 +730,7 @@ function renderChat() {
 function setQueue() {
   const c = $('#qchip');
   const l = S.live;
-  if (l?.state === 'waiting') { c.className = 'chip warn'; c.innerHTML = `<span class="dot warn"></span>${l.place || 1} in line`; }
+  if (l?.state === 'waiting') { c.className = 'chip warn'; c.innerHTML = `<span class="dot warn"></span>${l.eta ? esc(fmtWait(l.eta)) : `${l.place || 1} in line`}`; }
   else if (l?.state === 'asking') { c.className = 'chip warn'; c.innerHTML = '<span class="dot warn"></span>Waiting for your answer'; }
   else if (l) { c.className = 'chip good'; c.innerHTML = '<span class="dot ok"></span>Your turn: running'; }
   else { c.className = 'chip'; c.innerHTML = '<span class="dot ok"></span>No wait'; }
@@ -762,9 +764,9 @@ function renderSide() {
   const end = [...ev].reverse().find((e) => e.t === 'end');
   // What the runs wrote: their Write, Edit and Rename steps (and what an end says it changed).
   const files = [...new Set([...ev.filter((e) => e.t === 'tool' && !e.error && /^(Write|Edit|Rename)$/.test(e.label)).map((e) => String(e.arg ?? '').split(' ')[0]), ...ev.filter((e) => e.t === 'end').flatMap((e) => (e.files ?? []).map((f) => f.path ?? f))].filter(Boolean))];
-  side.innerHTML = `<h3>This chat</h3><dl class="kv"><dt>Status</dt><dd>${S.live ? esc({ waiting: `waiting · ${S.live.place || 1} in line`, running: 'running', asking: 'asks you', checking: 'starting' }[S.live.state] ?? S.live.state) : end ? esc(end.reason === 'done' ? 'done' : end.reason) : 'ready'}</dd><dt>Model</dt><dd>${esc(S.live?.model ?? picked()?.name ?? '')}</dd><dt>Steps</dt><dd>${steps.length}</dd><dt>Calculator calls</dt><dd>${steps.filter((e) => /calculat/i.test(e.label)).length}</dd><dt>Asked you</dt><dd>${ev.filter((e) => e.t === 'ask').length}</dd></dl>
+  side.innerHTML = `<h3>This chat</h3><dl class="kv"><dt>Status</dt><dd>${S.live ? esc({ waiting: `waiting · ${S.live.place || 1} in line${S.live.eta ? ` · ${fmtWait(S.live.eta)}` : ''}`, running: 'running', asking: 'asks you', checking: 'starting' }[S.live.state] ?? S.live.state) : end ? esc(end.reason === 'done' ? 'done' : end.reason) : 'ready'}</dd><dt>Model</dt><dd>${esc(S.live?.model ?? picked()?.name ?? '')}</dd><dt>Steps</dt><dd>${steps.length}</dd><dt>Calculator calls</dt><dd>${steps.filter((e) => /calculat/i.test(e.label)).length}</dd><dt>Asked you</dt><dd>${ev.filter((e) => e.t === 'ask').length}</dd></dl>
     ${isMac() ? `<h3>Files it changed</h3><ul class="flist">${files.map((f) => `<li><span>📄</span><button class="linkbtn" data-f="${esc(f)}" type="button">${esc(f)}</button></li>`).join('') || '<li><span class="fine" style="margin:0">none yet</span></li>'}</ul>` : ''}
-    <h3>Your place in line</h3><p class="fine" style="margin:0 0 14px">Runs take turns on your AI: one per person at a time, a few at once overall. Stop takes yours out of the line.</p>${RULES()}`;
+    <h3>Your place in line</h3><p class="fine" style="margin:0 0 14px">Runs take turns on your AI: one per person at a time, a few at once overall. Stop takes yours out of the line.</p>${S.live?.state === 'waiting' && S.live.eta ? `<p class="fine" style="margin:0 0 14px">About: ${esc(fmtWait(S.live.eta))} until this chat starts.</p>` : ''}${RULES()}`;
   $$('#cside [data-f]').forEach((b) => { b.onclick = () => { S.fileOpen = b.dataset.f; show('files'); }; });
 }
 

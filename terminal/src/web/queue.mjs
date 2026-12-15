@@ -62,6 +62,46 @@ export class FairQueue {
     return 0;
   }
 
+  // How long a run would wait before it starts, in seconds, if each run lasts `typical` seconds on
+  // average (0 when it is running now). Plays the line forward with that one number: runs going now
+  // finish in what is left of the typical length, then the next in line (the same order `place` uses)
+  // starts and runs the full length. An estimate, never a promise.
+  eta(id, typical) {
+    if (this.running.has(id)) return 0;
+    if (!this.waiting.some((w) => w.id === id)) return 0;
+    const { perUser, total } = this.limits();
+    const T = Math.max(30, Math.round(typical) || 420);
+    const now = this.now();
+    const running = [...this.running.values()].map((r) => ({ user: r.user, left: Math.max(1, T - (now - r.at) / 1000) }));
+    const pending = [...this.waiting];
+    const last = new Map(this.lastStart); // user → ms, the same units next/place sort by: a run that starts in the simulation gets now + secs
+    const countOf = (user) => running.filter((r) => r.left > 0 && r.user === user).length;
+    const key = (a, b) => (countOf(a.user) - countOf(b.user)) || ((last.get(a.user) ?? 0) - (last.get(b.user) ?? 0)) || (a.at - b.at);
+    let secs = 0;
+    for (;;) {
+      // Whoever a free place allows starts at this moment.
+      for (let go = true; go;) {
+        go = false;
+        if (running.filter((r) => r.left > 0).length >= total) break;
+        const next = pending.filter((w) => countOf(w.user) < perUser).sort(key)[0];
+        if (!next) break;
+        pending.splice(pending.indexOf(next), 1);
+        running.push({ user: next.user, left: T });
+        last.set(next.user, now + secs * 1000);
+        if (next.id === id) return Math.round(secs);
+        go = true;
+      }
+      if (!pending.length) return 0; // it left the line
+      // Time passes until the soonest run finishes.
+      const live = running.filter((r) => r.left > 0);
+      if (!live.length) return 0; // nothing going and nobody can start
+      let soonest = live[0];
+      for (const r of live) if (r.left < soonest.left) soonest = r;
+      secs += soonest.left;
+      soonest.left = 0;
+    }
+  }
+
   snapshot() {
     return {
       running: [...this.running].map(([id, r]) => ({ id, user: r.user, secs: Math.round((this.now() - r.at) / 1000) })),

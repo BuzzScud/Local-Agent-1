@@ -72,7 +72,15 @@ export function startWeb({ port = WEB_PORT, hosts = null, mode = null, env = pro
         for (const e of runner.events(chat, after)) send(e);
         send({ n: 0, t: 'state', state: runner.stateOf(chat.id) });
         unsub = runner.subscribe(chat.id, send);
-        ping = setInterval(() => { try { ctl.enqueue(enc.encode(': ping\n\n')); } catch { /* closed */ } }, 15_000);
+        // The ping every 15 s keeps the link alive; while the chat waits in the line it also carries
+        // the current state, so the wait estimate moves as runs ahead finish.
+        ping = setInterval(() => {
+          try {
+            ctl.enqueue(enc.encode(': ping\n\n'));
+            const st = runner.stateOf(chat.id);
+            if (st?.state === 'waiting') ctl.enqueue(enc.encode(`data: ${JSON.stringify({ n: 0, t: 'state', state: st })}\n\n`));
+          } catch { /* closed */ }
+        }, 15_000);
       },
       cancel() { unsub?.(); clearInterval(ping); },
     }), { headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
