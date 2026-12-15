@@ -721,6 +721,11 @@ if (opts.print) {
   // A promise that failed with nobody waiting for it ends a Bun program, and the window with it, its model left loaded
   // (the audit of 18 Nov 2026): written to <home>/logs/app-errors.log instead, and the window goes on.
   process.on('unhandledRejection', (e) => { import('./app/store.mjs').then((st) => st.logAppError('unhandled rejection', e)).catch(() => {}); });
+  // Raw keys from before the first draw (15 Dec 2026): Ink turns raw mode on only in an effect after its first frame is
+  // written, 70-90 ms later on a busy Mac, and keys typed in that gap went through the terminal's line mode: enter became
+  // "\n" and the whole line came as one chunk, which the prompt took as text with a new line in it, so the message was
+  // never sent (2 to 6 of every 40 quick starts under load). Raw from here, the keys wait unread until Ink reads them.
+  if (process.stdin.isTTY) { try { process.stdin.setRawMode(true); } catch { /* not a terminal that takes it */ } }
   const instance = render(<App opts={opts} win={win} onRestart={(a) => { restartArgs = a; }} />, { stdout: win, exitOnCtrlC: false, patchConsole: true, maxFps: 30, incrementalRendering: incremental });
   const bye = () => { try { instance.unmount(); } catch {} };
   process.on('SIGTERM', bye);
