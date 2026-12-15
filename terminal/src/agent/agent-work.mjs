@@ -6,11 +6,9 @@ import { sameStepNote, stepMeaning, stepSaid } from './questions.mjs';
 import { oldSteps, parseArgs } from './tools.mjs';
 import { isReadOnly } from './permissions.mjs';
 import { isHomeFolder } from './prompt.mjs';
-import { sortBug } from './rules.mjs';
 import { pickSkill, readSkills } from './prompt-files.mjs';
 import { mathIndex, sortMath } from './expertise.mjs';
-import { isSmallTalk, routeByRules } from '../flows/index.mjs';
-import { clarify } from '../flows/clarify.mjs';
+import { routeByRules } from '../flows/index.mjs';
 import { isFollowUp } from '../flows/words.mjs';
 import { isMemoryRequest } from './memory.mjs';
 import { IMAGE_TOKENS } from './images.mjs';
@@ -34,8 +32,9 @@ export class WorkPart {
     this.emit('turn-start', { started });
     // The model decides (way.mjs): no word rules pick a path for it, not even for a greeting.
     // Only the loop below runs.
-    const decides = this.way === 'model' || wake;
-    if (!decides && isSmallTalk(text)) { this.happened.small = true; return this.chat(text, started, signal); }
+    // The small-model pack (small-pack.mjs) runs only when the app decides; the loop below is every model's.
+    const decides = !this.packOn({ wake });
+    if (!decides && this.packChat(text)) { this.happened.small = true; return this.chat(text, started, signal); }
     // "update memory" / "remember that …": saved straight to the memory file, never a question about where,
     // whoever decides (9 Oct 2026, the owner's pick: qwen3-coder-next deciding answered "update memory"
     // twice with a find command written out and never run, and nothing was saved).
@@ -76,45 +75,26 @@ export class WorkPart {
     // the parts of a long imported rules file (AGENTS-DETAILS.md) that fit the request come with it (rememberRules)
     if (!wake) { try { this.rememberRules(text, turnStart); } catch { /* the rules' map is still there */ } }
     try { await this.remember(text, turnStart, signal); } catch (e) { if (signal?.aborted || e.name === 'AbortError') return stopNow('interrupted'); }
-    // An unclear request gets one question first (src/flows/clarify.mjs); the
-    // answer joins the conversation and travels with the request. (The model that
-    // decides asks with its own Ask tool, when it wants to.)
-    if (!decides && !follow && this.flows && this.mode !== 'plan' && !images?.length) {
-      try {
-        const c = await clarify(this.flowContext(signal), text);
-        if (c?.stop) return stopNow(c.stop);
-        if (c) {
-          this.messages.push({ role: 'assistant', content: c.question });
-          this.messages.push({ role: 'user', content: c.answer });
-          // The answer is the real request: it goes first, so the paths sort on it.
-          text = `${c.answer}\n\n(This answers the question "${c.question}" about the request: ${text})`;
-        }
-      } catch (e) {
-        if (signal?.aborted || e.name === 'AbortError') return stopNow('interrupted');
-        this.emit('note', { text: `Could not check the request first (${e.message}); starting anyway.`, tone: 'dim' });
-      }
+    // The small-model pack before the loop (small-pack.mjs): an unclear request asked about first.
+    if (!decides) {
+      const asked = await this.packAsk(text, { signal, images, follow });
+      if (asked.stop) return stopNow(asked.stop);
+      text = asked.text;
     }
     // A skill from SKILLS.md whose words the request uses (prompt-files.mjs): its steps go with
     // the request on both ways. On App the work goes step by step with them, not down a focused
     // path. Model way used to get only the list and had to Read the skill itself.
     let skill = null;
     if (!follow) { try { skill = pickSkill(text, readSkills(undefined, this.rulesSetUsed ?? this.rulesSet())); } catch {} }
-    // First the focused paths (rename / fix / change); the loop handles the rest.
-    // (The model that decides calls them itself: Rename and TestFirst.) A model on a service goes straight to step by
-    // step (28 Oct 2026): Ollama answers one request at a time, so the paths' tests, drafts and 8 tries ran one after
-    // another, 30 and 18 minutes on two of the owner's requests with Bonsai 2 9B, and none of the 16 tries passed.
-    // The other service models let the model decide, where these paths never ran.
-    this.carried = null;
-    if (!decides && !follow && this.flows && this.mode !== 'plan' && !images?.length && !skill && !this.model?.remote) {
-      const ended = await this.focusedPaths(text, started, signal);
-      if (ended) return ended;
-    }
-    // kindFor: what a /agents step is (agents-driver.mjs), so its words are not sorted again.
-    const kind = follow || decides ? undefined : this.kindFor ?? this.lastRoute?.kind ?? routeByRules(text)?.kind;
+    // Then the pack's focused paths and the request's kind (packPaths); the model that decides calls Rename and TestFirst itself.
+    let kind;
+    let bug = null;
+    if (!decides) {
+      const paths = await this.packPaths(text, { started, signal, images, follow, skill });
+      if (paths.ended) return paths.ended;
+      ({ kind, bug } = paths);
+    } else this.carried = null;
     this.sorted(kind, skill ? { skill: skill.name } : undefined); // no focused path ran (or none exists here): step by step
-    // A bug brings the steps for its kind (terminal/rules/bug-fixing.md). They
-    // go with this turn's requests to the model, not into the conversation.
-    const bug = kind === 'fix' ? sortBug(text) : null;
     // The user's own math notes (src/agent/expertise.mjs) come only when asked
     // for with /math, as Claude Code reads nothing beyond the project unasked.
     // Matching them to every request by its words sent ordinary requests
@@ -172,19 +152,8 @@ export class WorkPart {
       if (sent === 'interrupted') return stopNow('interrupted');
     }
     if (!decides) {
-      this.prefetchMap();
-      // With helpers on a smaller model, a question is searched by one first (agent.mjs handFirst): no reading ahead here.
-      // On hearth with sub agents on, by several side by side (sendHelpersFirst).
-      const handed = follow ? false : (await this.sendHelpersFirst(text, kind, signal)) || await this.handFirst(text, kind, signal);
-      if (handed === 'interrupted') return stopNow('interrupted');
-      if (handed) { /* its report is in the conversation */ } else if (kind === 'question' || (!kind && EXPLAIN.test(text))) await this.prefetch(text);
-      else if (!follow && kind !== 'rename') await this.prefetchRanked(text, signal);
-      // What the other helpers bring (helpers.mjs): the failing tests and the
-      // changes, the closest parts of long files by meaning, where names are used.
-      try { await this.bringHelpers(text, kind, signal); } catch (e) {
-        if (signal?.aborted || e.name === 'AbortError') return stopNow('interrupted');
-        this.emit('note', { text: `The helpers could not bring what they found (${e.message}); starting without it.`, tone: 'dim' });
-      }
+      // The small-model pack reads ahead for the model (small-pack.mjs packRead).
+      if (await this.packRead(text, kind, follow, signal) === 'interrupted') return stopNow('interrupted');
     }
     let verified = false;
     let doneUnchanged = false; // sent back once for saying done with nothing changed

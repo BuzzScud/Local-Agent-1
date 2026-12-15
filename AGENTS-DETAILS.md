@@ -2949,3 +2949,10 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
   `btwBeside`, `sideJobsThink`, `mcpFamily`), each answered as the core did by kind before, so nothing behaves
   differently. A new kind of server is an entry there. The transport (how a request goes and its stream is read) stays in
   client.mjs; hearth's sizes and windows themselves are models/runtime/remote.mjs's. `terminal/test/abilities.test.mjs`.
+- **The small-model pack** (`terminal/src/agent/small-pack.mjs` `packOn`, `packChat`, `packAsk`, `packPaths`,
+  `packRead`): what the app does around the model's steps when it decides (a greeting as chat, a question first, the
+  focused paths, the request's kind and bug steps, reading ahead) left work() for one part of its own; work() asks it
+  only when the app decides (`packOn`: not when the model decides, which the lean harness, Claude and hearth do, and not
+  for a job's wake), so the loop is the same for every model. The answer's checks (agent-answer.mjs, agent-checks.mjs)
+  are the pack's too, each switched by `hook()`, which is off for all of them on the lean harness. The order is as
+  before (the skill is picked after the question, on the request as answered). `terminal/test/small-pack.test.mjs`.

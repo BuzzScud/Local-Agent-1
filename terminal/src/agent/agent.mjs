@@ -56,6 +56,7 @@ import { WorkPart } from './agent-work.mjs';
 import { AnswerPart } from './agent-answer.mjs';
 import { NotesPart } from './agent-notes.mjs';
 import { StartPart } from './agent-start.mjs';
+import { SmallPackPart } from './small-pack.mjs';
 import { abilitiesOf, canOf } from './abilities.mjs';
 
 // Where the cleanup starts on hearth's API (cleanCap): its window (HEARTH_CTX: 65,536 from 7 Dec 2026, 131,072 again from
@@ -830,7 +831,7 @@ export class Agent extends EventEmitter {
 // The Agent's other methods are in the agent-*.mjs files beside this one, a part each (7 Oct 2026: this file
 // had grown to 5,221 lines, more than a model can read at once). They are put on Agent.prototype here, as
 // they were written (getters stay getters), so every this.x() and every test works as before.
-for (const part of [McpPart, MemoryPart, ReadPart, PagesPart, ChecksPart, RoomPart, StepPart, LostWritesPart, EditsPart, UndoPart, ModelPart, WorkPart, AnswerPart, NotesPart, StartPart, HelpersPart]) {
+for (const part of [McpPart, MemoryPart, ReadPart, PagesPart, ChecksPart, RoomPart, StepPart, LostWritesPart, EditsPart, UndoPart, ModelPart, WorkPart, AnswerPart, NotesPart, StartPart, HelpersPart, SmallPackPart]) {
   for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part.prototype))) {
     if (name === 'constructor') continue;
     if (Object.hasOwn(Agent.prototype, name)) throw new Error(`Agent.${name} is in two places`);
