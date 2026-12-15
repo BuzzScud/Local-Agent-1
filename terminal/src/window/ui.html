@@ -603,6 +603,7 @@ function connect() {
     else if (m.t === 'screen') { S.screen = m; if (!S.last) render(); }
     else if (m.t === 'exit') { S.gone = true; render(); }
     else if (typeof m.t === 'string' && m.t.startsWith('wbx-')) { window.WBHOST?.on(m); if (m.t === 'wbx-fs') window.placesFs?.(); }
+    else if (m.t === 'feed') { (S.feed ??= []).push(m.e); if (S.feed.length > 2000) S.feed.shift(); } // the agent's own events (agent/feed.mjs), kept for the page
     else if (m.t === 'error') console.error('bridge:', m.text);
   };
   ws.onopen = () => { S.down = false; S.tries = 0; downBar(); for (const m of S.held.splice(0)) ws.send(JSON.stringify(m)); ws.send(JSON.stringify({ t: 'focus', on: document.hasFocus() })); };

@@ -113,6 +113,9 @@ function parse(argv) {
     // --loop-events: one run of a loop (/loop). Its window starts it, reads what happens as JSON lines and
     // answers its questions (app/loop-run.mjs); the message comes in AGENTIC_LOOP_SPEC.
     else if (a === '--loop-events') { o.loopEvents = true; o.print = true; }
+    // --events: coding -p with the agent's event feed on stdout, one versioned JSON line per event (agent/feed.mjs);
+    // the answer and the app's lines go to stderr. Its questions follow --mode, as coding -p's do.
+    else if (a === '--events') { o.events = true; o.print = true; }
     else rest.push(a);
   }
   // settings.json "startFolder" (~/Desktop), else here; --folder wins. Only where a start picks its folder:
@@ -562,8 +565,9 @@ if (opts.print) {
       ...(asked ? { mode: asked } : {}),
       ...(loop ? { mode: loop.mode, askUser: loop.io.ask, more: loop.io.more, steering: loop.io.steering, signal: loop.io.signal, keepProgress: true, testsFirst: loop.testsFirst, maxSteps: loop.steps, rewind: loop.rewind, resume: loop.resume } : {}),
       helperJobs,
+      ...(opts.events && !loop ? { feed: (line) => process.stdout.write(`${line}\n`) } : {}),
       // What the app read for it before its first step (the project map, the files a question names) ends " [app]".
-      onEvent: loop ? loop.io.event : (type, ev) => { if (type === 'answer') { if (!printed) process.stdout.write(`${String(ev.text ?? '').trim()}\n`); printed = true; return; } if (type === 'tool') process.stderr.write(`${ev.error ? '✗' : '⏺'} ${ev.label}(${ev.arg})${ev.given ? ' [app]' : ''}\n`); if (type === 'note') process.stderr.write(`· ${ev.text}\n`); if (type === 'queued' && ev?.why) process.stderr.write(`· in hearth's line: ${ev.why}${ev.ahead ? ` (${ev.ahead} ahead)` : ''}\n`); if (type === 'busy' && ev?.task) process.stderr.write(`· ${ev.task}\n`); },
+      onEvent: loop ? loop.io.event : (type, ev) => { if (type === 'answer') { if (!printed) (opts.events ? process.stderr : process.stdout).write(`${String(ev.text ?? '').trim()}\n`); printed = true; return; } if (type === 'tool') process.stderr.write(`${ev.error ? '✗' : '⏺'} ${ev.label}(${ev.arg})${ev.given ? ' [app]' : ''}\n`); if (type === 'note') process.stderr.write(`· ${ev.text}\n`); if (type === 'queued' && ev?.why) process.stderr.write(`· in hearth's line: ${ev.why}${ev.ahead ? ` (${ev.ahead} ahead)` : ''}\n`); if (type === 'busy' && ev?.task) process.stderr.write(`· ${ev.task}\n`); },
     });
     // AGENTIC_TRANSCRIPT=<file>: the whole conversation and every step, for a measurement that scores a run
     // (models/evals/tools/follow-through-replay.mjs). Nothing is written without it.

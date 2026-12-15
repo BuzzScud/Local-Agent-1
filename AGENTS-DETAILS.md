@@ -2982,3 +2982,10 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
   question with the reason ("Run it once outside the sandbox?", the ask card's `outside` line) and, after a yes, runs
   once with no sandbox (`view.outside`); never in Plan or Don't ask, never in a helper, never with nobody there.
   The remote rules (PERMISSIONS, HARNESS, TOOLS) say so. `terminal/test/net-proxy.test.mjs`, `fence-outside.test.mjs`.
+- **The agent's event feed** (`terminal/src/agent/feed.mjs` `FEED_TYPES`, `feedLine`, `attachFeed`, `readFeedLine`):
+  every event the Agent emits as one versioned JSON line (`{ v: 1, t, at, … }`; functions out, a picture's data as its
+  size), the same for every front end. `coding -p --events` prints it on stdout (the answer and the app's lines go to
+  stderr; its questions follow `--mode` as `coding -p`'s do). The Mac window gets it beside the screen's state
+  (window/bridge.mjs `feed`, attached in app-agent.mjs; `{ t: 'feed', e }`), and its page keeps the newest 2,000
+  (`S.feed`): the page still draws from the screen's state; drawing it from the feed is the next step. `--loop-events`
+  is unchanged. `terminal/test/feed.test.mjs` fails for an event the agent emits that the feed does not list.

@@ -22,6 +22,7 @@ import { wbTurn, wbAct } from './bridge-wb.mjs';
 import { callWords } from './call-words.mjs';
 import { menuModels, menuEfforts, menuLocal } from '../app/model-menu.mjs';
 import { sharedLine, takeOverId } from '../app/app-shared.mjs';
+import { attachFeed, readFeedLine } from '../agent/feed.mjs';
 
 // The question box as it stands (app-ask.mjs): every tab, the row you are on, the ticks, what you typed and the answers
 // so far (19 Nov 2026, the owner: "i also cant select the answer correctly"). Before, the window drew the request's
@@ -307,7 +308,10 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       } catch (e) { send({ t: 'error', text: String(e?.stack ?? e).slice(0, 2000) }); }
     }, SEND_MS);
   }
-  return { publish, close: () => { closed = true; clearTimeout(redial); try { sock.end(); } catch {} }, get open() { return open; } };
+  // The agent's event feed (agent/feed.mjs) beside the screen's state: each event as { t: 'feed', e }, so the window can
+  // draw from the agent's own events rather than the terminal's drawing. → a function that stops it.
+  const feed = (agent) => attachFeed(agent, (line) => { const e = readFeedLine(line); if (e) send({ t: 'feed', e }); });
+  return { publish, feed, close: () => { closed = true; clearTimeout(redial); try { sock.end(); } catch {} }, get open() { return open; } };
 }
 
 // How the conversation stands since your last message (10 Dec 2026, the owner: "red for when there is an error or issue

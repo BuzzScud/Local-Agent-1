@@ -77,4 +77,4 @@ and read it; AGENTS.md says which parts need that.
 - Tasks from hearth's Orchestrate (10 Dec 2026) (1k)
 - The window redone: one rail, the places, sleeping tabs (11 Dec 2026) (5k)
 - A page that says what is so (13 Dec 2026) (4k)
-- Switches, hidden errors and the rules map (14 Dec 2026) (7k)
+- Switches, hidden errors and the rules map (14 Dec 2026) (8k)

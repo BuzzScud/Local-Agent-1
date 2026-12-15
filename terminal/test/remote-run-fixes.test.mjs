@@ -25,7 +25,7 @@ const URL = 'http://203.0.113.9:60011/api/docs';
 
 test('a command that reaches for a web page outside Bypass is told to call WebFetch with that address', () => {
   const refused = '* Immediate connect fail for 203.0.113.9: Operation not permitted\ncurl: (7) Failed to connect to 203.0.113.9 port 60011';
-  expect(fenceHint(refused, { command: `curl -v ${URL} 2>&1` })).toBe(`\n(Commands cannot reach the internet here: only Bypass permissions opens it to them, and the user turns that on. To read the page, call the WebFetch tool: WebFetch {"url": "${URL}"}. Do not try curl, wget or another language again.)`);
+  expect(fenceHint(refused, { command: `curl -v ${URL} 2>&1` })).toBe(`\n(Commands reach only the sites on the sandbox's list here (package registries and code hosts; the user adds more with /permissions net add <site>), and Bypass permissions opens everything. To read a page, call the WebFetch tool: WebFetch {"url": "${URL}"}. Do not try curl, wget or another language again.)`);
   // Python's urllib, and curl -s piped on with nothing printed at all.
   expect(fenceHint('urllib.error.URLError: <urlopen error [Errno 1] Operation not permitted>', { command: `python3 -c "import urllib.request; urllib.request.urlopen('${URL}')"` })).toContain(`WebFetch {"url": "${URL}"}`);
   expect(netHint('', `curl -sL ${URL} | head -100`)).toContain('call the WebFetch tool');

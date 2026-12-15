@@ -15,6 +15,7 @@ import { llmCalls, timers } from './flows/llm.mjs';
 import { timeOf, timelineFrom } from './agent/timing.mjs';
 import { AgentsRun } from './agent/agents-run.mjs';
 import { agentDriver } from './agent/agents-driver.mjs';
+import { attachFeed } from './agent/feed.mjs';
 
 // memory: true uses the memory (facts brought back, lessons saved when the
 // run ends); { home, embedder, save } sets where it lives and how. Off by
@@ -28,7 +29,7 @@ import { agentDriver } from './agent/agents-driver.mjs';
 // images: pictures to send with the prompt; canSee: the server can look at them (its vision add-on).
 // way: who decides ('app' or 'model', agent/way.mjs); given (or AGENTIC_WAY), it wins over the
 // limits' Who decides row. hooks: the app's checks on while the model decides (AGENTIC_HOOKS wins).
-export async function runHeadless({ images = [], canSee = false, visionOn = null, prompt, cwd, url, model, thinking, effort, ctx, autoApprove = false, approve, answers, signal, onEvent = () => {}, flows = true, slots, warm = false, memory = false, limits = null, rank = true, helpers, embedder = null, prewarm = false, permissions = null, design, thinkBudgetSecs, way, hooks, web = null, subagents = false, agents = false, mode = null, askUser = null, more = null, keepProgress = false, testsFirst = true, mcp = null, userHooks = false, workRoom = 0, steering = null, maxSteps = null, rewind = null, lean = false, resume = null, helperJobs = null }) {
+export async function runHeadless({ images = [], canSee = false, visionOn = null, prompt, cwd, url, model, thinking, effort, ctx, autoApprove = false, approve, answers, signal, onEvent = () => {}, flows = true, slots, warm = false, memory = false, limits = null, rank = true, helpers, embedder = null, prewarm = false, permissions = null, design, thinkBudgetSecs, way, hooks, web = null, subagents = false, agents = false, mode = null, askUser = null, more = null, keepProgress = false, testsFirst = true, mcp = null, userHooks = false, workRoom = 0, steering = null, maxSteps = null, rewind = null, lean = false, resume = null, helperJobs = null, feed = null }) {
   // memory.claude: true (or a folder) also brings Claude's notes that fit a request.
   const mem = memory ? { embedder: embedder ?? (embedderReady() ? new Embedder() : null), save: true, ...(memory === true ? {} : memory) } : null;
   if (mem) { try { if (!mem.home) repairMemory(); openMemory(cwd, { home: mem.home }); } catch { /* the run goes on without it */ } }
@@ -124,6 +125,8 @@ export async function runHeadless({ images = [], canSee = false, visionOn = null
       onEvent(type, ev);
     });
   }
+  // The event feed (agent/feed.mjs): every event of the agent as a versioned JSON line, for coding -p --events.
+  if (feed) attachFeed(agent, feed);
   hooksNote = (text, tone) => agent.emit('note', { text, tone });
   // A step under way (a helper's progress): to onEvent only, not the log.
   agent.on('tool-running', (ev) => onEvent('tool-running', ev));

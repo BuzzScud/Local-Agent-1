@@ -21,6 +21,7 @@ import { memoryOn, saveModeOf } from './autosave.mjs';
 import { rulesFor } from './perm-store.mjs';
 import { modelWithLimits, applyLimits, applySearch } from './limits.mjs';
 import { steerable } from './app-common.mjs';
+import { windowBridge } from '../window/bridge.mjs';
 
 // The questions waiting for the window's one question box, oldest first (makeAgent's ask). open: the one shown.
 // One line a window, found by its setPerm (React keeps that one function; App's self is made again at each render).
@@ -120,6 +121,8 @@ export function makeAgent(self) {
       await warmUp({ sessionMark: SESSION_MARK, url: a.url, model: a.model, system: a.messages[0].content, tools: a.tools(), thinking: a.thinking, effort: a.effort, slot: a.slots.main, helper: serverRef.current.draft, signal });
     },
   });
+  // The Mac window gets the agent's event feed beside the screen (window/bridge.mjs feed); none without a window.
+  windowBridge?.feed?.(agentRef.current);
   agentRef.current.notesRoomUsed = notesChars; // what the system prompt above was built with
   // /remote's Clean up at: it holds only while the model is on another machine (agent.mjs cleanCap).
   agentRef.current.workRoom = Number(settings.remoteCleanAt) || 0;
