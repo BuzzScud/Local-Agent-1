@@ -1159,8 +1159,8 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the rail opens Agen
     expect(await p.js(`[document.getElementById('tb').getBoundingClientRect().height, document.querySelectorAll('#tb .bb').length, Boolean(document.querySelector('#tb .kbtn'))]`)).toEqual([44, 0, true]);
     // Agents: a card for the one tab, shown
     await p.click('[data-place="agents"]');
-    expect(await until(`document.querySelectorAll('#agboard .ag').length === 1`)).toBe(true);
-    expect(await p.js(`[document.getElementById('pview').hidden, document.querySelector('#agboard .ag .kind').textContent, document.querySelector('[data-place="agents"]').classList.contains('on')]`)).toEqual([false, 'shown', true]);
+    expect(await until(`document.querySelectorAll('#agboard .agc').length === 1`)).toBe(true);
+    expect(await p.js(`[document.getElementById('pview').hidden, document.querySelector('#agboard .agc .s').textContent.split(' · ')[0], document.querySelector('[data-place="agents"]').classList.contains('on')]`)).toEqual([false, 'shown', true]);
     // the keys are not the conversation's while a place is in front; esc is the chat again
     await p.type('zz');
     expect(p.got().filter((m) => m.from === 'keys')).toEqual([]);

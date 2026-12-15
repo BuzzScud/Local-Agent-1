@@ -171,49 +171,116 @@
   }
 
   // ---- Agents -------------------------------------------------------------------------------------------------------
-  const COL = { work: 'var(--accent)', asks: '#ffd75f', needs: '#ffd75f', done: '#5fd38d', idle: '#55555b', asleep: 'transparent', gone: 'var(--bad)', error: 'var(--bad)', paused: 'var(--sand)', starting: 'var(--hair2)' };
+  // "Design 3 · Lanes+" (15 Dec 2026, the owner's pick, docs/design rounds/agentic-coder-agents-lanes-2026-12-15.html): a
+  // band of the whole window's numbers, four lanes (Needs you · Working · Done · Asleep) with a count and their own numbers,
+  // a card each with its context ring, its to-do steps, its speeds, tokens · speed · tools · files and its question or
+  // error on the card; a click shows it whole in the side panel (its steps and their time, its files).
+  const LANES = [['needs', 'Needs you', '#ffd75f'], ['work', 'Working', '#6aa8ff'], ['done', 'Done', '#4fb59a'], ['asleep', 'Asleep', '#8a8a8f']];
+  const COL = { needs: '#ffd75f', error: '#ff6b6b', work: '#6aa8ff', done: '#4fb59a', idle: '#8a8a8f', asleep: '#8a8a8f' };
   function agentsFrame() {
-    return '<div class="pane-h"><h2>Agents</h2><span class="sub">every conversation in this window and every loop on this Mac</span><span class="sp"></span><div class="seg2" id="agseg">'
-      + [['all', 'All'], ['work', 'Working'], ['needs', 'Needs you'], ['asleep', 'Asleep'], ['done', 'Done']].map(([k, w]) => '<button data-agf="' + k + '"' + (PL.filter === k ? ' class="on"' : '') + '>' + w + '</button>').join('') + '</div></div><div class="totals" id="agtot"></div><div class="board" id="agboard"></div>';
+    return '<div class="pane-h"><h2>Agents</h2><span class="sub" id="agsub">every conversation in this window and every loop on this Mac</span><span class="sp"></span><div class="seg2" id="agseg">'
+      + [['all', 'All'], ['needs', 'Needs you'], ['work', 'Working'], ['done', 'Done'], ['asleep', 'Asleep']].map(([k, w]) => '<button data-agf="' + k + '"' + (PL.filter === k ? ' class="on"' : '') + '>' + w + '</button>').join('') + '</div></div>'
+      + '<div class="agband" id="agtot"></div><div class="agwrap"><div class="aglanes" id="agboard"></div><aside class="agside" id="agside"></aside></div>';
   }
   const tabKind = (t) => (t.state === 'asks' || t.alert === 'needs' ? 'needs' : t.state === 'work' ? 'work' : t.state === 'asleep' ? 'asleep' : t.state === 'gone' || t.alert === 'error' ? 'error' : t.alert === 'done' ? 'done' : 'idle');
+  const laneOf = (k) => (k === 'error' ? 'needs' : k === 'idle' ? 'done' : k);
+  const pctOf = (t) => (t.ctx?.ctx && t.ctx.ctxUsed != null ? Math.max(0, Math.min(100, Math.round((t.ctx.ctxUsed / t.ctx.ctx) * 100))) : null);
+  function agRing(p, c, sz = 34, sw = 3.5) {
+    const r = sz / 2 - sw, C = 2 * Math.PI * r, v = p ?? 0;
+    return '<span class="agring" style="width:' + sz + 'px;height:' + sz + 'px"><svg width="' + sz + '" height="' + sz + '"><circle cx="' + sz / 2 + '" cy="' + sz / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="' + sw + '"/>'
+      + (v ? '<circle cx="' + sz / 2 + '" cy="' + sz / 2 + '" r="' + r + '" fill="none" stroke="' + (v >= 85 ? '#ff6b6b' : v >= 70 ? '#ffd75f' : c) + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + (C * v / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 ' + sz / 2 + ' ' + sz / 2 + ')"/>' : '')
+      + '</svg><b>' + (p == null ? '—' : p + '%') + '</b></span>';
+  }
+  function agSpark(v, c, w = 200, h = 24) {
+    if (!v || v.length < 2) return '';
+    const m = Math.max(...v, 1), pts = v.map((y, i) => (i * w / (v.length - 1)).toFixed(1) + ',' + (h - 2 - (y / m) * (h - 4)).toFixed(1)).join(' ');
+    return '<svg class="agsp" width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polygon points="0,' + h + ' ' + pts + ' ' + w + ',' + h + '" fill="' + c + '" opacity=".12"/><polyline points="' + pts + '" fill="none" stroke="' + c + '" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  const tabDoing = (t, k) => (t.asks ? t.asks : t.running ? 'Running ' + t.running : t.writing ? 'Writing ' + t.writing : k === 'work' ? (t.verb || 'Working') + (t.task ? ' · ' + t.task : '') : k === 'asleep' ? 'Asleep: its app ended to give its memory back; a click wakes it' : k === 'error' ? t.why || 'Stopped' : t.last ? (k === 'done' ? 'Done · ' : '') + t.last : 'Waiting for your message');
+  const tabWhere = (t) => (t.served?.model ? shownModel(t.served.model) : t.model || '—') + (t.served?.door ? ' · ' + doorName(t.served.door) : '');
+  function tabActs(t, k, side) {
+    const b = (cls, attr, w) => '<button class="btn sm' + (cls ? ' ' + cls : '') + '" ' + attr + '="' + t.id + '">' + w + '</button>';
+    return (k === 'needs' ? b('pri', 'data-ago', 'Answer') : k === 'asleep' ? b('pri', 'data-ago', 'Wake') : k === 'error' ? b('bad', 'data-ago', 'Open') : b('', 'data-ago', 'Open'))
+      + (k === 'work' ? b('', 'data-astop', 'Stop') : '') + (t.canSleep && (side || k !== 'work') ? '<button class="btn sm" data-asleep="' + t.id + '" title="End its app now to give its memory back; its tab stays">Sleep</button>' : '');
+  }
   function tabCard(t, now, i) {
-    const k = tabKind(t);
-    const doing = t.asks ? 'Asks: ' + t.asks : t.running ? 'Running ' + t.running : t.writing ? 'Writing ' + t.writing : k === 'work' ? (t.verb || 'Working') + (t.task ? ' · ' + t.task : '') : k === 'asleep' ? 'Asleep: its app ended to give its memory back; a click wakes it' : k === 'error' ? t.why || 'Stopped' : t.last ? (k === 'done' ? 'Done · ' : '') + t.last : 'Waiting for your message';
+    const k = tabKind(t), c = COL[k], p = pctOf(t), todo = t.todo, f = t.files ?? { n: 0 };
     const time = k === 'work' && t.turnStart ? span(now - t.turnStart) : k === 'asleep' ? 'zz ' + agoMs(t.since) : agoMs(t.since) || '—';
-    const where = (t.served?.model ? shownModel(t.served.model) : t.model || '—') + (t.served?.door ? ' · ' + doorName(t.served.door) : '');
-    const acts = (k === 'needs' ? '<button class="btn sm pri" data-ago="' + t.id + '">Answer</button>' : k === 'asleep' ? '<button class="btn sm pri" data-ago="' + t.id + '">Wake</button>' : '<button class="btn sm" data-ago="' + t.id + '">Open</button>')
-      + (k === 'work' ? '<button class="btn sm" data-astop="' + t.id + '">Stop</button>' : '') + (t.canSleep ? '<button class="btn sm" data-asleep="' + t.id + '" title="End its app now to give its memory back; its tab stays">Sleep</button>' : '');
-    return '<div class="ag ' + k + '" data-agcard="' + t.id + '"><div class="top"><span class="dot8 ' + k + '" style="background:' + (COL[k] ?? COL.idle) + '"></span><span class="t">' + esc(t.title) + '</span><span class="kind">' + (t.id === PL.agents?.active ? 'shown' : 'tab ' + (i + 1)) + '</span></div>'
-      + '<div class="now" title="' + esc(doing) + '">' + esc(doing) + '</div>'
-      + '<div class="nums"><div><small>' + (k === 'work' ? 'this request' : 'since') + '</small><b>' + esc(time) + '</b></div><div><small>tokens</small><b>' + (k === 'work' ? kfmt(t.tokens) : '—') + '</b></div><div><small>speed</small><b>' + (k === 'work' && t.tps ? Math.round(t.tps) + '/s' : '—') + '</b></div><div><small>helpers</small><b>' + (t.helpers?.length ?? 0) + '</b></div></div>'
-      + (t.helpers?.length ? '<div class="helpers">' + t.helpers.slice(0, 4).map((h) => '<div><span class="kind">' + esc(h.kind) + '</span> ' + esc(h.last || 'starting') + ' <span class="hm">' + h.steps + ' steps · ' + kfmt(h.tokens) + '</span></div>').join('') + '</div>' : '')
-      + '<div class="where"><i style="background:' + (k === 'asleep' ? '#55555b' : 'var(--ok)') + '"></i>' + esc(where) + (t.mode ? ' · ' + esc(t.mode) : '') + '</div><div class="acts">' + acts + '</div></div>';
+    const doing = tabDoing(t, k);
+    const body = k === 'needs' ? '<div class="agq">' + esc(doing) + '</div>' : k === 'error' ? '<div class="agq bad">' + esc(doing) + '</div>' : '<div class="agw" title="' + esc(doing) + '">' + esc(doing) + '</div>';
+    const steps = todo ? '<div class="agst" style="--lc:' + c + '">' + Array.from({ length: Math.min(todo.total, 24) }, (_, j) => '<i class="' + (j < todo.done ? 'd' : j === todo.done && k === 'work' ? 'n' : '') + '"></i>').join('') + '</div><div class="agstl"><span>step ' + Math.min(todo.done + (k === 'work' ? 1 : 0), todo.total) + ' of ' + todo.total + '</span><span>' + esc(todo.now || '') + '</span></div>' : '';
+    return '<div class="agc' + (PL.agSel === t.id ? ' sel' : '') + '" data-agsel="' + t.id + '"><div class="agtop">' + agRing(p, c) + '<div class="tt"><div class="t">' + esc(t.title) + '</div><div class="s">' + (t.id === PL.agents?.active ? 'shown' : 'tab ' + (i + 1)) + ' · ' + esc(tabWhere(t)) + '</div></div></div>'
+      + body + steps + (k === 'work' ? agSpark(t.speeds, c) : '')
+      + '<div class="agch"><div><b>' + (t.tokens ? kfmt(t.tokens) : '—') + '</b>tokens</div><div><b>' + (k === 'work' && t.tps ? Math.round(t.tps) + '/s' : '—') + '</b>speed</div><div><b>' + (t.tools ?? 0) + '</b>tools</div><div><b>' + f.n + '</b>files</div></div>'
+      + '<div class="agft"><span>' + esc(time) + (t.helpers?.length ? ' · ' + t.helpers.length + ' helper' + (t.helpers.length > 1 ? 's' : '') : '') + '</span><span class="sp"></span>' + tabActs(t, k) + '</div></div>';
   }
   function loopCard(l, now) {
-    const k = l.state;
+    const k = l.state === 'work' ? 'work' : l.state === 'needs' ? 'needs' : 'done', c = COL[k];
     const next = l.state === 'work' && l.startedAt ? 'run ' + (l.runs + 1) + ' · ' + span(now - l.startedAt) : l.nextAt && l.state !== 'done' ? 'next in ' + span(Math.max(0, l.nextAt - now)) : l.doneWhy || '—';
-    return '<div class="ag ' + (k === 'needs' ? 'needs' : k === 'work' ? 'work' : k === 'done' ? 'done' : 'idle') + '"><div class="top"><span class="dot8" style="background:' + (COL[k] ?? COL.idle) + '"></span><span class="t">' + esc(l.name) + '</span><span class="kind">loop</span></div>'
-      + '<div class="now" title="' + esc(l.message) + '">' + esc(l.last || l.message) + '</div>'
-      + '<div class="nums"><div><small>runs</small><b>' + l.runs + '</b></div><div><small>now</small><b>' + esc(next) + '</b></div><div><small>spent</small><b>' + (l.spent ? '$' + Number(l.spent).toFixed(2) : '—') + '</b></div><div><small>every</small><b>' + (l.every ? span(l.every * 1000) : 'until done') + '</b></div></div>'
-      + '<div class="where"><i style="background:' + (k === 'work' ? 'var(--ok)' : '#55555b') + '"></i>' + esc((l.model || 'the model') + (l.where ? ' · ' + l.where : '')) + (l.folder ? ' · ' + esc(l.folder) : '') + '</div>'
-      + '<div class="acts"><button class="btn sm" data-aloop="' + l.pid + '">Open its board</button></div></div>';
+    return '<div class="agc"><div class="agtop"><span class="agring loop" style="width:34px;height:34px;color:' + c + '">↻</span><div class="tt"><div class="t">' + esc(l.name) + '</div><div class="s">loop · ' + esc((l.model || 'the model') + (l.where ? ' · ' + l.where : '')) + '</div></div></div>'
+      + '<div class="agw" title="' + esc(l.message) + '">' + esc(l.last || l.message) + '</div>'
+      + '<div class="agch"><div><b>' + l.runs + '</b>runs</div><div><b>' + esc(next) + '</b>now</div><div><b>' + (l.spent ? '$' + Number(l.spent).toFixed(2) : '—') + '</b>spent</div><div><b>' + (l.every ? span(l.every * 1000) : 'until done') + '</b>every</div></div>'
+      + '<div class="agft"><span>' + esc(l.folder || '') + '</span><span class="sp"></span><button class="btn sm" data-aloop="' + l.pid + '">Open its board</button></div></div>';
+  }
+  function agSide(t, now, i) {
+    if (!t) return '<div class="pnote">Click a card to see it whole.</div>';
+    const k = tabKind(t), c = COL[k], p = pctOf(t), f = t.files ?? { n: 0, add: 0, del: 0, list: [] }, steps = t.steps ?? [];
+    const top = Math.max(1, ...steps.map((s) => s.ms ?? 0));
+    const state = k === 'error' ? '<span style="color:var(--bad)">stopped ' + esc(agoMs(t.since)) + '</span>' : k === 'needs' ? '<span style="color:#ffd75f">waiting on you ' + esc(agoMs(t.since)) + '</span>' : k === 'asleep' ? 'asleep ' + esc(agoMs(t.since)) : k === 'work' && t.turnStart ? 'working ' + span(now - t.turnStart) : 'ready · ' + esc(agoMs(t.since));
+    return '<h4>' + esc(t.title) + '</h4><div class="s">' + (t.id === PL.agents?.active ? 'shown' : 'tab ' + (i + 1)) + ' · ' + esc(tabWhere(t)) + (t.mode ? ' · ' + esc(t.mode) : '') + '</div>'
+      + '<div class="agbig">' + agRing(p, c, 62, 6) + '<div>' + (t.ctx?.ctx ? 'context <b>' + kfmt(t.ctx.ctxUsed ?? 0) + '</b> of ' + Math.round(t.ctx.ctx / 1024) + 'k' : 'context —') + '<br>' + state + '</div></div>'
+      + (k === 'needs' || k === 'error' ? '<div class="k">' + (k === 'error' ? 'WHY IT STOPPED' : 'IT ASKS') + '</div><div class="agq' + (k === 'error' ? ' bad' : '') + '">' + esc(tabDoing(t, k)) + '</div>' : '<div class="k">NOW</div><div class="agw2">' + esc(tabDoing(t, k)) + '</div>')
+      + '<div class="k">NUMBERS</div><div class="agkv"><div><b>' + (t.tokens ? kfmt(t.tokens) : '—') + '</b>tokens now</div><div><b>' + (t.tps ? Math.round(t.tps) + '/s' : '—') + '</b>speed</div><div><b>' + (t.spend || '—') + '</b>spent</div><div><b>' + (t.tools ?? 0) + '</b>tool calls</div><div><b>' + f.n + '</b>files</div><div><b>' + (t.helpers?.length ?? 0) + '</b>helpers</div></div>'
+      + (t.todo ? '<div class="k">TO-DOS · ' + t.todo.done + ' OF ' + t.todo.total + '</div><div class="agst big" style="--lc:' + c + '">' + Array.from({ length: Math.min(t.todo.total, 24) }, (_, j) => '<i class="' + (j < t.todo.done ? 'd' : '') + '"></i>').join('') + '</div>' + (t.todo.now ? '<div class="agw2" style="margin-top:6px">Now: ' + esc(t.todo.now) + '</div>' : '') : '')
+      + (steps.length ? '<div class="k">LAST STEPS · TIME EACH TOOK</div><div class="aggantt">' + steps.map((s) => '<div title="' + esc(s.label + ' ' + s.arg) + '"><span>' + esc(s.label) + (s.arg ? ' <em>' + esc(s.arg) + '</em>' : '') + '</span><i style="width:' + Math.max(4, ((s.ms ?? 0) / top) * 100) + '%;background:' + (s.err ? 'var(--bad)' : c) + '"></i><u>' + (s.ms != null ? (s.ms < 1000 ? s.ms + 'ms' : span(s.ms)) : '—') + '</u></div>').join('') + '</div>' : '')
+      + (t.speeds?.length > 1 ? '<div class="k">SPEED, LAST REPLIES</div>' + agSpark(t.speeds, c, 300, 34) : '')
+      + '<div class="k">FILES' + (f.n ? ' · <span class="add-n">+' + f.add + '</span> <span class="del-n">−' + f.del + '</span>' : '') + '</div><div class="agfiles">' + (f.list?.length ? f.list.map((x) => '<div><span>' + esc(x.name) + '</span><span class="add-n">+' + x.add + '</span><span class="del-n">−' + x.del + '</span></div>').join('') : '<span style="color:var(--faint)">none changed</span>') + '</div>'
+      + (t.helpers?.length ? '<div class="k">HELPERS</div><div class="agfiles">' + t.helpers.slice(0, 4).map((h) => '<div><span>' + esc(h.kind) + ' · ' + esc(h.last || 'starting') + '</span><span>' + h.steps + ' steps</span></div>').join('') + '</div>' : '')
+      + '<div class="agacts">' + tabActs(t, k, true) + '</div>';
   }
   let agHtml = '';
   function loadAgents() {
     getJ('/places/agents').then((a) => {
       PL.agents = a;
-      if (PL.view !== 'agents') return;
+      if (PL.view !== 'agents' || !$('agboard')) return;
       const now = Date.now(), tabs = a.tabs ?? [], loops = a.loops ?? [];
-      const keep = (kind) => PL.filter === 'all' || PL.filter === kind;
-      const cards = tabs.map((t, i) => [tabKind(t), tabCard(t, now, i)]).concat(loops.map((l) => [l.state === 'work' ? 'work' : l.state === 'needs' ? 'needs' : l.state === 'done' ? 'done' : 'idle', loopCard(l, now)])).filter(([k]) => keep(k)).map(([, h]) => h);
-      const n = (k) => tabs.filter((t) => tabKind(t) === k).length;
-      const tot = '<div><b>' + n('work') + '</b>working</div><div><b>' + n('needs') + '</b>need you</div><div><b>' + n('asleep') + '</b>asleep' + (a.sleepMin ? ' <small>(after ' + a.sleepMin + ' min idle)</small>' : '') + '</div><div><b>' + loops.filter((l) => l.state === 'work').length + ' / ' + loops.length + '</b>loops running</div><div><b>' + kfmt(tabs.reduce((s, t) => s + (t.state === 'work' ? t.tokens || 0 : 0), 0)) + '</b>tokens in requests now</div>';
-      const h = tot + '\u0000' + (cards.join('') || '<div class="pnote">' + (PL.filter === 'all' ? 'Nothing here yet.' : 'None.') + '</div>');
+      const kinds = tabs.map(tabKind), lane = (k) => laneOf(k);
+      const n = (k) => kinds.filter((x) => lane(x) === k).length;
+      const working = tabs.filter((t, i) => kinds[i] === 'work'), live = tabs.filter((t) => t.state !== 'asleep' && pctOf(t) != null);
+      const tps = working.reduce((s, t) => s + (t.tps || 0), 0), ctxAvg = live.length ? Math.round(live.reduce((s, t) => s + pctOf(t), 0) / live.length) : null;
+      const add = tabs.reduce((s, t) => s + (t.files?.add ?? 0), 0), del = tabs.reduce((s, t) => s + (t.files?.del ?? 0), 0), nf = tabs.reduce((s, t) => s + (t.files?.n ?? 0), 0);
+      const tools = tabs.reduce((s, t) => s + (t.tools ?? 0), 0), stopped = kinds.filter((k) => k === 'error').length;
+      const tot = '<div><b' + (n('needs') ? ' style="color:#ffd75f"' : '') + '>' + n('needs') + (stopped ? '<small>' + stopped + ' stopped</small>' : '') + '</b>need you</div>'
+        + '<div><b>' + n('work') + '<small>/ ' + tabs.length + '</small></b>working now</div>'
+        + '<div><b>' + (tps ? Math.round(tps) : '—') + '<small>t/s</small></b>speed, all tabs</div>'
+        + '<div><b>' + kfmt(working.reduce((s, t) => s + (t.tokens || 0), 0)) + '</b>tokens in requests now</div>'
+        + '<div class="ring">' + agRing(ctxAvg, '#6aa8ff', 38, 4) + '<span><b>' + (ctxAvg == null ? '—' : ctxAvg + '%') + '</b>context, on average</span></div>'
+        + '<div><b><span class="add-n">+' + add + '</span> <span class="del-n">−' + del + '</span></b>' + nf + ' files · ' + tools + ' tool calls</div>'
+        + '<div><b>' + loops.filter((l) => l.state === 'work').length + '<small>/ ' + loops.length + '</small></b>loops running</div>'
+        + '<div><b>' + n('asleep') + '</b>asleep' + (a.sleepMin ? ' after ' + a.sleepMin + ' min' : '') + '</div>';
+      const meter = {
+        needs: n('needs') ? (stopped ? stopped + ' stopped · ' : '') + (n('needs') - stopped) + ' asking' : 'nothing waiting on you',
+        work: n('work') ? (tps ? Math.round(tps) + ' t/s · ' : '') + working.reduce((s, t) => s + (t.tools ?? 0), 0) + ' tool calls' : 'no tab is working',
+        done: tabs.filter((t, i) => lane(kinds[i]) === 'done').reduce((s, t) => s + (t.files?.n ?? 0), 0) + ' files changed',
+        asleep: n('asleep') ? 'memory given back' : (a.sleepMin ? 'a tab sleeps after ' + a.sleepMin + ' min' : 'none asleep'),
+      };
+      const cards = { needs: [], work: [], done: [], asleep: [] };
+      tabs.forEach((t, i) => cards[lane(kinds[i])].push(tabCard(t, now, i)));
+      loops.forEach((l) => cards[l.state === 'work' ? 'work' : l.state === 'needs' ? 'needs' : 'done'].push(loopCard(l, now)));
+      if (PL.agSel != null && !tabs.some((t) => t.id === PL.agSel)) PL.agSel = null;
+      if (PL.agSel == null) PL.agSel = (tabs[kinds.findIndex((k) => lane(k) === 'needs')] ?? tabs.find((t) => t.id === a.active) ?? tabs[0])?.id ?? null;
+      const shown = LANES.filter(([id]) => PL.filter === 'all' || PL.filter === id);
+      const board = shown.map(([id, w, c]) => '<div class="aglane" style="--lc:' + c + '"><div class="aglh"><b>' + cards[id].length + '</b><div><span>' + w + '</span><em>' + esc(meter[id]) + '</em></div></div>'
+        + (cards[id].join('') || '<div class="agempty">' + (id === 'needs' ? 'Nothing is waiting on you' : id === 'work' ? 'No tab is working' : 'None') + '</div>') + '</div>').join('');
+      const si = tabs.findIndex((t) => t.id === PL.agSel);
+      const side = agSide(tabs[si], now, si);
+      const h = tot + '\u0000' + shown.length + '\u0000' + board + '\u0000' + side;
       if (h === agHtml) return;
       agHtml = h;
       $('agtot').innerHTML = tot;
-      $('agboard').innerHTML = h.split('\u0000')[1];
+      $('agboard').style.gridTemplateColumns = 'repeat(' + shown.length + ', minmax(0, 1fr))';
+      $('agboard').innerHTML = board;
+      $('agside').innerHTML = side;
     }).catch(() => {});
   }
 
@@ -420,6 +487,7 @@
     const po = t.closest('[data-popen]'); if (po) { getJ('/places/open', '&name=' + po.dataset.popen).then((r) => toast(r.ok ? 'Opened in the browser' : r.why || 'It could not open')); return; }
     // Agents
     const af = t.closest('[data-agf]'); if (af) { PL.filter = af.dataset.agf; for (const b of document.querySelectorAll('[data-agf]')) b.classList.toggle('on', b === af); agHtml = ''; loadAgents(); return; }
+    const agb = t.closest('.agc [data-ago], .agc [data-astop], .agc [data-asleep], .agc [data-aloop]'); const agc = !agb && t.closest('[data-agsel]'); if (agc) { PL.agSel = Number(agc.dataset.agsel); agHtml = ''; loadAgents(); return; }
     const ag = t.closest('[data-ago]'); if (ag) { goTab(Number(ag.dataset.ago)); placeGo('chat'); return; }
     const as = t.closest('[data-astop]'); if (as) { send({ t: 'tab', op: 'stop', id: Number(as.dataset.astop) }); toast('Stopping it: esc, as if typed in it'); return; }
     const asl = t.closest('[data-asleep]'); if (asl) { send({ t: 'tab', op: 'sleep', id: Number(asl.dataset.asleep) }); toast('It saves and its app ends; its tab stays'); setTimeout(loadAgents, 400); return; }

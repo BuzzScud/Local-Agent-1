@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agents page — new design</title>
+<style>
+:root{--bg:#141414;--panel:#1a1a1a;--card:#1d1d1d;--hair:#2a2a2a;--hair2:#3a3a3a;--text:#e8e8e8;--dim:#9a9a9a;--faint:#666;--accent:#6aa8ff;--ok:#4fb59a;--amber:#ffd75f;--bad:#ff6b6b;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box;margin:0}
+body{background:#0e0e0e;color:var(--text);font:13px -apple-system,BlinkMacSystemFont,sans-serif;padding:20px 24px;scrollbar-width:none}
+body::-webkit-scrollbar{display:none}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:14px}
+.top h1{font-size:15px;margin-right:auto}
+.sw button{background:none;border:1px solid var(--hair2);color:var(--dim);padding:6px 14px;border-radius:7px;cursor:pointer;font:inherit}
+.sw button.on{background:#2a2a2a;color:var(--text);border-color:#555}
+.sw label{color:var(--dim);margin-left:14px;font-size:12px}
+.frame{display:flex;border:1px solid var(--hair);border-radius:10px;overflow:hidden;height:820px;background:var(--bg)}
+.rail{width:178px;background:var(--panel);border-right:1px solid var(--hair);padding:14px 8px;color:var(--dim);flex:none}
+.rail div{padding:6px 10px;border-radius:6px}.rail .on{background:#262626;color:var(--text);font-weight:600}
+.rail small{display:block;font-size:10px;letter-spacing:.08em;color:var(--faint);padding:12px 10px 4px}
+.main{flex:1;overflow:auto;scrollbar-width:none}
+.hd{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--hair)}
+.hd h2{font-size:15px}.hd .sub{color:var(--faint);font-size:12px}
+.seg{margin-left:auto;display:flex;border:1px solid var(--hair2);border-radius:7px;overflow:hidden}
+.seg b{font-weight:400;padding:5px 12px;color:var(--dim);border-right:1px solid var(--hair2);cursor:pointer;display:flex;gap:6px;align-items:center}.seg b:last-child{border:0}
+.seg b.on{background:#2a2a2a;color:var(--text)}.seg i{font-style:normal;font:11px var(--mono);color:var(--faint)}
+.btn{background:#262626;border:1px solid var(--hair2);color:var(--text);border-radius:6px;padding:4px 11px;font:12px inherit;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#0b1626;font-weight:600}
+.btn.warn{background:var(--bad);border-color:var(--bad);color:#1d0b0b;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.d-work{background:var(--accent);box-shadow:0 0 0 3px rgba(106,168,255,.18)}.d-needs{background:var(--amber)}.d-err{background:var(--bad)}.d-sleep{border:1.5px solid #666}.d-done{background:var(--ok)}.d-idle{background:#555}
+.mono{font-family:var(--mono)}
+.view{display:none}.view.on{display:block}
+
+/* ---------- Design 1: one column, grouped by what it needs ---------- */
+.strip{display:flex;gap:0;padding:0 22px;border-bottom:1px solid var(--hair)}
+.strip div{padding:12px 22px 12px 0;margin-right:22px;border-right:1px solid var(--hair);color:var(--dim);font-size:12px}
+.strip div:last-child{border:0}.strip b{display:block;font:600 18px var(--mono);color:var(--text)}
+.strip .warn b{color:var(--bad)}
+.grp{padding:14px 22px 2px;font-size:11px;letter-spacing:.08em;color:var(--faint);display:flex;gap:8px;align-items:center}
+.grp em{font-style:normal;font-family:var(--mono)}
+.row{display:grid;grid-template-columns:18px minmax(220px,1.4fr) 2fr 70px 70px 70px auto;gap:14px;align-items:center;padding:11px 22px;border-bottom:1px solid var(--hair);cursor:pointer}
+.row:hover{background:#191919}
+.row .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t small{display:block;font-weight:400;color:var(--faint);font-size:11.5px;margin-top:2px}
+.row .what{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .what.err{color:#ff9b9b}
+.row .n{font:12px var(--mono);color:var(--dim);text-align:right}.row .n span{display:block;font:10.5px -apple-system;color:var(--faint)}
+.row .acts{display:flex;gap:6px;justify-content:flex-end}
+.row.ex{background:#1a1a1a}
+.more{grid-column:2/-1;margin-top:8px;border:1px solid rgba(255,107,107,.3);background:rgba(255,107,107,.06);border-radius:8px;padding:10px 12px;font:12px var(--mono);color:#ffb3b3;line-height:1.5}
+.more p{font-family:-apple-system,sans-serif;color:var(--dim);margin-top:6px}
+.loops{margin:18px 22px;border:1px dashed var(--hair2);border-radius:8px;padding:14px;color:var(--faint);display:flex;align-items:center;gap:12px}
+
+/* ---------- Design 2: lanes + side detail ---------- */
+.d2{display:flex;height:calc(100% - 59px)}
+.lanes{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px;overflow:auto}
+.lane{background:#171717;border:1px solid var(--hair);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.lane h3{font-size:12px;font-weight:600;display:flex;gap:7px;align-items:center;color:var(--dim);padding:2px 4px 6px}
+.lane h3 em{margin-left:auto;font:11px var(--mono);font-style:normal;color:var(--faint)}
+.lane .empty{color:var(--faint);font-size:12px;padding:16px 4px;text-align:center;border:1px dashed var(--hair);border-radius:8px}
+.cd{background:var(--card);border:1px solid var(--hair2);border-radius:8px;padding:10px 11px;cursor:pointer}
+.cd.sel{border-color:var(--accent);box-shadow:0 0 0 1px rgba(106,168,255,.35)}
+.cd .t{font-weight:600;font-size:12.5px;line-height:1.3}
+.cd .w{color:var(--dim);font-size:12px;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cd .f{display:flex;gap:10px;margin-top:8px;font:11px var(--mono);color:var(--faint);align-items:center}
+.cd .f .btn{margin-left:auto}
+.side{width:340px;border-left:1px solid var(--hair);padding:16px 18px;overflow:auto;flex:none}
+.side h4{font-size:14px;line-height:1.35}.side .k{color:var(--faint);font-size:11px;letter-spacing:.06em;margin:16px 0 6px}
+.side .err{border:1px solid rgba(255,107,107,.3);background:rgba(255,107,107,.06);border-radius:8px;padding:10px;font:12px var(--mono);color:#ffb3b3;line-height:1.5}
+.side .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}.side .kv div{background:#1a1a1a;border:1px solid var(--hair);border-radius:7px;padding:7px 9px;color:var(--faint);font-size:11px}.side .kv b{display:block;font:13px var(--mono);color:var(--text)}
+.side .acts{display:flex;gap:8px;margin-top:16px}
+.side ol{padding-left:18px;color:var(--dim);line-height:1.8;font-size:12px}
+.note{color:var(--dim);margin:14px 2px 0;font-size:12px;line-height:1.6;max-width:1100px}
+.note b{color:var(--text)}
+/* ---------- Design 3: Lanes+ ---------- */
+.x-hd .live{display:inline-flex;align-items:center;gap:6px;font:11px var(--mono);color:var(--ok);border:1px solid rgba(79,181,154,.35);border-radius:20px;padding:2px 9px}
+.x-hd .live i{width:6px;height:6px;border-radius:50%;background:var(--ok);animation:pl 1.6s infinite}
+@keyframes pl{50%{opacity:.25}}
+.x-band{display:grid;grid-template-columns:repeat(6,1fr);border-bottom:1px solid var(--hair);height:68px}
+.x-band>div{padding:11px 16px;border-right:1px solid var(--hair);position:relative;overflow:hidden}
+.x-band>div:last-child{border:0}
+.x-band .v{font:600 19px var(--mono);letter-spacing:-.02em}.x-band .v small{font-size:11px;color:var(--faint);font-weight:400;margin-left:3px}
+.x-band .l{font-size:11px;color:var(--faint);margin-top:2px}
+.x-band svg{position:absolute;right:12px;bottom:12px}
+.x-wrap{display:flex;height:calc(100% - 59px - 68px)}
+.x-lanes{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-width:0}
+.x-lane{border-right:1px solid var(--hair);padding:12px 11px;display:flex;flex-direction:column;gap:9px;overflow:auto;scrollbar-width:none;background:linear-gradient(to bottom,var(--wash) 0,transparent 150px)}
+.x-lane::-webkit-scrollbar{display:none}
+.x-lh{display:flex;align-items:baseline;gap:8px;padding:0 3px 4px}
+.x-lh b{font:600 26px var(--mono);color:var(--lc);line-height:1}
+.x-lh span{font-weight:600;font-size:12.5px}
+.x-lh em{display:block;font-style:normal;color:var(--faint);font-size:11px;margin-top:3px;font-weight:400}
+.x-cd{background:#1b1b1b;border:1px solid var(--hair2);border-radius:10px;padding:10px 11px 9px;cursor:pointer;transition:border-color .15s}
+.x-cd:hover{border-color:#4a4a4a}
+.x-cd.sel{border-color:var(--accent);box-shadow:0 0 0 1px rgba(106,168,255,.3)}
+.x-top{display:flex;gap:9px;align-items:flex-start}
+.x-top .tt{min-width:0;flex:1}
+.x-top .t{font-weight:600;font-size:12.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.x-top .s{font:10.5px var(--mono);color:var(--faint);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x-ring{flex:none;position:relative;width:34px;height:34px}
+.x-ring span{position:absolute;inset:0;display:grid;place-items:center;font:9.5px var(--mono);color:var(--dim)}
+.x-q{margin-top:8px;border-radius:7px;padding:7px 9px;font-size:12px;line-height:1.4;background:rgba(255,215,95,.07);border:1px solid rgba(255,215,95,.25);color:#f3e2a6}
+.x-q.err{background:rgba(255,107,107,.07);border-color:rgba(255,107,107,.3);color:#ffb3b3;font:11.5px var(--mono)}
+.x-w{margin-top:7px;color:var(--dim);font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.x-steps{display:flex;gap:2px;margin-top:8px}.x-steps i{flex:1;height:4px;border-radius:2px;background:#2c2c2c}.x-steps i.d{background:var(--lc)}.x-steps i.n{background:var(--lc);opacity:.45;animation:pl 1.2s infinite}
+.x-stl{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--faint);margin-top:3px}
+.x-sp{margin-top:6px;display:block}
+.x-ch{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}
+.x-ch div{background:#161616;border:1px solid var(--hair);border-radius:6px;padding:4px 6px;font-size:9.5px;color:var(--faint);line-height:1.25}
+.x-ch b{display:block;font:500 11.5px var(--mono);color:var(--text)}
+.x-ft{display:flex;align-items:center;gap:6px;margin-top:8px;font:10.5px var(--mono);color:var(--faint)}
+.x-ft .btn{padding:3px 9px;font-size:11.5px}.x-ft .first{margin-left:auto}
+.x-empty{color:var(--faint);font-size:12px;padding:18px 6px;text-align:center;border:1px dashed var(--hair2);border-radius:10px}
+.x-side{width:330px;flex:none;border-left:1px solid var(--hair);padding:14px 16px;overflow:auto;scrollbar-width:none}
+.x-side::-webkit-scrollbar{display:none}
+.x-side h4{font-size:14px;line-height:1.35}.x-side .s{font:11px var(--mono);color:var(--faint);margin-top:4px}
+.x-side .k{color:var(--faint);font-size:10.5px;letter-spacing:.08em;margin:14px 0 6px}
+.x-big{display:flex;gap:14px;align-items:center;margin-top:12px}
+.x-big .st{font-size:12px;color:var(--dim);line-height:1.5}.x-big .st b{color:var(--text);font-family:var(--mono)}
+.x-kv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.x-kv div{background:#1a1a1a;border:1px solid var(--hair);border-radius:7px;padding:6px 8px;color:var(--faint);font-size:10.5px}.x-kv b{display:block;font:13px var(--mono);color:var(--text)}
+.x-gantt div{display:grid;grid-template-columns:110px 1fr 52px;gap:8px;align-items:center;font-size:11.5px;color:var(--dim);padding:2px 0}
+.x-gantt div span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x-gantt i{display:block;height:6px;border-radius:3px;background:var(--accent)}.x-gantt i.bad{background:var(--bad)}.x-gantt i.now{opacity:.5;animation:pl 1.2s infinite}
+.x-gantt em{font:10.5px var(--mono);font-style:normal;color:var(--faint);text-align:right}
+.x-files{font:11.5px var(--mono);color:var(--dim);line-height:1.7}.x-files b{color:var(--ok);font-weight:400}.x-files s{color:var(--bad);text-decoration:none}
+.x-side .acts{display:flex;gap:8px;margin-top:14px}
+</style></head><body>
+
+<div class="top"><h1>Agents page — new design</h1>
+<div class="sw"><button data-v="1">Design 1 · One list</button> <button data-v="2">Design 2 · Lanes</button> <button class="on" data-v="3">Design 3 · Lanes+ (new)</button>
+<label><input type="checkbox" id="busy" checked> show a busy day (sample)</label></div></div>
+
+<div class="frame">
+<div class="rail"><small>WORK</small><div>Chat</div><div>Chats</div><div class="on">Agents</div><div>Review</div><div>Git</div><small>CODE</small><div>Files</div><div>Search</div><div>Tests</div><div>Terminal</div><small>AUTOMATE</small><div>Loops</div><div>Memory</div><div>Command Center</div></div>
+<div class="main">
+
+<!-- DESIGN 1 -->
+<section class="view" id="v1">
+ <div class="hd"><h2>Agents</h2><span class="sub">every chat in this window and every loop on this Mac</span>
+  <div class="seg"><b class="on">All <i data-c="all"></i></b><b>Needs you <i data-c="needs"></i></b><b>Working <i data-c="work"></i></b><b>Asleep <i data-c="sleep"></i></b><b>Done <i data-c="done"></i></b></div></div>
+ <div class="strip" id="strip1"></div>
+ <div id="list1"></div>
+ <div class="loops">↻ <span>No loops on this Mac yet. A loop runs a prompt again and again on a timer.</span><button class="btn" style="margin-left:auto">New loop</button></div>
+</section>
+
+<!-- DESIGN 2 -->
+<section class="view" id="v2">
+ <div class="hd"><h2>Agents</h2><span class="sub" id="sum2"></span><div style="margin-left:auto;display:flex;gap:8px"><button class="btn">Wake all</button><button class="btn">Sleep idle</button><button class="btn pri">+ New agent</button></div></div>
+ <div class="d2"><div class="lanes" id="lanes"></div><aside class="side" id="side"></aside></div>
+</section>
+<!-- DESIGN 3 -->
+<section class="view on" id="v3">
+ <div class="hd x-hd"><h2>Agents</h2><span class="live"><i></i>live</span><span class="sub" id="sum3"></span><div style="margin-left:auto;display:flex;gap:8px"><button class="btn">Wake all</button><button class="btn">Sleep idle</button><button class="btn pri">+ New agent</button></div></div>
+ <div class="x-band" id="band3"></div>
+ <div class="x-wrap"><div class="x-lanes" id="lanes3"></div><aside class="x-side" id="side3"></aside></div>
+</section>
+
+
+</div></div>
+<p class="note" id="note"></p>
+
+<script>
+(function(){
+const X={ // extra numbers per agent, keyed by title start
+ 'Ship the inbox page':{ctx:48,steps:[9,9],tools:22,files:6,add:184,del:41,tin:27,tout:4,wait:72,model:'arie-1.1',spark:[12,30,34,28,40,38,22,0,0,0,0,0],turns:[4,9,6,12],log:[['Read the inbox code',14],['Built the page',96],['Ran the tests',41],['Asks to push',72,'now']],fl:['+ inbox/page.js','+ inbox/page.css','~ places.js']},
+ 'why would i see':{ctx:11,steps:[2,3],tools:5,files:1,add:0,del:0,tin:7,tout:0,err:'E_LIST_CLOSED',tries:1,model:'arie-1.1',spark:[18,26,31,0,0,0,0,0,0,0,0,0],turns:[7],log:[['Read the chat file',9],['Edited the message list',22],['Writing the answer',4,'bad']],fl:['~ chat/list.js']},
+ 'Rename the settings':{ctx:63,steps:[7,12],tools:31,files:4,add:62,del:58,tin:15,tout:3,model:'arie-1.1',spark:[22,35,41,38,44,40,46,39,42,47,41,43],turns:[3,5,4,6],log:[['Found every box',18],['Renamed 4 of 7',61],['Editing places.css',55,'now']],fl:['~ places.css','~ settings.js','~ places.js','~ sort.test.mjs']},
+ 'Loop · nightly':{ctx:22,steps:[2,4],tools:6,files:0,add:0,del:0,tin:5,tout:1,model:'arie-1.1',spark:[0,0,0,0,0,0,0,12,30,38,36,38],turns:[2,4],log:[['Pulled main',6],['npm test',48,'now']],fl:[],every:'1 h',runs:'23 runs · 22 green'},
+ 'Fix the wait estimate':{ctx:71,steps:[11,11],tools:40,files:3,add:91,del:23,tin:38,tout:6,model:'arie-1.1',spark:[30,42,44,40,38,45,41,39,0,0,0,0],turns:[6,11,9,8,10],log:[['Read the estimate code',21],['Rewrote the guess',140],['Tests pass',36]],fl:['~ wait.js','~ wait.css','+ wait.test.mjs']},
+ 'HOW DO WE FIX':{ctx:0,steps:[4,6],tools:9,files:2,add:12,del:3,tin:9,tout:1,mem:410,model:'arie-1.1',spark:[20,24,30,26,0,0,0,0,0,0,0,0],turns:[5,4],log:[['Read the list code',16],['Found the cause',48],['Went to sleep',0]],fl:['~ list.js','~ list.css']}};
+const ex=a=>X[Object.keys(X).find(k=>a.t.startsWith(k))]||{ctx:0,steps:[0,0],tools:0,files:0,add:0,del:0,tin:0,tout:0,spark:[],turns:[],log:[],fl:[]};
+const LC={needs:'#ffd75f',work:'#6aa8ff',done:'#4fb59a',sleep:'#8a8a8a',err:'#ff6b6b'};
+const ring=(p,c,sz=34,sw=3.5)=>{const r=sz/2-sw,C=2*Math.PI*r;return `<svg width="${sz}" height="${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="#2c2c2c" stroke-width="${sw}"/><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${p>80?'#ffd75f':c}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${C*p/100} ${C}" transform="rotate(-90 ${sz/2} ${sz/2})"/></svg>`};
+const spark=(v,c,w=200,h=26)=>{if(!v.length)return'';const m=Math.max(...v,1),pts=v.map((y,i)=>[i*(w/(v.length-1)),h-2-(y/m)*(h-4)]);const l=pts.map(p=>p.join(',')).join(' ');return `<svg class="x-sp" width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polygon points="0,${h} ${l} ${w},${h}" fill="${c}" opacity=".12"/><polyline points="${l}" fill="none" stroke="${c}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`};
+const bars=(v,c,w=90,h=24)=>{const m=Math.max(...v,1),bw=w/v.length;return `<svg width="${w}" height="${h}">${v.map((y,i)=>`<rect x="${i*bw+1}" y="${h-(y/m)*h}" width="${Math.min(bw-2,40)}" height="${(y/m)*h}" rx="1.5" fill="${c}" opacity="${.35+.65*(i/v.length)}"/>`).join('')}</svg>`};
+const sec=s=>s>=60?Math.floor(s/60)+'m '+(s%60)+'s':s+'s';
+const kk=n=>n?n+'k':'—';
+let sel3=null;
+window.draw3=function(A){
+ const L=[['needs','Needs you',['needs','err']],['work','Working',['work']],['done','Done',['done']],['sleep','Asleep',['sleep']]];
+ const E=A.map(a=>({...a,...ex(a)}));
+ const W=E.filter(a=>a.k==='work'),N=E.filter(a=>a.k==='needs'||a.k==='err');
+ const tps=W.reduce((s,a)=>s+(parseInt(a.spd)||0),0), tokAll=E.reduce((s,a)=>s+a.tin+a.tout,0);
+ const live=E.filter(a=>a.k!=='sleep'),ctxAvg=live.length?Math.round(live.reduce((s,a)=>s+a.ctx,0)/live.length):0;
+ const freed=E.filter(a=>a.k==='sleep').reduce((s,a)=>s+(a.mem||0),0);
+ const longest=Math.max(0,...N.map(a=>a.wait||0));
+ document.getElementById('sum3').textContent=`${A.length} agents · ${N.length} need you · ${W.length} working`;
+ document.getElementById('band3').innerHTML=
+  `<div><div class="v" style="color:${N.length?'#ffd75f':'inherit'}">${N.length}<small>${longest?'longest '+sec(longest):''}</small></div><div class="l">waiting on you</div>${bars([0,1,1,0,2,1,N.length],'#ffd75f',60,22)}</div>`+
+  `<div><div class="v">${W.length}<small>/ ${A.length}</small></div><div class="l">working now</div>${bars([1,2,3,2,2,3,W.length],'#6aa8ff',60,22)}</div>`+
+  `<div><div class="v">${tps||'—'}<small>t/s</small></div><div class="l">speed, all agents</div><svg width="70" height="24">${spark([40,52,61,58,70,66,74,79,tps||0],'#6aa8ff',70,24).replace(/^<svg[^>]*>|<\/svg>$/g,'')}</svg></div>`+
+  `<div><div class="v">${tokAll}k</div><div class="l">tokens today · ${E.reduce((s,a)=>s+a.tout,0)}k written</div>${bars([12,30,22,48,40,61,tokAll],'#9a9a9a',60,22)}</div>`+
+  `<div style="display:flex;gap:10px;align-items:center">${ring(ctxAvg,'#6aa8ff',40,4)}<div><div class="v">${ctxAvg}%</div><div class="l">avg context of 64k</div></div></div>`+
+  `<div><div class="v">${E.reduce((s,a)=>s+a.add,0)}<small style="color:var(--ok)">+</small> ${E.reduce((s,a)=>s+a.del,0)}<small style="color:var(--bad)">−</small></div><div class="l">lines changed · ${freed?'freed '+freed+' MB asleep':E.reduce((s,a)=>s+a.files,0)+' files'}</div></div>`;
+ const meter={needs:N.length?`longest wait ${sec(longest)}${E.some(a=>a.k==='err')?' · 1 stopped':''}`:'nothing waiting',work:W.length?`${tps} t/s · ${W.reduce((s,a)=>s+a.tools,0)} tool calls`:'idle',done:`${E.filter(a=>a.k==='done').reduce((s,a)=>s+a.files,0)} files · ${E.filter(a=>a.k==='done').reduce((s,a)=>s+a.add,0)} lines added`,sleep:`${freed} MB given back`};
+ if(sel3===null||!E.find(a=>a.t===sel3))sel3=(N[0]||E[0]).t;
+ document.getElementById('lanes3').innerHTML=L.map(([id,lab,ks])=>{const g=E.filter(a=>ks.includes(a.k));const c=LC[id];
+  return `<div class="x-lane" style="--lc:${c};--wash:${c}12"><div class="x-lh"><b>${g.length}</b><div><span>${lab}</span><em>${meter[id]}</em></div></div>`+
+  (g.length?g.map(a=>{const cc=LC[a.k];const [d,t]=a.steps;
+   const body=a.k==='needs'?`<div class="x-q">${a.what.replace('Asks: ','')}</div>`:a.k==='err'?`<div class="x-q err">${a.err} · tried ${a.tries}×<br><span style="font-family:-apple-system,sans-serif">${a.what.replace('Stopped by an error: ','')}</span></div>`:`<div class="x-w">${a.what}</div>`;
+   const prog=t?`<div class="x-steps" style="--lc:${cc}">${Array.from({length:t},(_,i)=>`<i class="${i<d?'d':i===d&&a.k==='work'?'n':''}"></i>`).join('')}</div><div class="x-stl"><span>step ${Math.min(d+(a.k==='work'?1:0),t)} of ${t}</span><span>${a.every?'every '+a.every:a.model}</span></div>`:'';
+   const sp=a.k==='work'?spark(a.spark,cc):'';
+   const ch=`<div class="x-ch"><div><b>${kk(a.tin+a.tout)}</b>tokens</div><div><b>${a.k==='work'?a.spd:a.k==='sleep'?a.mem+'MB':'—'}</b>${a.k==='sleep'?'freed':'speed'}</div><div><b>${a.tools}</b>tools</div><div><b>${a.files}</b>files</div></div>`;
+   const acts={needs:'<button class="btn first">Open</button><button class="btn pri">Answer</button>',err:'<button class="btn first">Open</button><button class="btn warn">Retry</button>',work:'<button class="btn first">Stop</button><button class="btn">Open</button>',done:'<button class="btn first">Sleep</button><button class="btn">Open</button>',sleep:'<button class="btn pri first">Wake</button>'}[a.k];
+   const clock=a.k==='needs'?'⏱ '+sec(a.wait):a.k==='sleep'?'zz '+a.since:a.since;
+   return `<div class="x-cd ${a.t===sel3?'sel':''}" data-t="${a.t.replace(/"/g,'')}"><div class="x-top"><div class="x-ring">${ring(a.ctx,cc)}<span>${a.ctx}%</span></div><div class="tt"><div class="t">${a.t}</div><div class="s">${a.tab} · ${a.where.split(' · ').slice(-1)[0]}</div></div></div>${body}${prog}${sp}${ch}<div class="x-ft"><span>${clock}</span>${acts}</div></div>`}).join('')
+  :`<div class="x-empty">${id==='needs'?'Nothing is waiting on you':id==='work'?'No agent is working':'None yet'}</div>`)+'</div>'}).join('');
+ const s=E.find(a=>a.t===sel3),cc=LC[s.k],tot=s.log.reduce((m,l)=>Math.max(m,l[1]),1);
+ document.getElementById('side3').innerHTML=`<h4>${s.t}</h4><div class="s">${s.tab} · ${s.where}</div>
+  <div class="x-big"><div class="x-ring" style="width:64px;height:64px">${ring(s.ctx,cc,64,6)}<span style="font-size:13px;color:var(--text)">${s.ctx}%</span></div><div class="st">context <b>${Math.round(s.ctx*0.64)}k</b> of 64k<br>${s.k==='err'?'<span style="color:var(--bad)">stopped '+s.since+' ago</span>':s.k==='needs'?'<span style="color:#ffd75f">waiting on you '+sec(s.wait)+'</span>':s.k==='sleep'?'asleep · '+s.mem+' MB freed':'running '+s.since}</div></div>
+  ${s.k==='needs'||s.k==='err'?`<div class="k">${s.k==='err'?'WHY IT STOPPED':'IT ASKS'}</div><div class="x-q ${s.k==='err'?'err':''}" style="margin:0">${s.k==='err'?s.err+'<br>':''}${s.what.replace(/^Asks: |^Stopped by an error: /,'')}</div>`:''}
+  <div class="k">NUMBERS</div><div class="x-kv"><div><b>${kk(s.tin)}</b>tokens in</div><div><b>${kk(s.tout)}</b>tokens out</div><div><b>${s.spd}</b>speed</div><div><b>${s.tools}</b>tool calls</div><div><b>${s.files}</b>files</div><div><b>${s.help}</b>helpers</div></div>
+  <div class="k">STEPS · TIME EACH TOOK</div><div class="x-gantt">${s.log.map(l=>`<div><span>${l[0]}</span><i class="${l[2]||''}" style="width:${Math.max(4,l[1]/tot*100)}%;${l[2]==='bad'?'':'background:'+cc}"></i><em>${l[1]?sec(l[1]):'—'}</em></div>`).join('')}</div>
+  <div class="k">TOKENS EACH TURN</div>${bars(s.turns.length?s.turns:[0],cc,298,34)}
+  <div class="k">FILES ${s.add||s.del?`· <span style="color:var(--ok)">+${s.add}</span> <span style="color:var(--bad)">−${s.del}</span>`:''}</div><div class="x-files">${s.fl.length?s.fl.map(f=>f[0]==='+'?'<b>'+f+'</b>':f).join('<br>'):'none touched'}${s.runs?'<br><span style="color:var(--faint)">'+s.runs+'</span>':''}</div>
+  <div class="acts">${{needs:'<button class="btn pri">Yes, push</button><button class="btn">No</button><button class="btn">Open</button>',err:'<button class="btn warn">Retry</button><button class="btn">Open</button><button class="btn">Copy error</button>',work:'<button class="btn">Open</button><button class="btn">Stop</button>',done:'<button class="btn">Open</button><button class="btn">Review changes</button>',sleep:'<button class="btn pri">Wake</button><button class="btn">Open</button>'}[s.k]}</div>`;
+ document.querySelectorAll('.x-cd').forEach(c=>c.onclick=()=>{sel3=E.find(a=>a.t.replace(/"/g,'')===c.dataset.t).t;draw3(A)});
+};
+})();
+</script>
+<script>
+const REAL=[
+ {k:'err',t:'why would i see a repsonse at the bottom of the chat…',tab:'⌘2',where:'arie-1.1 · employee.hearth.monster · bypass',what:'Stopped by an error: Could not update the message list — the reply came after the list was closed.',since:'6m',tok:'—',spd:'—',help:0},
+ {k:'sleep',t:'HOW DO WE FIX THE MID LIST ERROR',tab:'⌘1',where:'arie-1.1 · employee.hearth.monster',what:'Asleep: its app ended to give its memory back. A click wakes it.',since:'5m',tok:'—',spd:'—',help:0}];
+const SAMPLE=[
+ {k:'needs',t:'Ship the inbox page',tab:'⌘3',where:'arie-1.1 · ~/worktrees/inbox-page',what:'Asks: run git push to origin/inbox-page?',since:'1m',tok:'31k',spd:'—',help:0},
+ {k:'work',t:'Rename the settings boxes',tab:'⌘4',where:'arie-1.1 · ~/Desktop/PROJECTS/agentic-coder',what:'Editing places.css · step 7 of 12',since:'2m 14s',tok:'18k',spd:'41 t/s',help:2},
+ {k:'work',t:'Loop · nightly test run',tab:'loop',where:'Mac · every 1 h',what:'Running npm test (terminal)',since:'48s',tok:'6k',spd:'38 t/s',help:0},
+ {k:'done',t:'Fix the wait estimate',tab:'⌘5',where:'arie-1.1',what:'Done · 3 files changed, tests pass',since:'12m',tok:'44k',spd:'—',help:0}];
+const ORDER=[['needs','NEEDS YOU','d-needs'],['err','STOPPED','d-err'],['work','WORKING','d-work'],['done','DONE','d-done'],['sleep','ASLEEP','d-sleep']];
+const ACT={needs:'<button class="btn pri">Answer</button>',err:'<button class="btn warn">Retry</button><button class="btn">Open</button>',work:'<button class="btn">Open</button><button class="btn">Stop</button>',done:'<button class="btn">Open</button><button class="btn">Sleep</button>',sleep:'<button class="btn pri">Wake</button>'};
+let sel=0;
+function draw(){
+ const A=document.getElementById('busy').checked?[...SAMPLE,...REAL]:REAL;
+ const n=k=>A.filter(a=>a.k===k).length;
+ document.querySelectorAll('[data-c]').forEach(e=>{const c=e.dataset.c;e.textContent=c==='all'?A.length:n(c)});
+ document.getElementById('strip1').innerHTML=
+  `<div class="${n('err')?'warn':''}"><b>${n('needs')+n('err')}</b>need you${n('err')?' · '+n('err')+' stopped':''}</div><div><b>${n('work')}</b>working</div><div><b>${n('sleep')}</b>asleep <span style="color:var(--faint)">after 20 min idle</span></div><div><b>0 / ${A.some(a=>a.tab==='loop')?1:0}</b>loops running</div><div><b>${A.filter(a=>a.k==='work').reduce((s,a)=>s+parseInt(a.tok),0)||0}k</b>tokens in flight</div>`;
+ let h='';
+ ORDER.forEach(([k,lab,d])=>{const g=A.filter(a=>a.k===k);if(!g.length)return;
+  h+=`<div class="grp"><span class="dot ${d}"></span>${lab} <em>${g.length}</em></div>`;
+  g.forEach(a=>{h+=`<div class="row ${k==='err'?'ex':''}"><span class="dot ${d}"></span><div class="t">${a.t}<small>${a.tab} · ${a.where}</small></div><div class="what ${k==='err'?'err':''}">${a.what}</div><div class="n">${a.since}<span>since</span></div><div class="n">${a.tok}<span>tokens</span></div><div class="n">${a.help}<span>helpers</span></div><div class="acts">${ACT[k]}</div>`
+   +(k==='err'?`<div class="more">Could not update the message list — the reply came after the list was closed.<p>Last step before it stopped: writing the answer into the chat. Retry sends the same message again; your chat is kept.</p></div>`:'')+`</div>`})});
+ document.getElementById('list1').innerHTML=h;
+ // design 2
+ const L=[['needs','Needs you','d-needs',['needs','err']],['work','Working','d-work',['work']],['done','Done','d-done',['done']],['sleep','Asleep','d-sleep',['sleep']]];
+ if(sel>=A.length)sel=0;
+ document.getElementById('lanes').innerHTML=L.map(([id,lab,d,ks])=>{const g=A.map((a,i)=>[a,i]).filter(([a])=>ks.includes(a.k));
+  return `<div class="lane"><h3><span class="dot ${d}"></span>${lab}<em>${g.length}</em></h3>`+(g.length?g.map(([a,i])=>`<div class="cd ${i===sel?'sel':''}" data-i="${i}"><div class="t"><span class="dot ${ORDER.find(o=>o[0]===a.k)[2]}" style="margin-right:6px"></span>${a.t}</div><div class="w" style="${a.k==='err'?'color:#ff9b9b':''}">${a.what}</div><div class="f"><span>${a.tab}</span><span>${a.since}</span>${a.k==='work'?'<span>'+a.spd+'</span>':''}${ACT[a.k].split('</button>')[0]}</button></div></div>`).join(''):`<div class="empty">${id==='needs'?'Nothing waiting on you':id==='work'?'No agent is working':'None'}</div>`)+'</div>'}).join('');
+ const s=A[sel];
+ document.getElementById('side').innerHTML=`<h4>${s.t}</h4><div style="color:var(--faint);font-size:12px;margin-top:4px">${s.tab} · ${s.where}</div>
+  <div class="k">WHAT IT'S DOING</div>${s.k==='err'?`<div class="err">${s.what}</div>`:`<div style="color:var(--dim)">${s.what}</div>`}
+  <div class="k">NUMBERS</div><div class="kv"><div><b>${s.since}</b>since</div><div><b>${s.tok}</b>tokens</div><div><b>${s.spd}</b>speed</div><div><b>${s.help}</b>helpers</div></div>
+  <div class="k">LAST STEPS</div><ol><li>Read the chat file</li><li>Edited the message list</li><li style="color:${s.k==='err'?'var(--bad)':'inherit'}">${s.k==='err'?'Stopped while writing the answer':'Wrote the answer'}</li></ol>
+  <div class="acts">${ACT[s.k]}</div>`;
+ document.getElementById('sum2').textContent=`${n('needs')+n('err')} need you · ${n('work')} working · ${n('sleep')} asleep`;
+ document.querySelectorAll('.cd').forEach(c=>c.onclick=()=>{sel=+c.dataset.i;draw()});
+ const v=document.querySelector('.sw .on').dataset.v;
+ draw3(A);
+ document.getElementById('note').innerHTML=v==='3'?'<b>Design 3 · Lanes+.</b> Every lane has a big count and its own numbers (longest wait, total speed, files, memory given back). Every card has a context ring, a step bar, a speed line when working, and tokens · speed · tools · files. A question or error shows on the card itself. The band on top shows the whole Mac at a glance; the side panel has how long each step took, tokens each turn and the files it changed.':v==='1'
+  ?'<b>Design 1 · One list.</b> One row per agent, full width, grouped by what it needs from you (Needs you → Stopped → Working → Done → Asleep). The error is no longer cut off: a stopped agent opens its full reason and a <b>Retry</b> button. Numbers line up in columns, filters show counts, and the empty loops box says what a loop is.'
+  :'<b>Design 2 · Lanes.</b> Four lanes (Needs you · Working · Done · Asleep), one card each, the main button on the card. Click a card and the side panel shows the full reason, numbers and last steps. Empty lanes say so in words.';
+}
+document.querySelectorAll('.sw button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.sw button').forEach(x=>x.classList.remove('on'));b.classList.add('on');document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));document.getElementById('v'+b.dataset.v).classList.add('on');draw()});
+document.getElementById('busy').onchange=draw;draw();
+</script></body></html>

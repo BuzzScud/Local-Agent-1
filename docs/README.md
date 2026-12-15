@@ -8,7 +8,8 @@ files with nothing loaded from outside; download one and open it in a browser to
 
 | File | Kind | Title | Size | Saved |
 |---|---|---|---|---|
-| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 896 KB | 2026-12-15 |
+| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 906 KB | 2026-12-15 |
+| [design rounds/agentic-coder-agents-lanes-2026-12-15.html](design%20rounds/agentic-coder-agents-lanes-2026-12-15.html) | page | Agents page — new design | 31 KB | 2026-12-15 |
 | [reports/agentic-coder-core-rebuild-before-after-2026-12-14.html](reports/agentic-coder-core-rebuild-before-after-2026-12-14.html) | page | Agentic Coder: the core rebuild, before and after · 14 Dec 2026 | 16 KB | 2026-12-15 |
 | [reports/agentic-coder-architecture-audit-2026-12-14.html](reports/agentic-coder-architecture-audit-2026-12-14.html) | page | Agentic Coder: architecture audit and comparison · 14 Dec 2026 | 25 KB | 2026-12-15 |
 | [tests/agentic-coder-hearth-room-2026-12-14-2040.html](tests/agentic-coder-hearth-room-2026-12-14-2040.html) | page | hearth room check | 11 KB | 2026-12-15 |

@@ -219,8 +219,25 @@ export async function runWindow({ folder = process.cwd(), args = [], env = proce
         model: l?.modelName ?? null, served: l?.served ?? null, mode: l?.mode ?? null, phase: live.phase ?? null, verb: live.verb ?? null, turnStart: live.turnStart ?? null, tokens: live.tokens ?? 0, tps: live.tps ?? null, task: live.task ?? null,
         running: live.running?.label ? `${live.running.label}${live.running.arg ? ` ${live.running.arg}` : ''}`.slice(0, 160) : null, writing: live.writing?.path ?? null, waiting: Boolean(live.waiting),
         asks: l?.perm ? String(l.perm.question || l.perm.title || l.perm.command || l.perm.name || 'a question').slice(0, 160) : null,
-        helpers: live.helpers ?? null, loops: l?.loopsBadge ?? null, spend: l?.spend ?? '', ctx: l?.stats ?? null, pid: r.proc?.pid ?? null, last: r.asleep ? null : lastWords(r), canSleep: !r.asleep && r !== active && canSleep(r, Infinity, 1) };
+        helpers: live.helpers ?? null, loops: l?.loopsBadge ?? null, spend: l?.spend ?? '', ctx: l?.stats ?? null, pid: r.proc?.pid ?? null, last: r.asleep ? null : lastWords(r), canSleep: !r.asleep && r !== active && canSleep(r, Infinity, 1),
+        ...workOf(r) };
     }) };
+  }
+  // The Agents board's lanes (15 Dec 2026, the owner's pick "Design 3 · Lanes+"): what each tab has done so far, from what
+  // the window holds already: its to-dos, the files it changed, its tool steps (the newest 6 with their time) and the
+  // speeds of its last replies.
+  function workOf(r) {
+    const l = r.st?.last;
+    const todos = l?.todos ?? [], done = (t) => t.status === 'done' || t.status === 'completed';
+    const files = (l?.files ?? []).map((f) => ({ name: tilde(f.name ?? ''), add: f.add ?? 0, del: f.del ?? 0 }));
+    const tools = Object.values(r.st?.steps ?? {}).filter((s) => s && !['think', 'said', 'note', 'machine'].includes(s.k));
+    return {
+      todo: todos.length ? { done: todos.filter(done).length, total: todos.length, now: String(todos.find((t) => !done(t))?.text ?? todos.find((t) => !done(t))?.content ?? '').slice(0, 120) || null } : null,
+      files: { n: files.length, add: files.reduce((s, f) => s + f.add, 0), del: files.reduce((s, f) => s + f.del, 0), list: files.slice(0, 6) },
+      tools: tools.length,
+      steps: tools.slice(-6).map((s) => ({ label: String(s.label ?? s.k ?? ''), arg: String(s.path ?? s.arg ?? '').slice(0, 80), ms: s.ms ?? null, err: Boolean(s.err) })),
+      speeds: (l?.meter?.speeds ?? []).map((x) => (typeof x === 'number' ? x : x?.tps ?? null)).filter((x) => x != null).slice(-12),
+    };
   }
   // Whether any page of this window is in front (each says so: { t: 'focus', on }); a colour that comes while its tab is not
   // the one shown, or while the window is not in front, flashes until it is (alertOf).
