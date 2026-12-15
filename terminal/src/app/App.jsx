@@ -220,7 +220,16 @@ export function App({ opts, win, onRestart }) {
   const loopsUi = useRef(null);
   const loopsSize = useRef(null); // the window's size before /loops grew it
   const { pickLevels, pickLevel, waitForBattle, waitForOthers, modelKey, timeLoad, timeLoaded, timeWarmed, timeDone, listOtherWindows, pushFn, fold, flashFn, setModeFn, openHub, switchModel, openChoice, startCopy, askCopyBack, doPutBack, relimit, applyKeep, saveOwnLevel, setOwn, ownLevel } = modelPart(self);
-  const [input, setInput] = useState({ value: '', cursor: 0 });
+  // The prompt's text, kept current as each key lands (15 Dec 2026): React's state changes only at the next draw, so on a
+  // busy Mac an enter that arrived in its own read before that draw read an empty box and sent nothing (resize.test's
+  // "text and enter arriving together", flaky 3 times that week). The key handler reads inputNow (S.current.input).
+  const [input, setInputState] = useState({ value: '', cursor: 0 });
+  const inputNow = useRef(input);
+  const setInput = useCallback((next) => {
+    const v = typeof next === 'function' ? next(inputNow.current) : next;
+    inputNow.current = v;
+    setInputState(v);
+  }, []);
   const [menuIndex, setMenuIndex] = useState(0);
   const startedIn = useRef(firstMode(opts.mode, settings)).current;
   const [mode, setModeState] = useState(startedIn.mode);
@@ -429,6 +438,8 @@ export function App({ opts, win, onRestart }) {
   // Everything the key handler needs, always current.
   const S = useRef({});
   S.current = { input, perm, picker, popup, menuIndex, mode, starting, live, queued, tooSmall, meters, mouse, btw, answerWait, remoteState, agentsView, agentsState, loopsOn, model, catalog, homeLook, botOn, steps, usage };
+  // The prompt's text as the keys left it, not as the last draw had it (inputNow above).
+  Object.defineProperty(S.current, 'input', { get: () => inputNow.current, enumerable: true });
   const flash = useCallback(flashFn, []);
   // Text selected in the prompt (shift + arrows) is copied as soon as the
   // selection settles, like Claude Code's copy on select. Not the whole of it
