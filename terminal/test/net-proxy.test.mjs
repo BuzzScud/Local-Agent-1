@@ -21,7 +21,7 @@ test('on the list: the site and the names under it; never an address', () => {
   expect(netAllowed('files.pythonhosted.org', list)).toBe(true);
   expect(netAllowed('evilgithub.com', list)).toBe(false);
   expect(netAllowed('github.com.evil.io', list)).toBe(false);
-  expect(netAllowed('140.82.112.3', [...list, '140.82.112.3'])).toBe(false);
+  expect(netAllowed('203.0.113.7', [...list, '203.0.113.7'])).toBe(false);
   expect(NET_DEFAULT).toContain('registry.npmjs.org');
 });
 
