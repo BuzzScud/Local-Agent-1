@@ -327,8 +327,14 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a chat width saved 
     // a width that fits is kept as dragged
     await p.js(`document.getElementById('wbrow').style.setProperty('--chatw', '600px')`);
     expect(await p.js(`Math.round(document.getElementById('body').getBoundingClientRect().width)`)).toBe(600);
-    // the agent starts writing a new file: it opens and is not there yet; written, the next step reads it again
+    // the agent edits files: none opens on its own (15 Dec 2026, the owner: "never on its own, only if the user asks or
+    // opens it"), and its own notes (.agentic/) never light up or open
     const ai = `window.WB.part('ai')`;
+    await p.js(`${ai}.follow({ editing: [{ path: 'src/other.mjs', lines: [1] }, { path: '.agentic/memory/session.md', lines: [1] }], working: true })`);
+    await Bun.sleep(600);
+    expect(await p.js(`JSON.stringify(window.WB.state().tabs.flat())`)).not.toMatch(/other\.mjs|session\.md/);
+    // a new file you opened before the agent wrote it: not there yet; written, the next step reads it again
+    await p.js(`window.WB.openFile('src/total.mjs', { focus: false })`);
     await p.js(`${ai}.follow({ editing: [{ path: 'src/total.mjs', lines: [] }], working: true })`);
     expect(await p.until(`[...document.querySelectorAll('.wbx-ed')].some((e) => e.textContent.includes('src/total.mjs is not there.'))`)).toBe(true);
     writeFileSync(join(p.folder, 'src', 'total.mjs'), 'export const total = (xs) => xs.reduce((a, b) => a + b, 0);\n');
@@ -373,8 +379,10 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a path still being 
     p.setState({ live: { phase: 'working', writing: { path: 'src/to', pathDone: false, name: 'Write', tokens: 3 } } });
     await Bun.sleep(900);
     expect(await p.js(tabNames)).not.toContain('src/to');
+    // whole, it still opens nothing on its own (15 Dec 2026)
     p.setState({ live: { phase: 'working', writing: { path: 'src/price.mjs', pathDone: true, name: 'Edit', tokens: 9 } } });
-    expect(await p.until(`window.WB.state().tabs.flat().includes('f:src/price.mjs')`)).toBe(true);
+    await Bun.sleep(900);
+    expect(await p.js(tabNames)).not.toContain('src/price.mjs');
     expect(await p.js(tabNames)).not.toContain('src/to"');
     // a tab kept from last time whose file is gone: closed by itself, no "is not there" left
     await p.js(`window.WB.openFile('src/gone-since.mjs', { dropGone: true, focus: false })`);
@@ -390,6 +398,9 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a path still being 
     expect(bar.scrolls).toBe(true);
     expect(bar.onInView).toBe(true);
     expect(bar.ed).toBeGreaterThan(500);
+    // under 640 px the file wraps its lines and has no minimap, so no line runs out of sight (15 Dec 2026)
+    await p.on('Emulation.setDeviceMetricsOverride', { width: 600, height: 860, deviceScaleFactor: 1, mobile: false });
+    expect(await p.until(`(() => { const e = window.monaco.editor.getEditors().find((x) => x.getModel() && x.getLayoutInfo().width > 0 && x.getLayoutInfo().width < 640); return Boolean(e) && e.getOption(window.monaco.editor.EditorOption.wordWrap) === 'on' && !e.getOption(window.monaco.editor.EditorOption.minimap).enabled; })()`)).toBe(true);
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 90_000);

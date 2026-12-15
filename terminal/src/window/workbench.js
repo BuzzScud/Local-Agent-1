@@ -435,6 +435,10 @@
         g.editor = m.editor.create(g.codeEl, { ...edOpts(), model: null, readOnly: !can.write });
         g.editor.onDidFocusEditorText(() => focusGroup(g));
         g.editor.onDidChangeCursorPosition(renderFoot);
+        // a pane under 640 px (beside the chat) wraps its lines and has no minimap (15 Dec 2026: beside the chat the
+        // lines ran out of sight under a minimap in the middle of the pane); wider, your own Wrap and Minimap again
+        let tight = null;
+        g.editor.onDidLayoutChange((l) => { const now = l.width < 640; if (now === tight) return; tight = now; g.editor.updateOptions({ wordWrap: S.wrap || now ? 'on' : 'off', minimap: { enabled: S.minimap && !opts.narrow && !now } }); });
         g.editor.addAction({ id: 'wb.toChat', label: 'Add the selection to the chat', contextMenuGroupId: '9_cutcopypaste', contextMenuOrder: 9, precondition: host.toChat ? undefined : 'false', run: (ed) => toChat(ed) });
         for (const p of parts) p.editor?.(g);
       }

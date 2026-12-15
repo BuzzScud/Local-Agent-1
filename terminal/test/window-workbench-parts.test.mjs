@@ -101,11 +101,13 @@ async function openWorkbench() {
 test.skipIf(needs('chrome', findChrome))('in a real browser: the agent\'s steps light up and open its file; its reply comes up for review with Keep and Undo; Fix, Explain and the commit message reach the app', async () => {
   const p = await openWorkbench();
   try {
-    // it works: a file read lights up in the tree, the file it edits opens beside you with its new line marked
+    // it works: a file read lights up in the tree; the file it edits, open because you opened it (it never opens one on
+    // its own, 15 Dec 2026), has its new line marked
     await p.js(`window.WB.setView('files')`);
     await p.until(`document.querySelectorAll('.wbx-side-b .wbx-row').length >= 3`);
     await p.click('.wbx-side-b .wbx-row', 'src');
     await p.until(`[...document.querySelectorAll('.wbx-side-b .wbx-row')].some((e) => e.textContent.includes('cart.mjs'))`);
+    await p.js(`window.WB.openFile('src/price.mjs', { focus: false })`);
     p.setState({ live: { phase: 'working' }, wbTurn: null, steps: { s1: { k: 'read', arg: '"src/cart.mjs"' }, s2: { k: 'diff', path: 'src/price.mjs', hunk: [['-', 4, null, '  return price'], ['+', null, 4, '  return Math.max(0, …)']] } } });
     expect(await p.until(`window.WB.state().tabs.flat().includes('f:src/price.mjs') && document.querySelectorAll('.wbx-side-b .wbx-live').length === 2`)).toBe(true);
     expect(await p.until(`document.querySelectorAll('.wbx-ed .wbx-ai-line').length === 1`)).toBe(true);

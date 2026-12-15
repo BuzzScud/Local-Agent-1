@@ -148,7 +148,9 @@
 .wbx-wl .wbx-row { align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; box-sizing: border-box; }
 .wbx-wl .wbx-row:hover, .wbx-wl .wbx-row:focus-visible { background: var(--wbx-raise); outline: none; }
 .wbx-wl .wbx-row .wbx-key { flex: none; color: var(--wbx-faint); font-size: 12px; }
-.wbx-notice { flex: none; }
+.wbx-notice { flex: none; position: relative; z-index: 60; background: var(--wbx-bg, #18181b); }
+/* the editor's widgets that go past its top (fixedOverflowWidgets) stay under the notice and the tabs */
+.wbx .monaco-editor .overflowingContentWidgets { z-index: 40 !important; }
 .wbx-asks { padding: 2px 10px 10px; display: flex; flex-wrap: wrap; gap: 6px; }
 /* a narrow place: the side pane takes it whole while it is open */
 .wbx-narrow .wbx-side:not([hidden]) { flex: 1; width: auto !important; }

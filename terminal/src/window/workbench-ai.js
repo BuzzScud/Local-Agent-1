@@ -20,9 +20,13 @@
       spark: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.8 1.8M10.2 10.2L12 12M12 4l-1.8 1.8M5.8 10.2L4 12"/></svg>',
     });
 
-    // ---------- follow it live: what it reads and edits lights up in the tree; the file it edits opens beside you with
-    // its new lines marked, without taking the keys from where you are typing
+    // ---------- follow it live: what it reads and edits lights up in the tree; a file it edits that you have open shows
+    // its new lines marked, without taking the keys from where you are typing. It never opens a file on its own (15 Dec
+    // 2026, the owner: "never on its own, only if the user asks or opens it"), and its own notes (.agentic/: memory,
+    // session notes) are not your files: they never light up, open or count as changed.
+    const ownNotes = (p) => /(^|\/)\.agentic\//.test(String(p ?? ''));
     function follow({ reading = [], editing = [], working = true } = {}) {
+      reading = reading.filter((p) => !ownNotes(p)); editing = editing.filter((e) => !ownNotes(e?.path));
       const was = A.working; A.working = working;
       const paths = [...reading, ...editing.map((e) => e.path)].filter(Boolean);
       if (paths.length) api.touch(paths, who());
@@ -33,9 +37,9 @@
         if (A.follow) {
           const first = (e.lines ?? []).length ? Math.min(...e.lines) : null;
           const open = api.docOf(`f:${e.path}`);
-          // opened while it was still being written, it said "is not there": now that it is written, it is read again
-          if (!open || open.error) api.openFile(e.path, { focus: false, ...(first ? { line: first, col: 1 } : {}) });
-          else if (first) reveal(e.path, first);
+          // open while it was still being written, it said "is not there": now that it is written, it is read again
+          if (open?.error) api.openFile(e.path, { focus: false, ...(first ? { line: first, col: 1 } : {}) });
+          else if (open && first) reveal(e.path, first);
         }
         mark(e.path);
       }
@@ -62,7 +66,7 @@
     // change and Keep or Undo
     function done({ ref = null, files = [] } = {}) {
       A.working = false; api.settle(); api.renderFoot();
-      const list = files.filter((f) => f?.path).map((f) => ({ path: f.path, status: f.status ?? 'changed', state: f.undone ? 'undone' : 'waiting', why: null }));
+      const list = files.filter((f) => f?.path && !ownNotes(f.path)).map((f) => ({ path: f.path, status: f.status ?? 'changed', state: f.undone ? 'undone' : 'waiting', why: null }));
       if (!list.length) { unmark(); return; }
       A.turn = { ref, files: list, at: Date.now(), pick: list[0].path, ask: null };
       say();
@@ -187,7 +191,7 @@
         A.ask ? h('div', { class: 'wbx-say bad' }, A.ask) : null].filter(Boolean);
       },
       // the Follow switch only where the page tells this part what the agent does (host.live)
-      foot: () => [!host.live ? null : h('button', { type: 'button', class: A.follow ? 'on' : '', title: `Follow ${who()}: open the file it edits and mark its new lines (click to turn ${A.follow ? 'off' : 'on'})`, onclick: () => { A.follow = !A.follow; host.store?.set('follow', A.follow); api.renderFoot(); } }, h('span', { html: api.icon('eye').innerHTML }), A.working ? ` ${who()} is working` : ' Follow'),
+      foot: () => [!host.live ? null : h('button', { type: 'button', class: A.follow ? 'on' : '', title: `Follow ${who()}: mark the new lines in the files it edits that you have open (click to turn ${A.follow ? 'off' : 'on'})`, onclick: () => { A.follow = !A.follow; host.store?.set('follow', A.follow); api.renderFoot(); } }, h('span', { html: api.icon('eye').innerHTML }), A.working ? ` ${who()} is working` : ' Follow'),
         A.turn && waiting().length ? h('button', { type: 'button', title: 'Review what the reply changed', onclick: openReview }, `Review ${waiting().length}`) : null],
       commands: () => [
         { title: `${who()}: Follow On or Off`, k: '', run: () => { A.follow = !A.follow; host.store?.set('follow', A.follow); api.renderFoot(); } },
