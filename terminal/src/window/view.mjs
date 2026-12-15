@@ -63,6 +63,12 @@ export function stepView(x) {
   const s = { key: x.key, at: x.at ?? null };
   if (x.type === 'thinking') return { ...s, k: 'think', text: tilde(x.text), tokens: x.tokens ?? 0, ms: x.secs >= 0.05 ? Math.round(x.secs * 1000) : null, ...(x.reused ? { reused: x.reused } : {}) };
   if (x.type === 'text') return { ...s, k: 'said', text: tilde(x.text), ...(x.reused ? { reused: x.reused } : {}) };
+  // the app's own checks (the layout check, the page check, the design look, the second look: rail.jsx CheckNode) as a
+  // step of their own (14 Dec 2026, the chat redesign: before, a row "App" with the whole sentence, or the terminal's text)
+  if (x.type === 'note' && Array.isArray(x.check?.problems)) {
+    const c = x.check, secs = c.secs ?? Number(/^([\d.]+) s$/.exec(c.where ?? '')?.[1] ?? NaN);
+    return { ...s, k: 'check', title: c.title ?? 'Layout check', page: tilde(c.page ?? ''), problems: c.problems.slice(0, 6).map((p) => short(p, 300)), more: Math.max(0, c.problems.length - 6), ok: c.ok ?? null, bad: c.bad ?? null, where: c.where && !/^[\d.]+ s$/.test(c.where) ? c.where : null, again: Boolean(c.again), sent: c.sent ?? !c.again, ms: Number.isFinite(secs) ? Math.round(secs * 1000) : null, text: short(x.text, 600) };
+  }
   if (x.type === 'note') return { ...s, k: 'note', text: short(x.text, 600), tone: x.tone ?? 'dim' };
   if (x.type === 'machine') {
     const notes = (x.contexts ?? []).flatMap((c) => (c.items ?? []).map((i) => ({ from: i.from, text: short(i.text, 400), tokens: i.tokens ?? 0 })));
@@ -98,7 +104,7 @@ const todoNow = (x) => (x?.type === 'tool' && x.view?.kind === 'todos' ? (x.view
 export function partsOf(rows, ctx = { plan: null, raws: new Map() }) {
   const parts = [];
   for (const r of rows ?? []) {
-    let cur = { key: null, title: short(r.text ?? r.guess ?? '', 300), said: Boolean(r.text), plan: false, keys: [], row: r.id ?? null };
+    let cur = { key: null, title: short(r.text ?? r.guess ?? '', 300), said: Boolean(r.text), plan: false, keys: [], row: r.id ?? null, ...(r.text && tilde(r.text).length > 300 ? { full: tilde(r.text) } : {}) };
     parts.push(cur);
     for (const x of flatAll(r.list)) {
       const now = todoNow(x);
@@ -131,9 +137,11 @@ export function viewItem(it, ctx) {
     }
     case 'taskend': { const f = groupFacts(it.rows.flatMap((r) => r.list)); return { t: 'taskend', key: `end${it.rows[0]?.id}`, facts: factsOf(f) }; }
     // text: why a reply that did not end done stopped ("Interrupted · …", END_WORDS), as the terminal's end line says it.
-    case 'done': return { t: 'done', key: it.key, past: it.past, secs: it.secs, at: it.at, usd: it.usd ?? 0, steps: it.steps ?? 0, calls: it.calls ?? null, reason: it.reason, text: it.text ?? null, left: it.left ?? 0 };
+    case 'done': return { t: 'done', key: it.key, past: it.past, secs: it.secs, at: it.at, usd: it.usd ?? 0, steps: it.steps ?? 0, calls: it.calls ?? null, reason: it.reason, text: it.text ?? null, left: it.left ?? 0, reread: it.reread ?? null };
     case 'made': return { t: 'made', key: it.key, files: (it.files ?? []).map((f) => ({ name: base(f.path), created: f.created })) };
-    case 'note': return it.check ? null : { t: 'note', key: it.key, text: short(it.text, 600), tone: it.tone ?? 'dim' };
+    // a check, and a thought after the reply's last step, are steps the window draws in the reply's box (14 Dec 2026)
+    case 'note': return Array.isArray(it.check?.problems) ? { t: 'step', key: it.key, step: stepView(it) } : it.check ? null : { t: 'note', key: it.key, text: short(it.text, 600), tone: it.tone ?? 'dim' };
+    case 'thinking': return { t: 'step', key: it.key, step: stepView(it) };
     case 'divider': return { t: 'divider', key: it.key, text: short(it.text, 200) };
     case 'sorted': return { t: 'note', key: it.key, text: short(it.text, 300), tone: 'dim' };
     // The start's memory line shows in the window as a note (memory-start.mjs); the rest of the start is the page's.

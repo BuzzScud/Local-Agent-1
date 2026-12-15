@@ -174,7 +174,7 @@ button { font: inherit; color: inherit; }
 #chatgrip::after { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; width: 7px; cursor: col-resize; }
 #chatgrip:hover::after { background: var(--accent-bg); }
 .convo-wrap { flex: 1; min-height: 0; position: relative; }
-.convo { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 2px 14px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px); }
+.convo { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 16px 0 14px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px); }
 /* Its scroll bar (18 Nov 2026, the UI audit: it had none at all, so nothing said how long a conversation was): the
    window's thin one, shown while the pointer is over it or it scrolls, out of sight the rest of the time. */
 .convo::-webkit-scrollbar-thumb { background-color: transparent; }
@@ -186,7 +186,7 @@ button { font: inherit; color: inherit; }
    chat keeps its column, the editor at least 420 px (the rail's width is counted in the window's). */
 @media (min-width: 1000px) { .wbrow.ed > .body { flex-basis: clamp(360px, var(--chatw, clamp(420px, 38vw, 700px)), calc(100vw - 420px - var(--railw, 0px))); } }
 /* Your message in a box of its own on the right, the model's answer in one on the left (5 Dec 2026, the owner's pick) */
-.you { margin: 16px 0 10px auto; width: fit-content; max-width: min(760px, 88%); padding: 8px 14px; background: var(--raise2); border-radius: 14px 14px 4px 14px; font: 14.5px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; display: flex; gap: 10px; }
+.you { margin: 18px 0 10px auto; width: fit-content; max-width: min(760px, 88%); padding: 9px 14px; background: var(--raise2); border-radius: 14px 14px 4px 14px; font: 14px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; display: flex; gap: 10px; }
 .you .m { display: none; }
 .you > div { min-width: 0; }
 .you .cards { color: var(--faint); font-size: 12px; margin-top: 3px; }
@@ -209,14 +209,16 @@ button { font: inherit; color: inherit; }
 .picfull { position: fixed; inset: 0; z-index: 20; background: rgba(8,8,10,.88); display: grid; place-items: center; padding: 32px; cursor: zoom-out; }
 .picfull img { max-width: 100%; max-height: calc(100vh - 80px); border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 .picfull .hint { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: var(--faint); font: 12px var(--mono); }
-.reply { font: 14px/1.6 var(--sans); color: #dcdce0; margin: 10px 0 8px; width: fit-content; max-width: min(1060px, 100%); min-width: 0; padding: 9px 14px; background: var(--raise); border: 1px solid var(--hair); border-radius: 14px 14px 14px 4px; overflow-wrap: anywhere; }
+/* The answer (14 Dec 2026, "1 · Steps box, answer under it"): open text under its reply's box, no bubble, its words on the
+   box's inner edge (--in, one pixel more: it has no border). */
+.reply { font: 14px/1.62 var(--sans); color: #dcdce0; margin: 0; max-width: min(1060px, 100%); min-width: 0; padding: 12px calc(var(--in, 14px) + 1px) 6px; overflow-wrap: anywhere; }
 .reply > :last-child, .reply .rb > :last-child { margin-bottom: 0; }
 .reply pre, .reply code { font-family: var(--mono); font-size: 12.5px; }
-.reply p { margin: 0 0 9px; } .reply ul, .reply ol { margin: 0 0 9px; padding-left: 22px; } .reply li { margin: 2px 0; }
+.reply p { margin: 0 0 10px; } .reply ul, .reply ol { margin: 0 0 10px; padding-left: 22px; } .reply li { margin: 0 0 6px; padding-left: 2px; } .reply li::marker { color: var(--faint); } .reply i { color: #e6e6ea; }
 .reply code { background: var(--raise2); border-radius: 4px; padding: 1px 5px; color: #e6e6ea; }
-.reply pre { background: var(--raise); border: 1px solid var(--hair); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 0 0 9px; }
-.reply b { color: #fff; } .reply h1, .reply h2, .reply h3 { font-size: 13px; margin: 12px 0 6px; color: #fff; }
-.reply table { border-collapse: collapse; margin: 0 0 9px; } .reply td, .reply th { border: 1px solid var(--hair2); padding: 3px 8px; text-align: left; }
+.reply pre { background: #141416; border: 1px solid var(--hair); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 0 0 9px; }
+.reply b { color: #fff; font-weight: 600; } .reply h1, .reply h2, .reply h3 { font-size: 14px; margin: 14px 0 6px; color: #fff; }
+.reply table { border-collapse: collapse; margin: 0 0 10px; font-size: 13px; } .reply td, .reply th { border: 1px solid var(--hair2); padding: 3px 8px; text-align: left; }
 .writing { color: #cfcfd4; }
 .trow { margin: 0 0 0 4px; border-left: 1px solid var(--hair); border-right: 1px solid var(--hair); background: var(--raise); }
 .trow.first { border-top: 1px solid var(--hair); border-radius: 10px 10px 0 0; margin-top: 8px; }
@@ -243,11 +245,11 @@ button { font: inherit; color: inherit; }
 .step.err .k, .step.err .e { color: var(--bad); }
 .tend { margin: 0 0 6px 4px; border: 1px solid var(--hair); border-top: 1px solid var(--hair); border-radius: 0 0 10px 10px; background: rgba(0,0,0,.18); padding: 7px 14px; color: var(--faint); font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
 .tend .ok { color: var(--accent); } .tend .bad { color: var(--bad); }
-.endline { margin: 4px 0 10px 6px; color: var(--faint); font: 12px/1.5 var(--sans); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.endline { margin: 2px 0 10px; padding: 0 calc(var(--in, 14px) + 1px); color: var(--faint); font: 12px/1.5 var(--sans); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .endline .mk { color: var(--accent); }
-.made { margin: 6px 0 2px 4px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--faint); }
+.made { margin: 6px 0 2px; padding: 0 calc(var(--in, 14px) + 1px); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--faint); }
 .made .f { background: var(--raise2); border-radius: 6px; padding: 1px 8px; color: #87d7ff; }
-.note { margin: 6px 0 6px 4px; color: var(--faint); font-size: 12px; white-space: pre-wrap; }
+.note { margin: 6px 0; padding: 0 calc(var(--in, 14px) + 1px); color: var(--faint); font-size: 12px; white-space: pre-wrap; }
 .note.warn { color: var(--sand); } .note.error { color: var(--bad); } .note.ok { color: var(--accent); }
 .divider { margin: 14px 0 8px; color: var(--faint); font-size: 12px; display: flex; align-items: center; gap: 10px; }
 .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--hair); }
@@ -277,7 +279,10 @@ button { font: inherit; color: inherit; }
 /* The chat box with the run's details on top, in one frame (4 Dec 2026, the owner, on the card's details row and the
    status line: "can we combine it at the chat box instead?"): what it does, the request's time, this step's tokens and
    speed, the first word, who answers and where, the context and the to-do; the line it had before, while it rests. */
-.pframe { margin-top: 4px; }
+.pframe { margin-top: 4px; max-width: var(--colw, 1060px); }
+/* the scroll bar's room (8 px, ::-webkit-scrollbar) is kept beside the conversation, so the chat box ends where its boxes do */
+.modes, .tray, .menu { max-width: var(--colw, 1060px); }
+#pframe, .modes, .tray, .menu { margin-right: 8px; }
 .pframe.on { border: 1px solid var(--hair2); border-radius: 10px; overflow: hidden; }
 .pframe.on .prompt { border: 0; border-radius: 0; margin-top: 0; }
 .pframe.on .status { flex-direction: column; align-items: stretch; gap: 2px; padding: 7px 14px; min-height: 0; border-bottom: 1px solid var(--hair); background: #1b1b1e; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
@@ -308,15 +313,16 @@ button { font: inherit; color: inherit; }
 .menu .mi { display: flex; gap: 14px; padding: 4px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .menu .mi .l { color: var(--text); min-width: 160px; } .menu .mi .d { color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
 .menu .mi.on { background: var(--accent-bg); } .menu .mi.on .l { color: var(--accent); }
-.modes { display: flex; align-items: center; gap: 10px; padding: 7px 2px 10px; font: 12px/1.5 var(--sans); color: var(--faint); white-space: nowrap; overflow: hidden; }
+.modes { display: flex; align-items: center; gap: 10px; padding: 8px calc(var(--in, 14px) + 1px) 10px; font: 12px/1.5 var(--sans); color: var(--faint); white-space: nowrap; overflow: hidden; }
 /* nothing cut at the right: a tight footer leaves out the model, which the title bar names; so does home, which says it once */
-.modes.tight .mn, .modes.tight .mn + .sep, .body.homepage .modes .mn, .body.homepage .modes .mn + .sep { display: none; }
-.modes .sep { color: #45454b; } .modes .sp { flex: 1; min-width: 6px; }
+.modes.tight .mn, .modes.tight .mw, .modes.tight .mn + .sep, .modes.tight .mw + .sep, .body.homepage .modes .mn, .body.homepage .modes .mw, .body.homepage .modes .mn + .sep, .body.homepage .modes .mw + .sep { display: none; }
+.modes .mw { flex-shrink: 2; min-width: 0; overflow: hidden; white-space: nowrap; }
+.modes .sep { color: #55555c; } .modes .rdy { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; } .modes .sp { flex: 1; min-width: 6px; }
 /* a narrow window (fitModes): "(shift+tab to cycle)" goes first, then the model's name ends in … (the loops' words a little
    too); the folder keeps its name (22 letters at most), and the mode always shows whole */
 .modes > span, .modes .modeb, .modes .subb { flex-shrink: 0; }
 .modes .mn, .modes .mf, .modes .lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.modes .mn { flex-shrink: 6; min-width: 48px; } .modes .mf { max-width: 22ch; flex-shrink: 1; } .modes .lb { flex-shrink: 1; } .modes.tight .hk2 { display: none; }
+.modes .mn { flex-shrink: 6; min-width: 48px; } .modes .mf { max-width: 22ch; flex-shrink: 0; } .modes .lb { flex-shrink: 1; } .modes.tight .hk2 { display: none; }
 /* the mode: the row's one button; a click (or the pop-up's keys) picks another (19 Nov 2026, the owner: "hide all of the
    buttons in the bypass button … a pop up menu") */
 .modeb { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; border-radius: 7px; padding: 1px 8px; margin-left: -8px; cursor: pointer; font: 12px var(--sans); color: var(--sand); }
@@ -375,7 +381,7 @@ button { font: inherit; color: inherit; }
 .perm.ask, .perm.needs { border-color: var(--warn); background: linear-gradient(0deg, rgba(255,175,95,.07), rgba(255,175,95,.07)), #1b1d22; }
 .perm.ask > .h, .perm.needs > .h { color: var(--warn); }
 .perm .h .wt { color: var(--faint); font-weight: 400; }
-.perm .h { font: 600 13px var(--sans); color: #afafff; margin-bottom: 8px; }
+.perm .h { font: 600 13px var(--sans); color: var(--text); margin-bottom: 8px; }
 .perm .what { font: 13px var(--mono); white-space: pre-wrap; word-break: break-word; margin-bottom: 8px; color: var(--text); }
 .perm .q { font: 14px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; margin-bottom: 10px; color: var(--text); }
 .perm .diff { font: 12px/1.45 var(--mono); background: var(--win); border: 1px solid var(--hair); border-radius: 8px; padding: 6px 0; max-height: 34vh; overflow: auto; margin-bottom: 10px; }
@@ -678,27 +684,35 @@ function bot(pose, h) {
   px.forEach((row, y) => row.forEach((c, x) => { if (c) r += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + c + '"/>'; }));
   return '<svg class="bot" viewBox="0 0 ' + W + ' ' + H + '" height="' + h + '" width="' + Math.round((h * W) / H) + '" shape-rendering="crispEdges">' + r + '</svg>';
 }
+// Markdown, drawn whole (14 Dec 2026, the chat redesign: an answer's "1." and "2." read "1." twice, because the blank line
+// between them closed the list; tables came out as their pipes). A list stays open over blank lines when the next line
+// goes on with it, and a numbered one starts where its first number says; a table is a table; *words* are slanted.
 function md(text) {
-  const inline = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-  const out = []; let list = null, code = null;
+  const inline = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<i>$2</i>');
+  const lines = String(text).split('\n'); const out = []; let list = null, code = null, table = null;
   const close = () => { if (list) { out.push('</' + list + '>'); list = null; } };
-  for (const line of String(text).split('\n')) {
-    if (/^```/.test(line)) { if (code) { out.push('<pre>' + esc(code.join('\n')) + '</pre>'); code = null; } else { close(); code = []; } continue; }
+  const closeTable = () => { if (table) { out.push('<table>' + table.map((r, i) => '<tr>' + r.map((c) => (i ? '<td>' : '<th>') + inline(c.trim()) + (i ? '</td>' : '</th>')).join('') + '</tr>').join('') + '</table>'); table = null; } };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^```/.test(line)) { if (code) { out.push('<pre>' + esc(code.join('\n')) + '</pre>'); code = null; } else { close(); closeTable(); code = []; } continue; }
     if (code) { code.push(line); continue; }
-    const b = line.match(/^\s*(?:[•\-*])\s+(.*)$/), n = line.match(/^\s*\d+[.)]\s+(.*)$/), h = line.match(/^#{1,4}\s+(.*)$/);
-    if (b || n) { const kind = b ? 'ul' : 'ol'; if (list !== kind) { close(); out.push('<' + kind + '>'); list = kind; } out.push('<li>' + inline((b || n)[1]) + '</li>'); continue; }
-    close();
+    const b = line.match(/^\s*(?:[•\-*])\s+(.*)$/), n = line.match(/^\s*(\d+)[.)]\s+(.*)$/), h = line.match(/^#{1,4}\s+(.*)$/);
+    if (b || n) { closeTable(); const kind = b ? 'ul' : 'ol'; if (list !== kind) { close(); out.push(kind === 'ol' ? '<ol start="' + n[1] + '">' : '<ul>'); list = kind; } out.push('<li>' + inline(b ? b[1] : n[2]) + '</li>'); continue; }
+    if (!line.trim()) { const next = lines.slice(i + 1).find((x) => x.trim()); if (list && next && (list === 'ol' ? /^\s*\d+[.)]\s/ : /^\s*[•\-*]\s/).test(next)) continue; close(); closeTable(); continue; }
+    if (/^\|.*\|\s*$/.test(line)) { close(); if (!/^\|[\s:|-]+\|\s*$/.test(line)) (table ??= []).push(line.trim().slice(1, -1).split('|')); continue; }
+    close(); closeTable();
     if (h) out.push('<h3>' + inline(h[1]) + '</h3>');
-    else if (/^\|.*\|\s*$/.test(line)) { if (!/^\|[\s:|-]+\|\s*$/.test(line)) out.push('<div>' + inline(line) + '</div>'); }
-    else if (line.trim()) out.push('<p>' + inline(line) + '</p>');
+    else out.push('<p>' + inline(line) + '</p>');
   }
   if (code) out.push('<pre>' + esc(code.join('\n')) + '</pre>');
-  close();
+  close(); closeTable();
   return out.join('');
 }
+// The terminal's purples (its accept-edits colour and the lavenders near it) are the window's plain text (14 Dec 2026).
+const NO_PURPLE = new Set(['#af87ff', '#afafff', '#8787ff', '#875fff', '#8700ff', '#af5fff', '#af87d7', '#d7afff', '#bc3fbc', '#d670d6']);
 function runsHtml(rows) {
   return rows.map((runs) => '<div>' + runs.map(([t, fg, bg, f]) => {
-    let st = ''; let a = fg, b = bg; if (f & 16) { a = bg || '#161618'; b = fg || '#e8e8ea'; }
+    let st = ''; let a = NO_PURPLE.has(fg) ? '#cfcfd4' : fg, b = bg; if (f & 16) { a = bg || '#161618'; b = fg || '#e8e8ea'; }
     if (a) st += 'color:' + a + ';'; if (b) st += 'background:' + b + ';'; if (f & 1) st += 'font-weight:700;'; if (f & 2) st += 'opacity:.6;'; if (f & 4) st += 'font-style:italic;'; if (f & 8) st += 'text-decoration:underline;';
     return st ? '<span style="' + st + '">' + esc(t) + '</span>' : esc(t);
   }).join('') + '</div>').join('');
@@ -925,13 +939,14 @@ function statusHtml(L) {
     const queued = st?.queued ? '<div class="ln"><span style="color:var(--sand)">⏵ Queued: ' + esc(st.queued.slice(0, 60)) + '</span></div>' : '';
     return '<div class="ln">' + a + '</div><div class="ln">' + whereHtml(st) + ctxHtml(st) + todoHtml(st) + '</div>' + queued;
   }
-  const lastDone = [...S.order].reverse().map((k) => S.items[k]).find((v) => v?.t === 'done');
-  const now = modelNow(st);
+  // At rest (14 Dec 2026, the chat redesign): Ready is the line under the box's, and the last answer's time and tool calls are
+  // its box's; the strip shows only what has to be said (a model loading or off, a message queued, a notice).
+  const now = modelNow(st), note = st.notice || (!st.queued && now.hint) || '';
+  if (now.words === 'Ready' && !st.queued && !note) return '';
   return '<div class="ln"><span class="dot' + (now.dot ? ' ' + now.dot : '') + '"></span><span>' + esc(now.words) + '</span>'
     + (st.served ? '<span>· ' + whereHtml(st) + '</span>' : '')
-    + (lastDone ? '<span>· last answer ⏱ <span class="v">' + fmtSecs(lastDone.secs) + '</span>' + (lastDone.calls != null ? ' · ' + plural(lastDone.calls, 'tool call') : lastDone.steps ? ' · ' + plural(lastDone.steps, 'step') : '') + (lastDone.usd > 0 ? ' · ' + money(lastDone.usd) : '') + '</span>' : '')
     + (st.queued ? '<span style="color:var(--sand)">⏵ Queued: ' + esc(st.queued.slice(0, 60)) + (now.wait ? ' · ' + now.wait : '') + '</span>' : '')
-    + '<span class="r">' + esc(st.notice || (!st.queued && now.hint) || st.tip || (st.usage ? '' : st.usageText || st.spend) || '') + '</span></div>';
+    + '<span class="r">' + esc(note) + '</span></div>';
 }
 // A picture you attached, drawn as itself from the window server (server.mjs /pic serves only the files the app named);
 // a click shows it full size (data-pic). One the browser cannot draw keeps its name.
@@ -994,7 +1009,7 @@ function permHtml(p) {
     + '<div class="foot">↑↓ to choose · enter to answer · esc to say no</div></div>';
 }
 const MODES = [['ask', 'manual'], ['edits', 'accept edits'], ['plan', 'plan'], ['auto', 'auto'], ['bypass', 'bypass']];
-const MODE_LINE = { ask: 'manual: asks before each change', edits: '⏵⏵ accept edits on', plan: '⏸ plan mode on', auto: '⏵⏵ auto mode on', bypass: '⏵⏵ bypass permissions on' };
+const MODE_LINE = { ask: 'manual: asks before each change', edits: 'accept edits', plan: 'plan mode', auto: 'auto mode', bypass: 'bypass permissions' };
 // The pop-up's words (help.mjs MODE_OPTIONS' notes, shorter). Bypass is picked here or with /mode, never by shift+tab.
 const MODE_MENU = [['ask', 'Manual', 'Asks before every edit and command'], ['edits', 'Accept edits', 'Edits files without asking; still asks before commands'], ['plan', 'Plan', 'Reads and plans; changes nothing'], ['auto', 'Auto', 'Clear steps run, the model checks the rest, risky ones ask'], ['bypass', 'Bypass permissions', 'Never asks; no sandbox, nothing blocked but your never-list']];
 const SEND_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>';
@@ -1002,12 +1017,13 @@ const SEND_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" s
 // and the folder on the right.
 function modesHtml(st) {
   const m = st.mode || 'ask';
-  return '<div class="modes"><button class="modeb ' + esc(m) + (S.modeMenu ? ' open' : '') + '" data-act="modes" aria-haspopup="menu" aria-expanded="' + (S.modeMenu ? 'true' : 'false') + '">' + esc(MODE_LINE[m] || m) + ' <span class="car">▾</span></button>' + subagentsHtml(st) + '<span class="hk2">(shift+tab to cycle)</span>' + (st.loopsBadge ? '<span class="lb" style="color:var(--accent)">' + esc(st.loopsBadge) + '</span>' : '') + '<span class="sp"></span><span class="mn" title="' + esc(connectedName(st, '')) + '">' + esc(connectedName(st, '')) + '</span><span class="sep">·</span><span class="mf">' + esc(String(st.cwdShort || S.folder).split('/').pop() || '~') + '</span></div>';
+  const rest = (st.live?.phase ?? 'idle') !== 'working' && !st.queued && modelNow(st).words === 'Ready';
+  return '<div class="modes">' + (rest ? '<span class="rdy"><span class="dot"></span>Ready</span><span class="sep">·</span>' : '') + '<button class="modeb ' + esc(m) + (S.modeMenu ? ' open' : '') + '" data-act="modes" aria-haspopup="menu" aria-expanded="' + (S.modeMenu ? 'true' : 'false') + '" title="The permission mode: shift+tab cycles">' + esc(MODE_LINE[m] || m) + ' <span class="car">▾</span></button>' + subagentsHtml(st) + (st.loopsBadge ? '<span class="lb" style="color:var(--accent)">' + esc(st.loopsBadge) + '</span>' : '') + '<span class="sp"></span><span class="mn" title="' + esc(connectedName(st, '')) + '">' + esc(connectedName(st, '')) + '</span>' + (st.served?.door ? '<span class="mw">&nbsp;on ' + esc(doorName(st.served.door)) + '</span>' : '') + '<span class="sep">·</span><span class="mf" title="' + esc(st.cwdShort || S.folder || '') + '">' + esc(st.cwdShort || S.folder || '~') + '</span></div>';
 }
 // The sub agents switch (bridge.mjs: the app's agent reads it at its next step; panels-settings.mjs says what it does).
 function subagentsHtml(st) {
   const on = st.subagents !== false;
-  return '<span class="sep">│</span><button class="subb' + (on ? ' on' : '') + '" data-act="subagents" role="switch" aria-checked="' + on + '" title="'
+  return '<span class="sep">·</span><button class="subb' + (on ? ' on' : '') + '" data-act="subagents" role="switch" aria-checked="' + on + '" title="'
     + (on ? 'Sub agents on: helpers on smaller models search first, side by side. Click to turn them off.' : 'Sub agents off: the model works alone. Click to turn them on.')
     + '"><span class="k">⑂</span>sub agents ' + (on ? 'on' : 'off') + '</button>';
 }

@@ -81,8 +81,17 @@
     for (const k of PL.shut) rail.classList.add('shut-' + k);
     markRail();
   }
+  // One "where am I" for the rail and the Code panes (14 Dec 2026, the owner: "when i click a page, the chat page in the
+  // sidebar menu glitches and i have to click it twice to close it"). The Code panes are the workbench's, with a view of
+  // their own: Files opened over a page left the page in front and two rows lit, and Chat then closed the page but not
+  // Files, so a second press of Chat did nothing. Now one row is lit: a Code pane open is the place (Chat is lit only with
+  // none), a press of Chat or a page closes the pane, and a pane opened over a page brings the chat back beside it.
+  // The bottom panels (Problems, Terminal) count as a Code pane too: they were lit beside Chat the same way.
+  const codeOpen = () => { const s = window.WB?.state?.(); return Boolean(s?.view || s?.panel); };
+  const codeClose = () => { const s = window.WB?.state?.(); if (s?.view) window.WB.setView(null); if (s?.panel) window.WB.togglePanel(s.panel); };
   function markRail() {
-    for (const b of rail.querySelectorAll('[data-place]')) b.classList.toggle('on', b.dataset.place === PL.view);
+    const pane = codeOpen();
+    for (const b of rail.querySelectorAll('[data-place]')) b.classList.toggle('on', b.dataset.place === PL.view && !(pane && b.dataset.place === 'chat'));
     for (const b of rail.querySelectorAll('[data-shut]')) b.classList.toggle('shut', PL.shut.has(b.dataset.shut));
   }
   // Icons only: folded with ⌘B (kept), on a window under 1000 px, and beside a file open in the editor.
@@ -128,9 +137,10 @@
     if (!el) { el = document.createElement('div'); el.className = 'pv'; el.dataset.view = id; pview.append(el); PL.made.set(id, el); }
     return el;
   }
-  function placeGo(id) {
+  function placeGo(id, keepPane) {
     if (!id) return;
     if (PL.pal) palClose();
+    if (!keepPane && codeOpen()) codeClose();
     const was = PL.view;
     PL.view = id;
     markRail();
@@ -446,5 +456,8 @@
   if (!ALONE) recount(1500);
   // The Command Center's page, opened unseen once the window has settled, so its badge shows before you open it.
   if (!ALONE) setTimeout(() => { if (PL.made.has('p:command')) return; const el = viewEl('p:command'); el.hidden = PL.view !== 'p:command'; openPage('command', el); }, 4000);
-  Object.assign(window, { placeGo, palToggle, palClose, railFold, railFit, railWho, railBadges });
+  // the workbench's layout changed (workbench-host.js place): a Code pane just opened over a page shows the chat beside it
+  let paneWas = false;
+  const railPane = () => { const open = codeOpen(); if (open && !paneWas && PL.view !== 'chat') placeGo('chat', true); paneWas = open; markRail(); };
+  Object.assign(window, { placeGo, palToggle, palClose, railFold, railFit, railWho, railBadges, railPane });
 })();

@@ -161,9 +161,15 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
     return ansiCache.get(k);
   };
 
+  // The window draws every reply's steps itself, grouped into its parts, whatever /steps the terminal shows (14 Dec 2026,
+  // the owner's chat redesign "1 · Steps box, answer under it"): /steps open, the default since 22 Nov 2026, left every
+  // step without a view of the window's own, so each came as the terminal's text (its font, its purple "❯ Ran").
+  // One object while the opened rows stay the same, so printedOf's memo holds.
+  let winView = null;
+  const windowView = (v) => { const open = v?.open ?? null; if (!winView || winView.open !== open) winView = { steps: 'grouped', open }; return winView; };
   function state(app) {
     const working = app.live?.phase === 'working';
-    const view = app.stepsView;
+    const view = windowView(app.stepsView);
     const { printed, held } = printedOf(app.items ?? [], working, view);
     let pc = { plan: null, raws: new Map() }; // the reply's parts: the plan carried along, every step met
     const width = Math.max(60, app.width ?? 100);

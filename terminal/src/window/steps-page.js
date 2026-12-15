@@ -7,7 +7,7 @@
 // Every part, line and message keeps its element: only what changed is written, and what is new slides in.
 // server.mjs puts this file into ui.html; it uses the page's own esc, md, itemHtml, plural, SPIN, STILL, S and render.
 (() => {
-  const FAM = { tools: '#7fb2e5', think: '#b7a2f2', write: '#e2c08d', app: '#7d8794', fail: 'var(--bad)' };
+  const FAM = { tools: '#7fb2e5', think: '#8a8a91', write: '#e2c08d', app: '#7d8794', fail: 'var(--bad)' };
   const fam = (d) => (d.err || d.k === 'error' ? FAM.fail : d.k === 'think' ? FAM.think : d.k === 'said' || d.k === 'writing' || d.k === 'whole' ? FAM.write : d.k === 'note' || d.k === 'machine' ? FAM.app : FAM.tools);
   const TESTY = /\b(test|tests|pytest|vitest|jest|lake build|check)\b/;
   const base = (p) => String(p ?? '').split('/').pop();
@@ -22,7 +22,7 @@
   const isCall = (d) => !['think', 'said', 'note', 'machine'].includes(d.k);
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   // what is opened (a step, a source list), what is folded (a part, a long answer opened), kept for this window
-  const opened = new Set(), shut = new Set(), unfolded = new Set();
+  const opened = new Set(), shut = new Set(), unfolded = new Set(), unshut = new Set();
   let tailOpen = true;
   try { tailOpen = localStorage.getItem('think-open') !== '0'; } catch {}
 
@@ -95,6 +95,7 @@
   const HOT = (l) => /\b(fail(ed|ures?|ing)?|errors?|✗|not ok|Traceback|exception)\b/i.test(l) && !/\b(fail(ed|ures?)?|errors?)\W{0,3}0\b|\b0\s+(fail(ed|ures?)?|errors?)\b/i.test(l);
   function detailHtml(d) {
     if (d.k === 'think') return '<div class="dt"><div class="prose md">' + md(String(d.text).replace(/^[ \t]+/gm, '')) + '</div></div>';
+    if (d.k === 'check') return '<div class="dt"><div class="prose">' + esc(d.text) + '</div></div>';
     if (d.k === 'said' || d.k === 'note') return '<div class="dt"><div class="prose">' + esc(d.text) + '</div></div>';
     if (d.k === 'machine') return '<div class="dt">' + (d.notes ?? []).map((n) => '<div class="memo"><span class="chip7">' + esc(n.from) + ' · ' + n.tokens + ' tokens</span> ' + esc(n.text) + '</div>').join('') + (d.design?.length ? '<div class="memo"><span class="chip7">design cards</span> ' + d.design.map(esc).join(', ') + '</div>' : '') + '</div>';
     if (d.k === 'diff') return '<div class="dt"><div class="diff">' + (d.hunk ?? []).map(([t, o, n, x]) => '<div class="' + (t === '+' ? 'add' : t === '-' ? 'del' : '') + '"><span class="n">' + (t === '-' ? o ?? '' : n ?? '') + '</span><span class="t">' + esc(x) + '</span></div>').join('') + (d.more ? '<div><span class="n"></span><span class="t dim">… ' + d.more + ' more lines</span></div>' : '') + '</div></div>';
@@ -110,83 +111,97 @@
     return '<div class="dt"><div class="cmd">' + esc(d.arg || d.url || '') + '</div></div>';
   }
 
-  // ---- a line, as Claude Code prints it ----
-  // (19 Nov 2026, the owner's pick "A · Claude Code transcript", docs/private/design rounds/window-footer-steps-2026-11-19/:
-  // "reduce the windows here? make it like claude code".) No box and no columns: a bullet, the tool's name and what it was
-  // on, and under it after ⎿ how it went when that says something. Reads, searches and lists in a row are one line; edits
-  // to one file in a row are one line with their sum; the same failure twice is one line. A finished thought is hidden
-  // (one line a part says how many, and shows them); the step under way is Claude Code's spinner line.
-  let thinkShown = false;
-  try { thinkShown = localStorage.getItem('think-shown') === '1'; } catch {}
+  // ---- a line: one row a step ----
+  // (14 Dec 2026, the owner's chat redesign "1 · Steps box, answer under it", docs/private/design rounds/
+  // agentic-coder-chat-redesign-2-designs-2026-12-14.html; before it, 19 Nov 2026's "A · Claude Code transcript".) A row
+  // is a mark, the step's name, what it was on, what it came to and how long it took, each in its own column, the same in
+  // every row. Colour only says something: ✓ green passed, ✗ red failed, ! amber sent back or a warning; the rest is
+  // grey and white (no purple, no blue names). Reads, searches and lists in a row are one row; edits to one file in a row
+  // are one row with their sum; the same failure twice is one row. A thought is a faint row that opens to the whole of it.
   const failed = (d) => Boolean(d.err || d.k === 'error');
   const LOOK = new Set(['read', 'same', 'search', 'list']);
   const looks = (d) => LOOK.has(d.k) && !failed(d);
-  const NAME = { Reading: 'Read', Searching: 'Search', Listing: 'List', Skill: 'Skill', Guide: 'Guide' };
-  // Claude Code's name for a step and what it was on
+  const NAME = { Reading: 'Read', Searching: 'Searched', Listing: 'Listed', Skill: 'Skill', Guide: 'Guide' };
+  // a tool that answers in words (the Browser, an MCP tool) comes as an 'answer' too; only Ask's is your answer
+  const asked = (d) => d.k === 'answer' && (!d.label || d.label === 'Ask');
+  const toolSays = (d) => d.k === 'answer' && !asked(d);
+  const CHECK_NAME = { 'Layout check': 'Layout', 'Design look': 'Design', 'Page check': 'Page', 'Second look': 'Reviewed' };
+  // a step's name and what it was on
   function ccOf(d) {
     if (failed(d)) return [d.label || 'Error', d.arg && d.arg !== d.message ? d.arg : ''];
     switch (d.k) {
-      case 'diff': return [d.created ? 'Write' : 'Update', d.path];
-      case 'bash': return ['Bash', d.arg];
-      case 'job': return ['Bash', d.arg];
-      case 'todos': return ['Update Todos', ''];
-      case 'answer': return ['Asked you', d.question];
-      case 'websearch': return ['Web Search', d.query ? '“' + d.query + '”' : ''];
-      case 'fetched': return ['Fetch', d.url];
+      case 'diff': return [d.created ? 'Wrote' : 'Edited', d.path];
+      case 'bash': case 'job': return ['Ran', d.arg];
+      case 'todos': return ['Planned', ''];
+      case 'answer': return asked(d) ? ['Asked', d.question] : [d.label, String(d.question ?? '').replace(d.label, '').trim() || d.arg || ''];
+      case 'websearch': return ['Web search', d.query ? '“' + d.query + '”' : ''];
+      case 'fetched': return ['Fetched', d.url];
+      case 'check': return [CHECK_NAME[d.title] ?? d.title, d.page];
+      case 'think': return ['Thought', firstSentence(d.text)];
+      case 'note': return ['Note', d.text];
       default: { const [v, t] = verbOf(d); return [NAME[v] ?? v, t]; }
     }
   }
-  // how it went, after ⎿: only when that says something (a plain command that ran is its line alone)
-  function subOf(d, n) {
-    if (failed(d)) return '<span class="bad">' + esc(cut(d.message || d.arg || 'failed', 260)) + (n > 1 ? ' (×' + n + ')' : '') + '</span>';
-    if (d.k === 'diff') return '<span class="add">+' + d.add + '</span> <span class="del">−' + d.del + '</span>' + (n > 1 ? ' <span class="dim">· ' + n + ' edits</span>' : '');
-    if (d.tests) return d.tests.failed ? '<span class="bad">✗ ' + d.tests.failed + ' failed</span>' : '<span class="ok">✓ ' + d.tests.passed + ' passed</span>';
-    if ((d.k === 'bash' || d.k === 'job') && d.code) return '<span class="bad">exit ' + d.code + '</span>';
-    if (d.k === 'job') return '<span class="dim">in the background</span>';
-    if (d.k === 'todos') return '<span class="dim">' + plural((d.items ?? []).length, 'to-do') + ' · ' + (d.items ?? []).filter((t) => t.done).length + ' done</span>';
-    if (d.k === 'websearch') return '<span class="dim">' + plural(d.sources?.length || d.count || 0, 'source') + '</span>';
-    if (d.k === 'answer') return '→ ' + esc(cut(d.answer || '(no answer kept)', 200));
+  // its mark and the colour that says how it went (a class of the row)
+  function toneOf(d) {
+    if (failed(d)) return 'bad';
+    if (d.k === 'check') return d.problems?.length ? 'warn' : 'ok';
+    if (d.tests) return d.tests.failed ? 'bad' : 'ok';
+    if ((d.k === 'bash' || d.k === 'job') && d.code) return 'bad';
+    if (asked(d) && d.answer) return 'ok';
+    if (d.k === 'note') return d.tone === 'error' ? 'bad' : 'warn';
+    if (d.k === 'think') return 'faint';
     return '';
   }
-  const bulletOf = (d) => (failed(d) ? 'bad' : d.k === 'note' || d.k === 'machine' ? 'app' : '');
-  // What a step came to, on the right of its line (4 Dec 2026, the owner's picks "times shown, not on hover" and the card):
-  // a failure and your answer to a question keep their line under it (⎿), being words; the rest is short and goes right.
-  const below = (d) => failed(d) || d.k === 'answer';
+  const MARK = { ok: '✓', bad: '✗', warn: '!', faint: '◦', '': '•' };
+  // what it came to, on the right; a failure's words go under the row (⎿), being long
   const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
-  function rightOf(d, sub) {
-    if (sub) return sub;
-    if (d.k === 'read' || d.k === 'same') return d.lines ? '<span class="dim">' + plural(d.lines, 'line') + '</span>' : '';
-    if (d.k === 'search') return '<span class="dim">' + (d.count ? many(d.count, 'match', 'matches') : 'none found') + '</span>';
-    if (d.k === 'list') return d.count ? '<span class="dim">' + many(d.count, 'entry', 'entries') + '</span>' : '';
+  function rightOf(d) {
+    if (failed(d)) return '';
+    if (d.k === 'diff') return '<span class="add">+' + d.add + '</span> <span class="del">−' + d.del + '</span>';
+    if (d.tests) return d.tests.failed ? d.tests.failed + ' failed' : d.tests.passed + ' passed';
+    if ((d.k === 'bash' || d.k === 'job') && d.code) return 'exit ' + d.code;
+    if (d.k === 'job') return 'in the background';
+    if (d.k === 'bash') return d.n ? plural(d.n, 'line') : 'no output';
+    if (d.k === 'todos') return plural((d.items ?? []).length, 'to-do') + ' · ' + (d.items ?? []).filter((t) => t.done).length + ' done';
+    if (d.k === 'websearch') return plural(d.sources?.length || d.count || 0, 'source');
+    if (toolSays(d)) return '<span class="mono">' + esc(cut(plain(d.answer), 64)) + '</span>';
+    if (d.k === 'answer') return d.answer ? 'You: ' + esc(cut(d.answer, 80)) : 'no answer kept';
+    if (d.k === 'read' || d.k === 'same') return d.lines ? plural(d.lines, 'line') : '';
+    if (d.k === 'search') return d.count ? many(d.count, 'match', 'matches') : 'none found';
+    if (d.k === 'list') return d.count ? many(d.count, 'entry', 'entries') : '';
+    if (d.k === 'check') return d.problems?.length ? esc(d.bad ?? plural(d.problems.length, 'problem') + (d.again ? ' left' : '')) + (d.sent ? '<small>sent back to fix</small>' : '') : esc(cut((d.ok ?? 'nothing broken').split(' · ')[0], 60)) + (d.where ? '<small>' + esc(d.where) + '</small>' : d.title === 'Layout check' ? '<small>1440 px, phone, dark</small>' : '');
     return '';
   }
-  // a line: a mark that opens it, its bullet, name and (what it was on), what it came to and how long it took, both always
-  // in sight; when it started, in its tip
-  const CHEV = '<span class="cv7">▸</span>';
-  function ccHtml(key, d, t0, name, arg, sub, cls) {
+  const under = (d) => failed(d) ? esc(cut(d.message || d.arg || 'failed', 260)) : d.k === 'check' && d.problems?.length ? d.problems.map(esc).join('<br>') + (d.more ? '<br>… ' + d.more + ' more' : '') : '';
+  // a row; when it started, in its tip; a press opens what it holds
+  function ccHtml(key, d, t0, name, arg, n) {
     const tip = [d.at && t0 ? mmss(d.at - t0) : '', d.ms != null ? dur(d.ms) : ''].filter(Boolean).join(' · ');
-    const under = sub && below(d);
-    return '<div class="l7' + (cls ? ' ' + cls : '') + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + CHEV + '<span class="b7">' + (cls === 'app' ? '·' : /\bbad\b/.test(cls ?? '') ? '✕' : '✓') + '</span><span class="nm">' + esc(name) + '</span>' + (arg ? '<span class="ar">(' + esc(cut(arg, 220)) + ')</span>' : '') + '<span class="rs7">' + (under ? '' : rightOf(d, sub)) + '</span><span class="du">' + (d.ms != null ? dur(d.ms) : '') + '</span></div>'
-      + (under ? '<div class="sub7"><span class="k">⎿</span><span class="v">' + sub + '</span></div>' : '')
+    const tone = toneOf(d), sub = under(d), right = rightOf(d) + (n > 1 && d.k === 'diff' ? ' <small>' + n + ' edits</small>' : n > 1 && failed(d) ? ' <small>×' + n + '</small>' : '');
+    return '<div class="l7' + (tone ? ' ' + tone : '') + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="b7">' + MARK[tone] + '</span><span class="nm">' + esc(name) + '</span><span class="ar' + (d.k === 'bash' || d.k === 'job' || d.k === 'diff' || LOOK.has(d.k) ? ' mono' : '') + '">' + esc(cut(arg, 220)) + '</span><span class="rs7">' + right + '</span><span class="du">' + (d.ms != null ? dur(d.ms) : '') + '</span></div>'
+      + (sub ? '<div class="sub7"><span class="k">⎿</span><span class="v">' + sub + '</span></div>' : '')
       + (opened.has(key) ? '<div class="det7">' + detailHtml(d) + '</div>' : '');
   }
-  // what the model said: its words in full, white, as Claude Code's ⏺ text (a long one to its first lines, opened by a click)
+  // what the model said inside a part (a line the plan moved past): its words, plain
   function sayHtml(key, text) {
     const t = String(text ?? ''), long = t.length > 300;
-    return '<div class="l7 say"' + (long ? ' data-r7="' + esc(key) + '"' : '') + '><span class="b7">⏺</span><span class="sy">' + esc(long && !opened.has(key) ? cut(plain(t), 300) : t) + '</span></div>';
+    return '<div class="l7 say"' + (long ? ' data-r7="' + esc(key) + '"' : '') + '><span class="b7"></span><span class="sy">' + esc(long && !opened.has(key) ? cut(plain(t), 300) : t) + '</span></div>';
   }
-  // reads, searches and lists in a row: "Read 2 files, searched 1 pattern"; one alone names what it read
+  // reads, searches and lists in a row: "Read · 2 files, 1 pattern"; one alone names what it read
   function lookHtml(group, t0) {
     const [k0, d0] = group[0];
-    if (group.length === 1) { const [nm, ar] = ccOf(d0); return [k0, ccHtml(k0, d0, t0, nm, ar, '')]; }
+    if (group.length === 1) { const [nm, ar] = ccOf(d0); return [k0, ccHtml(k0, d0, t0, nm, ar, 1)]; }
     const n = (ks) => group.filter(([, d]) => ks.includes(d.k)).length, r = n(['read', 'same']), s = n(['search']), l = n(['list']);
-    const words = [r ? 'read ' + plural(r, 'file') : '', s ? 'searched ' + plural(s, 'pattern') : '', l ? 'listed ' + plural(l, 'folder') : ''].filter(Boolean).join(', ');
+    const name = r ? 'Read' : s ? 'Searched' : 'Listed';
+    const words = [r ? plural(r, 'file') : '', s ? (r ? 'searched ' : '') + plural(s, 'pattern') : '', l ? (r || s ? 'listed ' : '') + plural(l, 'folder') : ''].filter(Boolean).join(', ');
     const key = 'g:' + k0, ms = group.reduce((x, [, d]) => x + (d.ms ?? 0), 0);
     const inner = opened.has(key) ? '<div class="grp7">' + group.map(([k, d]) => { const [nm, ar] = ccOf(d); return '<div class="gl7" data-r7="' + esc(k) + '"><span class="nm">' + esc(nm) + '</span> <span class="ar">' + esc(cut(ar, 200)) + '</span></div>' + (opened.has(k) ? '<div class="det7">' + detailHtml(d) + '</div>' : ''); }).join('') + '</div>' : '';
     const hits = group.reduce((x, [, d]) => x + (d.k === 'search' ? d.count ?? 0 : 0), 0), read = group.reduce((x, [, d]) => x + (d.k === 'read' || d.k === 'same' ? d.lines ?? 0 : 0), 0);
-    const came = [s ? many(hits, 'match', 'matches') : '', read ? plural(read, 'line') + ' read' : ''].filter(Boolean).join(' · ');
-    return [key, '<div class="l7 grp' + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '">' + CHEV + '<span class="b7">✓</span><span class="nm">' + words[0].toUpperCase() + words.slice(1) + '</span><span class="rs7"><span class="dim">' + came + '</span></span><span class="du">' + (ms ? dur(ms) : '') + '</span></div>' + inner];
+    const came = [s ? many(hits, 'match', 'matches') : '', read ? plural(read, 'line') : ''].filter(Boolean).join(' · ');
+    return [key, '<div class="l7 grp' + (opened.has(key) ? ' op' : '') + '" data-r7="' + esc(key) + '"><span class="b7">•</span><span class="nm">' + name + '</span><span class="ar">' + esc(words) + '</span><span class="rs7">' + came + '</span><span class="du">' + (ms ? dur(ms) : '') + '</span></div>' + inner];
   }
+  // the app's own lines for the model (dim notes, what it read for it) are not rows: the reply's box counts them
+  const appLine = (d) => d.k === 'machine' || (d.k === 'note' && (d.tone ?? 'dim') === 'dim');
   // The step under way as a card (4 Dec 2026, the owner's pick "Inline card (Claude Code)", then "combine it at the chat
   // box"): its line says what it does and on what, and how long this step has taken; under it the words as the model
   // writes them: the thought, the answer, the change or file of a call (its old lines, then its new ones), a command. The
@@ -244,29 +259,23 @@
   window.tlLive = (L) => liveStepOf(L);
   window.tlEst = estOf;
   window.tlHelpers = helpersOf;
-  // the lines of a part: the model's line, each step (opened, its result under it), a web search's sources, the hidden
-  // thoughts, the step under way
+  // the rows of a part: the model's line when the plan renamed it, each step (opened, what it holds under it), a web
+  // search's sources, the step under way
   function linesOf(p, t0, ls, turn) {
     const out = [];
     if (p.line) out.push([p.key + '#said', sayHtml(p.key + '#said', p.line)]);
-    const ds = p.keys.map((k) => [k, S.steps[k]]).filter(([, d]) => d);
-    let thoughts = 0;
+    const ds = p.keys.map((k) => [k, S.steps[k]]).filter(([, d]) => d && !appLine(d));
     for (let i = 0; i < ds.length;) {
       const [k, d] = ds[i];
-      if (d.k === 'think' && !failed(d)) {
-        thoughts++;
-        if (thinkShown) out.push([k, '<div class="l7 think' + (opened.has(k) ? ' op' : '') + '" data-r7="' + esc(k) + '">' + CHEV + '<span class="b7">∴</span><span class="nm">Thought' + (d.ms ? ' for ' + dur(d.ms) : '') + '</span><span class="ar">' + esc(cut(firstSentence(d.text), 160)) + '</span><span class="rs7"></span><span class="du">' + (d.ms ? dur(d.ms) : '') + '</span></div>' + (opened.has(k) ? '<div class="det7">' + detailHtml(d) + '</div>' : '')]);
-        i++; continue;
-      }
       if (d.k === 'said') { out.push([k, sayHtml(k, d.text)]); i++; continue; }
       if (looks(d)) { let j = i; while (j < ds.length && looks(ds[j][1])) j++; out.push(lookHtml(ds.slice(i, j), t0)); i = j; continue; }
-      // the same file changed again and again, or the same failure: one line
+      // the same file changed again and again, or the same failure: one row
       let j = i + 1;
       const same = (x) => (d.k === 'diff' && !failed(d) ? x.k === 'diff' && !failed(x) && !x.created && !d.created && x.path === d.path : failed(d) && failed(x) && x.label === d.label && (x.message || x.arg) === (d.message || d.arg));
       while (j < ds.length && same(ds[j][1])) j++;
       const run = ds.slice(i, j).map(([, x]) => x), [nm, ar] = ccOf(d);
       const sum = run.length > 1 && d.k === 'diff' ? { ...d, add: run.reduce((s, x) => s + x.add, 0), del: run.reduce((s, x) => s + x.del, 0), ms: run.reduce((s, x) => s + (x.ms ?? 0), 0), hunk: run.flatMap((x) => x.hunk ?? []) } : d;
-      out.push([k, ccHtml(k, sum, t0, nm, ar, subOf(sum, run.length), bulletOf(d))]);
+      out.push([k, ccHtml(k, sum, t0, nm, ar, run.length)]);
       if (d.k === 'websearch') {
         const all = opened.has(k + '#src'), n = (d.sources ?? []).length, show = all ? n : Math.min(n, 4);
         for (const [x, s] of (d.sources ?? []).slice(0, show).entries()) out.push([k + '#' + x, '<a class="src7" href="' + esc(s.url) + '" target="_blank" rel="noopener"><span class="fav">' + esc((host(s.url)[0] ?? '?').toUpperCase()) + '</span><span class="host">' + esc(host(s.url)) + '</span><span class="st">' + esc(s.title || s.url) + '</span><span class="age">' + esc(s.age ?? '') + '</span></a>']);
@@ -274,24 +283,25 @@
       }
       i = j;
     }
-    if (thoughts) out.push([p.key + '#thinks', '<div class="th7" data-thinks7="1">∴ ' + plural(thoughts, 'thought') + (thinkShown ? ' · hide thinking' : ' hidden · show thinking') + '</div>']);
     if (ls) out.push(['live', cardHtml(ls)]);
     return out;
   }
 
   // ---- a part ----
-  // Its head is the model's line for it (⏺, white) or the to-do the plan moved on to (▸); a part with neither has none.
-  // A click on the head folds the part's steps; a finished part's counts show beside it on hover.
-  function partHead(p, n, live, turn) {
-    const ds = p.keys.map((k) => S.steps[k]).filter(Boolean), acts = ds.filter(isCall);
+  // Its head is the model's line for it or the to-do the plan moved on to, two lines at most while it is folded, whole
+  // when open; on the right what the part came to (files changed, tests, failures) and its steps. A press folds or opens
+  // it. A reply's last three parts are open at first, the ones before folded (closedOf).
+  const inlineCode = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+  function partHead(p, n, live, turn, closed) {
+    const ds = p.keys.map((k) => S.steps[k]).filter((d) => d && !appLine(d)), acts = ds.filter(isCall);
     if (!p.title || (!p.said && !p.plan)) return '<div class="hd7 none"></div>';
-    const title = (p.plan ? '<span class="pl7">▸</span>' : '<span class="b7">⏺</span>') + '<span class="ti">' + esc(p.title) + (!live && shut.has(p.key) ? ' <span class="g">· ' + plural(ds.length, 'step') + ' folded</span>' : '') + '</span>';
-    if (live) return '<div class="hd7' + (p.plan ? ' plan' : '') + '" data-o7="' + esc(p.key) + '">' + title + '</div>';
+    const text = closed ? p.title : p.full ?? p.title;
+    const title = '<span class="cv">▶</span><span class="ti' + (p.plan ? ' plan' : '') + '">' + inlineCode(text) + '</span>';
+    if (live) return '<div class="hd7" data-o7="' + esc(p.key) + '">' + title + '</div>';
     const files = {}; for (const d of acts) if (d.k === 'diff') { const f = files[base(d.path)] ??= { a: 0, r: 0 }; f.a += d.add; f.r += d.del; }
     const names = Object.keys(files), test = acts.filter((d) => d.tests).pop(), fails = acts.filter(failed).length;
-    const oc = [names.length ? '<span class="ed">' + esc(names.length === 1 ? names[0] : names.length + ' files') + ' <span class="add">+' + names.reduce((s, x) => s + files[x].a, 0) + '</span> <span class="del">−' + names.reduce((s, x) => s + files[x].r, 0) + '</span></span>' : '', test ? (test.tests.failed ? '<span class="bad">✗ ' + test.tests.failed + ' failed</span>' : '<span class="ok">✓ ' + test.tests.passed + ' passed</span>') : '', fails ? '<span class="bad">' + plural(fails, 'failed step') + '</span>' : ''].filter(Boolean).join('');
-    const ms = ds.reduce((s, d) => s + (d.ms ?? 0), 0);
-    return '<div class="hd7' + (p.plan ? ' plan' : '') + '" data-o7="' + esc(p.key) + '">' + title + '<span class="oc">' + oc + '</span><span class="tm">' + (ms ? dur(ms) : '') + '</span></div>';
+    const sum = [names.length ? '<span class="ed"><span class="fn">' + esc(names.length === 1 ? names[0] : names.length + ' files') + '</span> <span class="add">+' + names.reduce((s, x) => s + files[x].a, 0) + '</span> <span class="del">−' + names.reduce((s, x) => s + files[x].r, 0) + '</span></span>' : '', test ? (test.tests.failed ? '<span class="bad">✗ ' + test.tests.failed + ' failed</span>' : '<span class="ok">✓ ' + test.tests.passed + ' passed</span>') : '', fails ? '<span class="bad">✗ ' + fails + '</span>' : '', acts.length ? '<span>' + plural(acts.length, 'step') + '</span>' : ''].filter(Boolean).join('<span class="sep">·</span>');
+    return '<div class="hd7" data-o7="' + esc(p.key) + '">' + title + '<span class="oc">' + sum + '</span></div>';
   }
   // the to-dos under the spinner line, in two rows: what is done as a count, the one under way, the next two and how
   // many more
@@ -317,16 +327,16 @@
   function write(el, html) { const h = hash(html); if (el.dataset.h !== h) { el.innerHTML = html; el.dataset.h = h; addCopy(el); } }
   const made = (cls, key, quiet) => { const el = document.createElement('div'); el.className = cls + (quiet ? '' : ' enter7'); el.dataset.k = key; return el; };
   function place(box, el, prev) { if ((prev ? prev.nextSibling : box.firstChild) !== el) box.insertBefore(el, prev ? prev.nextSibling : box.firstChild); return el; }
-  function partInto(el, p, n, t0, live, turn, quiet) {
+  function partInto(el, p, n, t0, live, turn, quiet, closed) {
     // a finished part that nothing changed in is left as it is
-    const sig = live ? null : [p.key, p.keys.length, n, t0, shut.has(p.key), [...opened].join(','), thinkShown, p.keys.filter((k) => !S.steps[k]).length].join('|');
+    const sig = live ? null : [p.key, p.keys.length, n, t0, closed, [...opened].join(','), p.keys.filter((k) => !S.steps[k]).length].join('|');
     if (sig && el.dataset.sig === sig) return;
     el.dataset.sig = sig ?? '';
     if (!el.firstChild) el.innerHTML = '<div class="hd7w"></div><div class="fold7"><div class="in7"><div class="tl7"></div><div class="live7"><div class="li7"></div></div></div></div>';
     el.classList.add('ch7');
     el.classList.toggle('live', Boolean(live));
-    el.classList.toggle('shut', !live && shut.has(p.key));
-    write(el.querySelector('.hd7w'), partHead(p, n, live, turn));
+    el.classList.toggle('shut', Boolean(closed));
+    write(el.querySelector('.hd7w'), partHead(p, n, live, turn, closed));
     if (live) write(el.querySelector('.li7'), ''); // the to-do under way is the strip's, at the chat box (ui.html)
     const tl = el.querySelector('.tl7'), have = new Map([...tl.children].map((x) => [x.dataset.k, x]));
     let prev = null;
@@ -349,7 +359,28 @@
   }
 
   // ---- the conversation ----
+  // A reply is one box (14 Dec 2026, the owner's pick "1 · Steps box, answer under it"): its bar (tool calls, time, Open
+  // all · Close all), its parts, the app's checks and the model's words between them, and its foot (what it made, when it
+  // was done, what it cost, the app's own lines as one count); the answer under the box, open, on the box's inner edge.
+  // The elements stay flat in #items (each kept and only rewritten when it changed); the box is drawn by classes: bx on
+  // every member, bx-top on the first and bx-end on the last. A reply still working keeps every word inside its box; the
+  // last words go under it once it has ended.
   let drawnOnce = false;
+  const appsOpen = new Set();
+  // a part folded: by a press, else the reply's parts before its last three are, until opened
+  const closedOf = (key, older) => shut.has(key) || (older && !unshut.has(key));
+  const footSecs = (s) => (typeof fmtSecs === 'function' ? fmtSecs(s) : dur(s * 1000));
+  function footHtml(t) {
+    const d = t.done, bits = [];
+    if (t.made?.files?.length) bits.push('<span>Made</span>' + t.made.files.map((f) => '<span class="f">' + esc(f.name) + '</span>').join(''));
+    if (d && d.reason && d.reason !== 'done') bits.push('<span class="warn">' + esc(d.text || 'Stopped (' + d.reason + ')') + (d.left ? ' · ' + plural(d.left, 'layout problem') + ' left' : '') + '</span>');
+    if (d?.at) bits.push('<span>done ' + esc(clock(d.at)) + '</span>');
+    if (d?.usd > 0) bits.push('<span>' + esc(money(d.usd)) + '</span>');
+    if (d?.reread) bits.push('<span>' + esc(d.reread) + '</span>');
+    if (t.apps.length) bits.push('<button class="lk8" data-apps7="' + t.i + '">' + plural(t.apps.length, 'app note') + (appsOpen.has(t.i) ? ' ▾' : ' ▸') + '</button>');
+    return '<div class="bf7">' + bits.join('<span class="sep">·</span>') + '</div>'
+      + (appsOpen.has(t.i) ? '<div class="apps7">' + t.apps.map((a) => '<div><span class="k">·</span><span>' + esc(a) + '</span></div>').join('') + '</div>' : '');
+  }
   // list: the printed items; st: the state (its held part, the live state); box: #items
   function draw(list, st, box) {
     const working = st?.live?.phase === 'working';
@@ -358,6 +389,14 @@
     for (const v of list) {
       if (v.t === 'taskend') continue;
       if (v.t === 'taskrun' && v.parts) { for (const p of v.parts) blocks.push({ part: p }); continue; }
+      // a check or a thought after the reply's steps: a step of a part of its own, joined to the one before it
+      if (v.t === 'step') {
+        S.steps[v.key] ??= v.step;
+        const last = blocks.at(-1);
+        if (last?.part?.loose) { last.part.keys.push(v.key); continue; }
+        blocks.push({ part: { key: 'p:' + v.key, title: '', said: false, keys: [v.key], loose: true } });
+        continue;
+      }
       blocks.push({ item: v });
     }
     let ls = null, hp = null;
@@ -373,26 +412,52 @@
     blocks.forEach((b, i) => { if (b.item?.t === 'user') lastUser = i; });
     const turns = [];
     blocks.forEach((b, i) => {
-      if (b.item?.t === 'user' || !turn) { turn = { n: 0, start: null, steps: [], think: 0 }; turns.push(turn); }
+      if (b.item?.t === 'user' || !turn) { turn = { n: 0, start: null, steps: [], think: 0, parts: 0, apps: [], i: turns.length, blocks: [] }; turns.push(turn); }
       b.turn = turn;
+      turn.blocks.push(b);
       if (b.part) {
-        b.n = ++turn.n;
-        for (const k of b.part.keys) { const d = S.steps[k]; if (!d) continue; turn.steps.push(d); if (d.k === 'think') turn.think += d.tokens ?? 0; turn.start ??= d.at ?? null; }
+        b.n = ++turn.n; turn.parts++;
+        for (const k of b.part.keys) { const d = S.steps[k]; if (!d) continue; turn.steps.push(d); if (appLine(d)) turn.apps.push(d.k === 'machine' ? 'Read ' + plural((d.notes ?? []).length, 'note') + ' for the model' + (d.design?.length ? ' and ' + plural(d.design.length, 'design card') : '') : d.text); if (d.k === 'think') turn.think += d.tokens ?? 0; turn.start ??= d.at ?? null; }
       }
       // a turn that ended started where its end line says (so its times read as they did while it worked)
       if (b.item?.t === 'done' && b.item.at > 0 && b.item.secs != null) { turn.start = b.item.at - b.item.secs * 1000; turn.secs = b.item.secs; }
       if (working && i > lastUser) turn.start = st.live.turnStart ?? turn.start;
     });
-    // each reply's steps under one bar: how many and for how long, and Open all · Close all (4 Dec 2026, the owner)
-    const withBars = [];
-    turns.forEach((t, i) => { t.i = i; });
-    for (const b of blocks) { if (b.part && !b.turn.bar) { b.turn.bar = true; withBars.push({ bar: b.turn }); } withBars.push(b); }
-    blocks.length = 0; blocks.push(...withBars);
+    // each turn: its box (when it has steps), what goes in it, and the answer under it
+    const ordered = [];
+    for (const t of turns) {
+      const live = working && t.i === turns.length - 1;
+      t.boxed = t.parts > 0 || t.blocks.some((b) => b.old);
+      const texts = t.blocks.filter((b) => b.item?.t === 'text');
+      const answer = t.boxed && !live ? texts.at(-1) : null;
+      const older = t.blocks.filter((b) => b.part && !b.live).length - 3;
+      let seen = 0;
+      const inBox = [], after = [];
+      for (const b of t.blocks) {
+        if (b.part) { if (!b.live) b.older = seen++ < older; inBox.push(b); continue; }
+        const v = b.item;
+        if (!v) { inBox.push(b); continue; }
+        if (v.t === 'user') { ordered.push(b); continue; }
+        if (!t.boxed) { after.push(b); continue; }
+        if (v.t === 'done') { t.done = v; t.calls = v.calls; continue; }
+        if (v.t === 'made') { t.made = v; continue; }
+        if (v.t === 'note' && (v.tone ?? 'dim') === 'dim') { t.apps.push(v.text); continue; }
+        if (b === answer) { after.push(b); continue; }
+        inBox.push(b);
+      }
+      if (t.boxed) {
+        ordered.push({ bar: t, inBox: true }, ...inBox.map((b) => ((b.inBox = true), b)));
+        if (!live) ordered.push({ foot: t, inBox: true });
+      }
+      ordered.push(...after);
+    }
+    // the box's ends: the first and last of each run of members
+    ordered.forEach((b, i) => { b.top = b.inBox && !ordered[i - 1]?.inBox; b.end = b.inBox && !ordered[i + 1]?.inBox; });
     const have = new Map([...box.children].map((el) => [el.dataset.k, el]));
-    const fresh = !drawnOnce || blocks.filter((b) => !have.has(b.part ? b.part.key : b.item ? 'i:' + b.item.key : 'old')).length > 6;
+    const fresh = !drawnOnce || ordered.filter((b) => !have.has(b.part ? b.part.key : b.item ? 'i:' + b.item.key : 'old')).length > 6;
     drawnOnce = true;
     let prev = null;
-    for (const b of blocks) {
+    for (const b of ordered) {
       let el;
       if (b.part) {
         const key = b.part.key;
@@ -402,15 +467,20 @@
         el ??= made('', key, fresh);
         have.delete(el.dataset.k);
         el.dataset.k = key;
-        partInto(el, b.part, b.n, b.turn.start, b.live ? ls : null, b.turn, fresh);
+        partInto(el, b.part, b.n, b.turn.start, b.live ? ls : null, b.turn, fresh, !b.live && closedOf(key, b.older));
       } else if (b.bar) {
-        const key = 'th:' + b.bar.i, t = b.bar, calls = t.steps.filter(isCall).length;
-        const ms = t.secs != null ? t.secs * 1000 : t.start ? now() - t.start : null;
+        const key = 'th:' + b.bar.i, t = b.bar, calls = t.calls ?? t.steps.filter(isCall).length;
+        const secs = t.secs != null ? t.secs : t.start ? (now() - t.start) / 1000 : null;
         el = have.get(key) ?? made('th8w', key, fresh);
         have.delete(key);
         // the reply under way: its helpers' steps too, while they work (its own count takes a helper in once it has ended)
         const helping = hp && t.i === turns.length - 1 ? '<span>·</span><span>' + plural(hp.steps, 'helper step') + '</span>' : '';
-        write(el, '<div class="th8"><span>' + plural(calls, 'step') + '</span>' + helping + (ms != null ? '<span>·</span><span class="v">' + mmss(ms) + '</span>' : '') + '<span class="sp"></span><button class="lk8" data-all7="open">Open all</button><span>·</span><button class="lk8" data-all7="close">Close all</button></div>');
+        write(el, '<div class="th8"><span><b>' + calls + '</b> tool call' + (calls === 1 ? '' : 's') + '</span>' + helping + (secs != null ? '<span>·</span><span class="v">' + (t.secs != null ? footSecs(secs) : mmss(secs * 1000)) + '</span>' : '') + '<span class="sp"></span><button class="lk8" data-all7="open">Open all</button><span>·</span><button class="lk8" data-all7="close">Close all</button></div>');
+      } else if (b.foot) {
+        const key = 'bf:' + b.foot.i;
+        el = have.get(key) ?? made('bf7w', key, fresh);
+        have.delete(key);
+        write(el, footHtml(b.foot));
       } else if (b.item) {
         const key = 'i:' + b.item.key;
         el = have.get(key) ?? made('it7', key, fresh);
@@ -421,6 +491,9 @@
         have.delete('old');
         write(el, liveHtml(st.live, held));
       }
+      el.classList.toggle('bx', Boolean(b.inBox));
+      el.classList.toggle('bx-top', Boolean(b.top));
+      el.classList.toggle('bx-end', Boolean(b.end));
       prev = place(box, el, prev);
     }
     for (const el of have.values()) el.remove();
@@ -439,13 +512,13 @@
   // way is drawn again five times a second); a click copies.
   document.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    const el = e.target.closest('[data-r7],[data-o7],[data-fold7],[data-tail7],[data-thinks7],[data-all7]');
+    const el = e.target.closest('[data-r7],[data-o7],[data-fold7],[data-tail7],[data-apps7],[data-all7]');
     if (!el) return;
     if (el.dataset.all7) { allRows(el, el.dataset.all7 === 'open'); return; }
     if (el.dataset.r7) { const k = el.dataset.r7; opened.has(k) ? opened.delete(k) : opened.add(k); }
-    else if (el.dataset.o7) { const k = el.dataset.o7; shut.has(k) ? shut.delete(k) : shut.add(k); }
+    else if (el.dataset.o7) { const k = el.dataset.o7; if (el.closest('.ch7')?.classList.contains('shut')) { shut.delete(k); unshut.add(k); } else { shut.add(k); unshut.delete(k); } }
     else if (el.dataset.fold7) { const k = el.dataset.fold7; unfolded.has(k) ? unfolded.delete(k) : unfolded.add(k); }
-    else if (el.dataset.thinks7) { thinkShown = !thinkShown; try { localStorage.setItem('think-shown', thinkShown ? '1' : '0'); } catch {} }
+    else if (el.dataset.apps7) { const i = Number(el.dataset.apps7); appsOpen.has(i) ? appsOpen.delete(i) : appsOpen.add(i); }
     else if (el.dataset.tail7) { tailOpen = !tailOpen; try { localStorage.setItem('think-open', tailOpen ? '1' : '0'); } catch {} }
     render();
   });
@@ -458,8 +531,12 @@
       const { ks, parts } = keysUnder();
       const before = opened.size;
       for (const k of ks) open ? opened.add(k) : opened.delete(k);
-      if (open) for (const k of parts) shut.delete(k);
+      for (const k of parts) if (open) { shut.delete(k); unshut.add(k); } else { shut.add(k); unshut.delete(k); }
+      // the bar stays where it was pressed (14 Dec 2026): a conversation at its end followed the new rows down, and the
+      // Open all just pressed went out of sight with Close all beside it
+      const c = document.getElementById('convo'), y0 = bar?.getBoundingClientRect().top;
       render();
+      if (c && bar?.isConnected && y0 != null) c.scrollTop += bar.getBoundingClientRect().top - y0;
       if (!open || opened.size === before) break;
     }
   }

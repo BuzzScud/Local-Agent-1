@@ -119,6 +119,7 @@
     rowEl.classList.toggle('ed', Boolean(main));
     if (chatW) rowEl.style.setProperty('--chatw', `${chatW}px`);
     if (was !== Boolean(main)) { fit(); fitModes?.(); }
+    window.railPane?.(); // the rail lights one row: the pane, else its place (places.js)
   };
   gripEl?.addEventListener('pointerdown', (e) => {
     e.preventDefault(); gripEl.setPointerCapture(e.pointerId);
