@@ -2935,3 +2935,10 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
   map; a map's first line names the file it maps (`MAP_MARK`), and `importedFiles` follows it there, so this app reads
   this file as before (its map with the rules, its matching parts with each request). After a change to this file run
   `bun run rules-map`; `terminal/test/rules-map.test.mjs` fails until the map is in step.
+- **Tokens at the conversation's own rate** (agent.mjs `tok`, `learnTokPer`, `sentChars`; agent-said.mjs `TOK_PER`,
+  `tokensAt`, `tokFor`): everything the agent sizes (what the conversation holds, the cleanup line, what a cleanup frees,
+  a result's room) was characters ÷ 3.6, and after a cleanup the whole count was that guess until the next reply. Now each
+  reply's own count of its prompt teaches the agent its rate (characters sent ÷ prompt tokens, blended half and half; only
+  from 2,000 tokens up and between 1.5 and 6 a token, so a server counting only its uncached part teaches nothing), and
+  a new model starts from 3.6 again. A part used on its own (a test's stand-in) counts at 3.6 (`tokFor`). The door's own
+  count on hearth (`doorPer`) is the door's rule and is unchanged. `terminal/test/token-rate.test.mjs`.

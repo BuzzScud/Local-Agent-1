@@ -19,7 +19,7 @@ import { checkInText } from '../flows/fix.mjs';
 import { alwaysRules } from './facts.mjs';
 import { requestHits, requestNote } from './mcp.mjs';
 import { MCP_GROUP } from './tool-groups.mjs';
-import { ALONE_NOTE, BYPASS_OPEN, CORRECTS, OWN_OPEN, SELF_OPEN, asksForWork, tokensOf, webAddresses } from './agent-said.mjs';
+import { ALONE_NOTE, BYPASS_OPEN, CORRECTS, OWN_OPEN, SELF_OPEN, asksForWork, webAddresses, tokFor } from './agent-said.mjs';
 import { sshNamed, sshNote } from '../tools/ssh.mjs';
 import { endpointOf } from '../../../models/index.mjs';
 
@@ -87,7 +87,7 @@ export class NotesPart {
     // Instructions saved since the conversation began, on hearth (agent.mjs holdSystem): what changed goes with this request.
     if (request?.role === 'user' && typeof request.content === 'string') {
       const news = this.takeSystemNews();
-      if (news) { this.turn.system = { request, notes: news }; this.ctxUsed += tokensOf(news); }
+      if (news) { this.turn.system = { request, notes: news }; this.ctxUsed += tokFor(this, news); }
     }
     if (!this.isHelper && endpointOf(this.url)?.hearth && request?.role === 'user' && typeof request.content === 'string') this.turn.shortSteps = { request, notes: `${HEARTH_STEPS_NOTE} ${HEARTH_WORK_NOTE}${!this.hearthUse('lookup') ? '' : this.agentsOn() ? HEARTH_HELPERS_NOTE : this.agentsOffered() ? HEARTH_HELPERS_OFF_NOTE : ''}` };
     if (!this.isHelper && !follow) { if (this.lean && !this.leanSaid) this.emit('note', { text: LEAN_NOTE, tone: 'dim', fold: true }); this.leanSaid = this.lean; }
@@ -105,10 +105,10 @@ export class NotesPart {
     if (skill && request?.role === 'user' && typeof request.content === 'string') {
       this.turn.skill = { request, notes: skillNote(skill, { path: skillPath(this.cwd) }), name: skill.name };
       this.turn.fence = new Set(skill.fence ?? []);
-      this.ctxUsed += tokensOf(this.turn.skill.notes);
+      this.ctxUsed += tokFor(this, this.turn.skill.notes);
       const fence = skill.fence?.length ? `; fence: ${skill.fence.join(', ')}` : '';
       noteSkillUse(skill.slug);
-      this.emit('note', { text: `Skill: ${skill.name} (${skillWhere(skill)}; its words here: ${skill.matched.join(', ')}${fence}; ≈${tokensOf(this.turn.skill.notes).toLocaleString('en-US')} tokens).`, tone: 'dim', skill: skill.name });
+      this.emit('note', { text: `Skill: ${skill.name} (${skillWhere(skill)}; its words here: ${skill.matched.join(', ')}${fence}; ≈${tokFor(this, this.turn.skill.notes).toLocaleString('en-US')} tokens).`, tone: 'dim', skill: skill.name });
     }
     // A check the fix path made and what the browser found (flows/pagecheck.mjs).
     if (this.carried && request?.role === 'user' && typeof request.content === 'string') {
@@ -185,9 +185,9 @@ export class NotesPart {
           this.turn.design = { request, notes: notes.text, cards: notes.names };
           this.turn.projectLook = sys.look?.from === 'project' ? sys.look.look : null;
           if (studio) this.turn.studio = { pieces: studio.pieces.map((p) => p.file), look: studio.pieces.every((p) => p.react) ? null : look?.id ?? null };
-          this.ctxUsed += tokensOf(notes.text);
+          this.ctxUsed += tokFor(this, notes.text);
           // `design` names the cards for the screen (it folds them into the line under your message).
-          this.emit('note', { text: `Design ${studio ? 'studio' : 'examples'}${!studio && design.style === 'mix' ? ` (mix: ${style}'s turn)` : !studio && design.style !== 'auto' ? ` (${style})` : ''}: ${notes.names.join(' + ')} (≈${tokensOf(notes.text).toLocaleString('en-US')} tokens).`, tone: 'dim', design: notes.names });
+          this.emit('note', { text: `Design ${studio ? 'studio' : 'examples'}${!studio && design.style === 'mix' ? ` (mix: ${style}'s turn)` : !studio && design.style !== 'auto' ? ` (${style})` : ''}: ${notes.names.join(' + ')} (≈${tokFor(this, notes.text).toLocaleString('en-US')} tokens).`, tone: 'dim', design: notes.names });
         } else if (forced) this.emit('note', { text: 'No design examples found (the "design examples" folder is missing or has no cards in the sets that are on).', tone: 'warn' });
       } catch {}
     }

@@ -151,7 +151,16 @@ export function filesNamed(cwd, text, { lookAlike = true, skip = null } = {}) {
   }
   return out;
 }
-export const tokensOf = (s) => Math.ceil((s?.length ?? 0) / 3.6);
+// Characters a token, before a server has said (most code and English text sits between 3 and 4). An agent learns its own
+// from each reply's count (Agent.learnTokPer): code-heavy and non-English conversations run nearer 2.5, and a cleanup line
+// worked out at 3.6 there let a request pass the door's limit.
+export const TOK_PER = 3.6;
+export const TOK_PER_MIN = 1.5;
+export const TOK_PER_MAX = 6;
+export const tokensAt = (s, per = TOK_PER) => Math.ceil((s?.length ?? 0) / per);
+export const tokensOf = (s) => tokensAt(s, TOK_PER);
+// At an agent's own rate (Agent.tok), or TOK_PER for a part used on its own (a test's stand-in).
+export const tokFor = (who, s) => (typeof who?.tok === 'function' ? who.tok(s) : tokensOf(s));
 
 // The end of a stream as it grows (agent-model.mjs): what isLooping reads, kept short, so a streamed text is never copied whole
 // for each piece (a slice of a string built piece by piece copies all of it first; 4 Dec 2026). LOOP_TAIL is more than the 240

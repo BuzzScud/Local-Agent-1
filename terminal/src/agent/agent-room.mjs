@@ -9,7 +9,7 @@ import { basename, relative } from 'node:path';
 import { SeenFiles } from './seen.mjs';
 import { pairedResults } from './tool-ids.mjs';
 import { replyTiming, keptOf } from './timing.mjs';
-import { AUTO, CALL_STOPS, CUT_MARK, DOOR_MARGIN, DOOR_PER, DOOR_PER_MIN, DOOR_REPLY, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, ROUTINE_THINK, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokensOf } from './agent-said.mjs';
+import { AUTO, CALL_STOPS, CUT_MARK, DOOR_MARGIN, DOOR_PER, DOOR_PER_MIN, DOOR_REPLY, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, ROUTINE_THINK, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokFor } from './agent-said.mjs';
 
 export class RoomPart {
   // How full a request may get before it tidies (agent-said.mjs LATE_AT): Trim at, or later.
@@ -41,7 +41,7 @@ export class RoomPart {
   // What the conversation holds now, the two newest messages counted (they
   // may not be in ctxUsed yet).
   estNow() {
-    return this.ctxUsed + this.messages.slice(-2).reduce((n, m) => n + tokensOf(typeof m.content === 'string' ? m.content : ''), 0);
+    return this.ctxUsed + this.messages.slice(-2).reduce((n, m) => n + tokFor(this, typeof m.content === 'string' ? m.content : ''), 0);
   }
 
   // The thinking the next reply may use: none with thinking off, STEP_DOWN_CAP
@@ -69,7 +69,7 @@ export class RoomPart {
   // notes that go with it (design cards, a skill…), and the tools.
   keptTokens() {
     const opening = (this.turn?.opening ?? []).filter((m) => this.messages.includes(m));
-    return this.withTurnNotes([this.messages[0], ...opening]).reduce((n, m) => n + tokensOf(typeof m.content === 'string' ? m.content : ''), 0) + 1300;
+    return this.withTurnNotes([this.messages[0], ...opening]).reduce((n, m) => n + tokFor(this, typeof m.content === 'string' ? m.content : ''), 0) + 1300;
   }
 
   // /rewind: the conversation goes back to before messages[at] (a message
@@ -84,7 +84,7 @@ export class RoomPart {
     // What it was told of saved instructions after this point is gone with it: the next message tells it again (holdSystem).
     this.systemKnown = null;
     this.mapGiven = this.messages.some((m) => m.role === 'tool' && String(m.content).startsWith('Code files in the project'));
-    this.ctxUsed = this.messages.reduce((n, m) => n + tokensOf(typeof m.content === 'string' ? m.content : '') + tokensOf(m.reasoning_content ?? ''), 0) + 1300;
+    this.ctxUsed = this.messages.reduce((n, m) => n + tokFor(this, typeof m.content === 'string' ? m.content : '') + tokFor(this, m.reasoning_content ?? ''), 0) + 1300;
     return true;
   }
 
@@ -175,7 +175,7 @@ export class RoomPart {
     for (const m of thoughts.slice(0, -KEEP_THOUGHTS)) {
       const kept = keyLines(m.reasoning_content, 3).join(' ');
       if (kept === m.reasoning_content) continue;
-      freed += Math.max(0, tokensOf(m.reasoning_content) - tokensOf(kept));
+      freed += Math.max(0, tokFor(this, m.reasoning_content) - tokFor(this, kept));
       if (kept) m.reasoning_content = kept;
       else delete m.reasoning_content;
     }
@@ -186,7 +186,7 @@ export class RoomPart {
       if (est - freed < cap * TRIM_TO) break;
       const m = this.messages[i];
       if (keep.has(i) || m.keep || m.content.length <= 300) continue;
-      freed += tokensOf(m.content);
+      freed += tokFor(this, m.content);
       m.content = `[older output removed to save space: ${m.content.slice(0, 120).replace(/\n/g, ' ')}…]`;
     }
     est -= freed;
@@ -299,7 +299,7 @@ export class RoomPart {
         if (stale && !newest.has(m) && !m.keep && t.length > 300) {
           const said = file ? `an older copy of ${relative(this.cwd, file) || basename(file)}; its text is further down` : `an earlier run of ${cmd.split('\n')[0].slice(0, 80)}; its newest run is further down`;
           const stub = `${STUB} to save space: ${said}]`;
-          out.freed += Math.max(0, tokensOf(t) - tokensOf(stub));
+          out.freed += Math.max(0, tokFor(this, t) - tokFor(this, stub));
           if (!dry) m.content = stub;
           if (file) { out.reads++; files.add(file); } else out.runs++;
           continue;
@@ -316,7 +316,7 @@ export class RoomPart {
           const landed = /^(Created|Updated) /.test(text(resultOf.get(tc) ?? {}));
           if (c.args.content.length > 1200 && (laterWrite.has(file) || laterRead.get(file)?.has('whole'))) {
             const stub = '[an older version of this file, removed to save space: it was written or read whole again later]';
-            out.freed += Math.max(0, tokensOf(c.args.content) - tokensOf(stub));
+            out.freed += Math.max(0, tokFor(this, c.args.content) - tokFor(this, stub));
             const slim = { ...c.args, content: stub };
             if (!dry) c.f.arguments = typeof c.f.arguments === 'string' ? JSON.stringify(slim) : slim;
             out.writes++;
@@ -367,7 +367,7 @@ export class RoomPart {
         // read here is the conversation read again, and is said (agent-model.mjs noteReadAgain).
         if (ev.type === 'done') {
           const k = keptOf({ usage: ev.usage, timings: ev.timings });
-          if (k) this.noteReadAgain({ known: true, fresh: tokensOf(ask) + 60, kept: k.kept, prompt: k.prompt, readSecs: Number.isFinite(ev.timings?.prompt_ms) ? ev.timings.prompt_ms / 1000 : 0, door: ev.served?.door ?? null });
+          if (k) this.noteReadAgain({ known: true, fresh: tokFor(this, ask) + 60, kept: k.kept, prompt: k.prompt, readSecs: Number.isFinite(ev.timings?.prompt_ms) ? ev.timings.prompt_ms / 1000 : 0, door: ev.served?.door ?? null });
         }
       }
       // A model that answers with a tool call (Ollama does not hold it to toolChoice 'none'; gpt-oss's notes came
@@ -381,7 +381,7 @@ export class RoomPart {
       if (signal?.aborted) throw e;
       return false;
     } finally {
-      this.emit('timing', replyTiming({ kind: 'call', what: 'notes when memory filled', start: notesAt, out: tokensOf(summary) }));
+      this.emit('timing', replyTiming({ kind: 'call', what: 'notes when memory filled', start: notesAt, out: tokFor(this, summary) }));
     }
     summary = beforeCall(summary).trim();
     if (summary.length < 40) {
@@ -402,7 +402,7 @@ export class RoomPart {
     const [call, result] = this.messages.slice(-2);
     if (result?.role !== 'tool' || call?.role !== 'assistant' || !call.tool_calls?.some((c) => c.id === result.tool_call_id)) return null;
     // A short output costs nothing to read; holding it back would only add a step.
-    return tokensOf(String(result.content)) > 400 ? [call, result] : null;
+    return tokFor(this, String(result.content)) > 400 ? [call, result] : null;
   }
 
   // What it looked at and changed in this message, from Agentic Coder's own record:
@@ -469,7 +469,7 @@ export class RoomPart {
     ];
     if (this.turn) this.turn.opening = opening;
     this.mapGiven = false;
-    this.ctxUsed = this.messages.reduce((n, m) => n + tokensOf(typeof m.content === 'string' ? m.content : '') + tokensOf(m.reasoning_content ?? ''), 0) + 1300;
+    this.ctxUsed = this.messages.reduce((n, m) => n + tokFor(this, typeof m.content === 'string' ? m.content : '') + tokFor(this, m.reasoning_content ?? ''), 0) + 1300;
     return true;
   }
 

@@ -37,7 +37,8 @@ import { complete } from '../flows/llm.mjs';
 import { changedLines } from '../tools/edit.mjs';
 import { helpersOn } from './helpers.mjs';
 import { useOf } from './helper-models.mjs';
-import { CHECK_INS, DOOR_REPLY, FULL, MAX_STEPS, RESULT_MAX, TRIM_AT, aboutTheCode, asksForWork, budgetFromEnv, helperPrompt, helperToolFilter, newConversation, systemNews, tokensOf } from './agent-said.mjs';
+import { TOK_PER, TOK_PER_MAX, TOK_PER_MIN, tokensAt } from './agent-said.mjs';
+import { CHECK_INS, DOOR_REPLY, FULL, MAX_STEPS, RESULT_MAX, TRIM_AT, aboutTheCode, asksForWork, budgetFromEnv, helperPrompt, helperToolFilter, newConversation, systemNews } from './agent-said.mjs';
 export { MAX_CALLS, MCP_BACKS, THINK_BUDGET_SECS, STEP_DOWN_CAP, RESULT_MAX, filesNamed, isLooping, AUTO, asksTheUser, announcesNextStep, claimsAlreadyThere, asksForWork, aboutTheCode, fullPathsIn, filesInAnswer, CHECK_IT, looksGood, wantsCheck, missingParts, claimsAllGood, claimsFound, severalAsks, wantsDesktop, claimsDone, keyLines, namesAFix, KEEP_FROM, keptPart, keptWriteNote, CALL_MARK, beforeCall, leakedThinking, leakedCall, toolCallInText, bareCallInText, safeArgs, READ_TIP, CHECK_INS, helperPrompt, helperToolFilter, requestReminder, planReminder } from './agent-said.mjs';
 import { McpPart } from './agent-mcp.mjs';
 import { MemoryPart } from './agent-memory.mjs';
@@ -70,6 +71,38 @@ export const hearthCleanAt = (window = HEARTH_CTX) => window - DOOR_REPLY;
 export const HEARTH_CLEAN_AT = hearthCleanAt();
 
 export class Agent extends EventEmitter {
+  // ---- Tokens: counted at this conversation's own rate ----
+  // tokPer: characters a token, as this model's server last counted them (learnTokPer), TOK_PER until it has. Everything
+  // the agent sizes (what the conversation holds, the cleanup line, a result's room, what a cleanup frees) goes through
+  // tok(), so it follows the server's count rather than a fixed guess. The rate goes with the model: a new connection or
+  // model starts from TOK_PER again (setModelRate).
+  tokPer = TOK_PER;
+  tokRateOf = null; // the model the rate was learnt on
+  tok(s) { return tokensAt(s, this.tokPer); }
+  // A reply's own count of what it was sent: chars sent ÷ prompt tokens, blended with what was known (half and half), only
+  // for a request big enough to say (2,000 tokens) and within reason (a server that counts only the part it had not cached
+  // would say too few tokens; past TOK_PER_MAX that is what it is, and nothing is learnt).
+  learnTokPer(chars, promptTokens) {
+    const key = this.modelName?.() ?? null;
+    if (this.tokRateOf !== key) { this.tokPer = TOK_PER; this.tokRateOf = key; this.tokLearnt = 0; }
+    if (!(promptTokens >= 2000) || !(chars > 0)) return false;
+    const per = chars / promptTokens;
+    if (per < TOK_PER_MIN || per > TOK_PER_MAX) return false;
+    this.tokPer = this.tokLearnt ? (this.tokPer + per) / 2 : per;
+    this.tokLearnt = (this.tokLearnt ?? 0) + 1;
+    return true;
+  }
+  // The characters a request sends the model: every message's words and thinking, its calls' arguments, and the tools.
+  sentChars(tools = []) {
+    let n = 0;
+    for (const m of this.messages) {
+      n += typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content ?? '').length;
+      n += (m.reasoning_content ?? '').length;
+      for (const c of m.tool_calls ?? []) n += String(c.function?.arguments ?? '').length + String(c.function?.name ?? '').length;
+    }
+    return n + JSON.stringify(tools ?? []).length;
+  }
+
   // whenFull: what happens when the conversation fills the model's memory.
   // 'notes' (the default): it writes down where it is and carries on from
   // its notes. 'trim': old tool output is emptied first (the way before
@@ -177,7 +210,7 @@ export class Agent extends EventEmitter {
     this.userHooks = userHooks;
     this.sessionContext = null; // what a SessionStart hook printed, for the next message
     this.todos = null;
-    this.ctxUsed = tokensOf(this.messages[0].content) + 1200; // system + tool definitions, until the server reports
+    this.ctxUsed = this.tok(this.messages[0].content) + 1200; // system + tool definitions, until the server reports
     this.busy = false;
     this.sending = false;
     this.stats = { tps: null, pps: null, outTokens: 0, requests: 0 };
@@ -230,9 +263,9 @@ export class Agent extends EventEmitter {
   // The instructions as they are now, at the top: where the conversation is read again from there anyway.
   settleSystem() {
     if (!this.systemNext) { this.systemKnown = null; return false; }
-    const before = tokensOf(this.messages[0].content);
+    const before = this.tok(this.messages[0].content);
     this.setSystem(this.systemNext);
-    this.ctxUsed += tokensOf(this.messages[0].content) - before;
+    this.ctxUsed += this.tok(this.messages[0].content) - before;
     return true;
   }
   // The tools the model is offered: the app's eight, and its own five when it decides.
@@ -448,10 +481,10 @@ export class Agent extends EventEmitter {
     if (hooks !== undefined) this.hooks = hooksOn(hooks ?? []);
     if (next === this.way) return false;
     this.settleSystem();
-    const before = tokensOf(this.messages[0].content);
+    const before = this.tok(this.messages[0].content);
     this.way = next;
     this.messages[0] = { role: 'system', content: wayPrompt(this.messages[0].content, next) };
-    this.ctxUsed += tokensOf(this.messages[0].content) - before;
+    this.ctxUsed += this.tok(this.messages[0].content) - before;
     this.emit('way', next);
     return true;
   }
@@ -462,9 +495,9 @@ export class Agent extends EventEmitter {
     this.settleSystem();
     this.lean = next;
     if (next && this.way !== 'model') { const chosen = this.wayChosen; this.setWay('model'); this.wayChosen = chosen; }
-    const before = tokensOf(this.messages[0].content);
+    const before = this.tok(this.messages[0].content);
     this.messages[0] = { role: 'system', content: leanPrompt(this.messages[0].content, next) };
-    this.ctxUsed += tokensOf(this.messages[0].content) - before;
+    this.ctxUsed += this.tok(this.messages[0].content) - before;
     this.emit('lean', next);
     return true;
   }  // With nothing chosen (LEAN_AUTO), lean follows the model at each message: on for a Claude model, off for
@@ -520,7 +553,7 @@ export class Agent extends EventEmitter {
   // On hearth a conversation under way keeps its instructions and is told what changed (holdSystem); hold: false where the top
   // changes anyway (mcpTake: the tool list changed with them).
   refreshNotes({ hold = true } = {}) {
-    const before = tokensOf(this.messages[0].content);
+    const before = this.tok(this.messages[0].content);
     this.notesRoomUsed = this.notesRoomNow;
     this.promptStampUsed = this.promptStamp();
     this.rulesSetUsed = this.rulesSet();
@@ -528,7 +561,7 @@ export class Agent extends EventEmitter {
     const next = systemPrompt({ cwd: this.cwd, notes: projectNotes(this.cwd, this.notesRoomUsed, this.notesFrom()).text, git: gitSummary(this.cwd), instructions: this.workingInstructions, set: this.rulesSetUsed, agents: this.agentsOffered(), helperLine: this.helperLineUsed, mcp: (this.mcpInPrompt = this.mcpPrompt()), web: Boolean(this.webTools()?.fetch), here: Boolean(this.model?.remote?.here) });
     if (hold && this.holdSystem(next)) return;
     this.setSystem(next);
-    this.ctxUsed += tokensOf(this.messages[0].content) - before;
+    this.ctxUsed += this.tok(this.messages[0].content) - before;
   }
   // The prompt files as they are now: the rules files (AGENTS.md or CLAUDE.md, whole, without
   // the memory), TOOLS.md's Tool use lines and SKILLS.md's list (prompt-files.mjs). A change to
@@ -552,7 +585,7 @@ export class Agent extends EventEmitter {
   // Work in another folder from now on: its tests, its AGENTS.md, and the fence
   // around commands, which is always the folder Agentic Coder works in.
   moveTo(dir) {
-    const before = tokensOf(this.messages[0].content);
+    const before = this.tok(this.messages[0].content);
     this.cwd = dir;
     this.rewind?.moved(dir);
     this.userHooks?.moveTo(dir);
@@ -560,7 +593,7 @@ export class Agent extends EventEmitter {
     this.notesRoomUsed = this.notesRoomNow;
     this.rulesSetUsed = this.rulesSet();
     this.setSystem(systemPrompt({ cwd: dir, notes: projectNotes(dir, this.notesRoomUsed, this.notesFrom()).text, git: gitSummary(dir), instructions: this.workingInstructions, set: this.rulesSetUsed, agents: this.agentsOffered(), mcp: (this.mcpInPrompt = this.mcpPrompt()), web: Boolean(this.webTools()?.fetch), here: Boolean(this.model?.remote?.here) }));
-    this.ctxUsed += tokensOf(this.messages[0].content) - before;
+    this.ctxUsed += this.tok(this.messages[0].content) - before;
     this.promptStampUsed = this.promptStamp();
     this.readFiles = new SeenFiles();
     this.mapGiven = false;
@@ -574,7 +607,7 @@ export class Agent extends EventEmitter {
   // and `coding -p` give one), so a move to another project switches the lists;
   // read at every call, so a rule saved in another window counts at once.
   savedRules() { return (typeof this.permissions === 'function' ? this.permissions(this.cwd) : this.permissions) ?? null; }
-  reset(system) { if (system == null) this.settleSystem(); this.systemNext = null; this.systemKnown = null; this.topBefore = null; for (const j of this.jobs.all) j.orphan = true; this.jobNews = []; this.conversation = newConversation(); this.messages = [{ role: 'system', content: system ?? this.messages[0].content }]; this.todos = null; this.readFiles = new SeenFiles(); this.mapGiven = false; this.keptWrite = null; this.desktopAsked = false; this.desktopMade = null; this.mcpFrozen = null; this.mcpResumed = null; this.mcpPlans = null; this.toolPlace = null; this.toolsJoined = []; this.timedTo = 0; this.cardsGiven = new Set(); this.rulesNested = null; this.task = null; this.ctxUsed = tokensOf(this.messages[0].content) + 1200; }
+  reset(system) { if (system == null) this.settleSystem(); this.systemNext = null; this.systemKnown = null; this.topBefore = null; for (const j of this.jobs.all) j.orphan = true; this.jobNews = []; this.conversation = newConversation(); this.messages = [{ role: 'system', content: system ?? this.messages[0].content }]; this.todos = null; this.readFiles = new SeenFiles(); this.mapGiven = false; this.keptWrite = null; this.desktopAsked = false; this.desktopMade = null; this.mcpFrozen = null; this.mcpResumed = null; this.mcpPlans = null; this.toolPlace = null; this.toolsJoined = []; this.timedTo = 0; this.cardsGiven = new Set(); this.rulesNested = null; this.task = null; this.ctxUsed = this.tok(this.messages[0].content) + 1200; }
   // A new conversation (/clear) starts in the folder Agentic Coder was started
   // in: a yes to "Work in <project>?" lasts for its conversation only, and each
   // project can be offered again. True when it moved back.

@@ -10,7 +10,7 @@ import { oldThinking } from '../flows/llm.mjs';
 import { replyTiming, keptOf, reusedWords, readAgain, compactTok } from './timing.mjs';
 import { freshIds } from './tool-ids.mjs';
 import { COOL_MS } from './profile-spill.mjs';
-import { CALL_STOPS, CALL_UNREADABLE, SOCKET_CLOSED, STEP_DOWN_CAP, STEP_STALLED, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tailOf, tokensOf, toolCallInText } from './agent-said.mjs';
+import { CALL_STOPS, CALL_UNREADABLE, SOCKET_CLOSED, STEP_DOWN_CAP, STEP_STALLED, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tailOf, toolCallInText, tokFor } from './agent-said.mjs';
 
 // The most of a reply's thinking kept when it passed the cap (keepPlan): about 4.5k tokens.
 const PLAN_KEEP = 16_000;
@@ -128,7 +128,7 @@ export class ModelPart {
     const now = { sys: sent[0]?.role === 'system' ? sent[0].content : null, tools: (tools ?? []).map((x) => x.function?.name ?? '').join(' '), reqOf: at >= 0 ? t.requestMsg : null, req: at >= 0 ? sent[at]?.content : null };
     const was = this.lastSent;
     this.lastSent = now;
-    const fresh = sent.slice(since).filter((m) => m.role !== 'assistant').reduce((n, m) => n + tokensOf(typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '')), 0);
+    const fresh = sent.slice(since).filter((m) => m.role !== 'assistant').reduce((n, m) => n + tokFor(this, typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '')), 0);
     let why = null;
     let top = false;
     if (was && since > 0) {
@@ -328,12 +328,12 @@ export class ModelPart {
     // The tokens added since the model's last reply (tool results, notes; not its own reply): all a perfect
     // cache would have to read. The whole conversation after a restart from notes, or a new one.
     const since = this.timedTo && this.messages[this.timedTo - 1] === this.timedLast ? this.timedTo : 0;
-    const fresh = this.messages.slice(since).filter((m) => m.role !== 'assistant').reduce((n, m) => n + tokensOf(typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '')), 0);
+    const fresh = this.messages.slice(since).filter((m) => m.role !== 'assistant').reduce((n, m) => n + tokFor(this, typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '')), 0);
     this.timedTo = this.messages.length;
     this.timedLast = this.messages.at(-1);
     const clock = (cut = null) => this.emit('timing', replyTiming({ start: t0, firstToken, timings: served, fresh, cut, kept: turn.kept,
-      out: served?.predicted_n || written || tokensOf(turn.reasoning + turn.text + turn.calls.filter(Boolean).map((c) => c.args).join('')),
-      think: turn.reasoning ? tokensOf(turn.reasoning) : 0, thinkSecs: thinkTime() }));
+      out: served?.predicted_n || written || tokFor(this, turn.reasoning + turn.text + turn.calls.filter(Boolean).map((c) => c.args).join('')),
+      think: turn.reasoning ? tokFor(this, turn.reasoning) : 0, thinkSecs: thinkTime() }));
     const local = new AbortController();
     const onAbort = () => local.abort();
     signal?.addEventListener('abort', onAbort, { once: true });
@@ -355,6 +355,7 @@ export class ModelPart {
     // and hearth read the whole conversation again for it and once more for the step after (3 Dec 2026).
     const sentTools = focus && !this.toolsHeld() ? this.mcpFocusTools(focus) : this.tools();
     this.lastAsk = { thinking, effort, sampling, maxTokens, tools: sentTools };
+    const sentChars = this.sentChars(sentTools); // for the server's count of it (learnTokPer)
     this.answering = (this.answering ?? 0) + 1;
     let change = null; // what of the prompt moved since the last reply (sentChange), for the read-again line
     try {
@@ -371,7 +372,7 @@ export class ModelPart {
       let reasonTail = '';
       let textTail = '';
       const argTails = [];
-      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, subagents: this.isHelper ? undefined : this.subagents !== false ? 'on' : 'off', messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, stopWhy: () => (turn.looping ? 'the app cut it: the reply was repeating itself' : turn.overThought ? 'the app cut it: it thought past its cap' : signal?.aborted ? 'stopped from the window: Esc, a new message or a restart' : null), signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use, onServed: (served) => this.emit('served', served), onWriting: (c) => this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokensOf(c.args) }) });
+      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, subagents: this.isHelper ? undefined : this.subagents !== false ? 'on' : 'off', messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, stopWhy: () => (turn.looping ? 'the app cut it: the reply was repeating itself' : turn.overThought ? 'the app cut it: it thought past its cap' : signal?.aborted ? 'stopped from the window: Esc, a new message or a restart' : null), signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use, onServed: (served) => this.emit('served', served), onWriting: (c) => this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokFor(this, c.args) }) });
       for await (const ev of stream) {
         if (ev.type !== 'done' && ev.type !== 'spill' && firstToken === null) firstToken = Date.now();
         if (ev.type === 'reasoning') {
@@ -380,7 +381,7 @@ export class ModelPart {
           this.emit('reasoning', { text: ev.text, all: turn.reasoning });
           reasonTail = tailOf(reasonTail, ev.text);
           if (isLooping(reasonTail)) { turn.looping = true; local.abort(); break; }
-          if (serviceCap && turn.reasoning.length > serviceCap * 3 && tokensOf(turn.reasoning) > serviceCap) { turn.overThought = true; local.abort(); break; }
+          if (serviceCap && turn.reasoning.length > serviceCap * 3 && tokFor(this, turn.reasoning) > serviceCap) { turn.overThought = true; local.abort(); break; }
         } else if (ev.type === 'text') {
           if (thinkEnd === null && turn.reasoning) thinkEnd = Date.now();
           turn.text += ev.text;
@@ -393,7 +394,7 @@ export class ModelPart {
           if (ev.id) c.id = ev.id;
           if (ev.name) c.name += ev.name;
           c.args += ev.args;
-          this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokensOf(c.args) });
+          this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokFor(this, c.args) });
           argTails[ev.index] = tailOf(argTails[ev.index] ?? '', ev.args);
           if (isLooping(argTails[ev.index])) { turn.looping = true; local.abort(); break; }
         } else if (ev.type === 'queued') {
@@ -418,7 +419,7 @@ export class ModelPart {
           this.emit('tool', { id: ev.id, name: ev.name, ...(ev.shown ?? display(ev.name, ev.args)), view: ev.view, error: ev.error });
         } else if (ev.type === 'done') {
           turn.finish = ev.finish;
-          if (ev.usage) this.ctxUsed = (ev.usage.prompt_tokens ?? 0) + (ev.usage.completion_tokens ?? 0);
+          if (ev.usage) { this.ctxUsed = (ev.usage.prompt_tokens ?? 0) + (ev.usage.completion_tokens ?? 0); this.learnTokPer(sentChars, ev.usage.prompt_tokens); }
           written = ev.usage?.completion_tokens ?? 0;
           measured = ev.timings?.predicted_per_second ?? null;
           served = ev.timings ?? null;
@@ -508,7 +509,7 @@ export class ModelPart {
     }
     if (turn.overThought) {
       clock('thought past the cap');
-      this.stats.outTokens += tokensOf(turn.reasoning);
+      this.stats.outTokens += tokFor(this, turn.reasoning);
       // On hearth the thought is kept and this one step acts on it with thinking off; the next step thinks again (21 Nov
       // 2026, the owner's picks: the plan kept, then "think short, write, do commands, then think again").
       if (onHearth && this.keepPlan(turn.reasoning, { first: (this.turn?.steps ?? 0) === 0 })) {
@@ -526,7 +527,7 @@ export class ModelPart {
     // Thinking written into the answer (<think>, Qwen's <|mask_start|>): it goes with the thinking.
     const leak = leakedThinking(turn.text);
     if (leak) { turn.reasoning = [turn.reasoning, leak.thought].filter(Boolean).join('\n'); turn.text = leak.text; turn.leaked = true; }
-    turn.tokens ||= tokensOf(turn.reasoning + turn.text + turn.calls.map((c) => c.args).join(''));
+    turn.tokens ||= tokFor(this, turn.reasoning + turn.text + turn.calls.map((c) => c.args).join(''));
     this.stats.outTokens += turn.tokens;
     this.stats.requests++;
     turn.secs = (Date.now() - t0) / 1000;

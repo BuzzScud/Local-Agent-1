@@ -17,7 +17,7 @@ import { MAP_DIR, projectFiles } from '../tools/codemap.mjs';
 import { applySave, knownAlready, practiceWork, saveLessons, saveLine } from './lessons.mjs';
 import { howChosen } from './search.mjs';
 import { mapsRead, memorySent, openingOn, openingRead } from './opening.mjs';
-import { CORRECTS, SMALL_CTX_NOTES, filesInAnswer, fullPathsIn, tokensOf } from './agent-said.mjs';
+import { CORRECTS, SMALL_CTX_NOTES, filesInAnswer, fullPathsIn, tokFor } from './agent-said.mjs';
 
 export class MemoryPart {
   // Remember at the moments that teach something (4 Oct 2026, the owner's picks: your answers to its
@@ -49,9 +49,9 @@ export class MemoryPart {
     const request = this.messages[at];
     if (request?.role !== 'user' || typeof request.content !== 'string') return;
     request.content = `${request.content}\n\n(Your rules, the parts for this request:\n${note})`;
-    this.ctxUsed += tokensOf(note);
+    this.ctxUsed += tokFor(this, note);
     const parts = [...note.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-    this.emit('context', { items: [{ from: 'rules', text: `${mapped.map((f) => basename(f.path)).join(', ')}: ${parts.join(' · ')}`, tokens: tokensOf(note) }], tokens: tokensOf(note), ms: 0 });
+    this.emit('context', { items: [{ from: 'rules', text: `${mapped.map((f) => basename(f.path)).join(', ')}: ${parts.join(' · ')}`, tokens: tokFor(this, note) }], tokens: tokFor(this, note), ms: 0 });
   }
 
   // The facts that fit this request, found by meaning (or by words when the
@@ -69,8 +69,8 @@ export class MemoryPart {
     let added = 0;
     const goesAlong = (notes) => {
       if (request?.role === 'user' && typeof request.content === 'string') request.content = `${request.content}\n\n(${notes})`;
-      this.ctxUsed += tokensOf(notes);
-      added += tokensOf(notes);
+      this.ctxUsed += tokFor(this, notes);
+      added += tokFor(this, notes);
     };
     const items = [];
     const one = (f) => f.text.replace(/\s+/g, ' ');
@@ -79,11 +79,11 @@ export class MemoryPart {
       goesAlong(notes);
       Object.assign(this.happened, { recalled: r.facts.map((f) => ({ id: f.id, dir: f.dir, text: f.text })), notes });
       this.emit('memory', { facts: r.facts, how: r.how, ms: r.ms });
-      for (const f of r.facts) items.push({ from: 'memory', text: one(f), close: f.close, tokens: tokensOf(recallNotes([f])) });
+      for (const f of r.facts) items.push({ from: 'memory', text: one(f), close: f.close, tokens: tokFor(this, recallNotes([f])) });
     }
     for (const f of r.skipped ?? []) items.push({ from: 'memory', text: one(f), close: f.close, skipped: 'an event, skipped' });
     const c = await this.rememberClaude(topic, goesAlong, signal);
-    for (const n of c?.notes ?? []) items.push({ from: 'Claude', text: n.name.replace(/-/g, ' '), close: n.close, tokens: tokensOf(n.part) });
+    for (const n of c?.notes ?? []) items.push({ from: 'Claude', text: n.name.replace(/-/g, ' '), close: n.close, tokens: tokFor(this, n.part) });
     // With Claude's notes after it, the request again at the end, so the last thing read is the request
     // (4 Oct 2026: 7,000 characters of notes followed a 420-character request, and a question one of them
     // quoted was taken for it).
@@ -230,7 +230,7 @@ export class MemoryPart {
     const id = `opening_${Date.now()}`;
     this.messages.push({ role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name: r.call.name, arguments: JSON.stringify(r.call.args) } }] });
     this.messages.push({ role: 'tool', tool_call_id: id, content: r.body, opening: true });
-    this.ctxUsed += tokensOf(r.body) + 30;
+    this.ctxUsed += tokFor(this, r.body) + 30;
     this.emit('tool', { id, name: r.call.name, label: r.view.title, arg: r.args.command, view: r.view, given: true });
   }
 
@@ -297,7 +297,7 @@ export class MemoryPart {
     const id = `maps_${Date.now()}`;
     this.messages.push({ role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name: 'List', arguments: JSON.stringify({ path: MAP_DIR }) } }] });
     this.messages.push({ role: 'tool', tool_call_id: id, content: body, maps: true });
-    this.ctxUsed += tokensOf(body) + 30;
+    this.ctxUsed += tokFor(this, body) + 30;
     this.emit('tool', { id, name: 'List', label: 'Reading the maps', arg: maps.commands.join('; '), view: { kind: 'opening', title: 'Reading the maps', command: maps.commands.join('; '), lines: maps.lines, content: body }, given: true });
   }
 
@@ -408,7 +408,7 @@ export class MemoryPart {
       if (!files.length || readme.text.length < 200) return { kind };
       const notes = `What this project says about itself (${files.join(', ')}; Read it for the rest):\n${readme.text}`;
       this.turn.folder = { request, notes };
-      this.ctxUsed += tokensOf(notes);
+      this.ctxUsed += tokFor(this, notes);
       this.emit('note', { text: `Read the project's ${files.join(' and ')}`, tone: 'dim', fold: true });
       return { kind };
     }
@@ -427,7 +427,7 @@ export class MemoryPart {
     const notes = [card ? `What this folder says about itself (${card.files.join(', ')}; Read the file for the rest):\n${card.text}` : '', names?.note ?? '', said.join(' ')].filter(Boolean).join('\n\n');
     if (!notes) return { kind };
     this.turn.folder = { request, notes };
-    this.ctxUsed += tokensOf(notes);
+    this.ctxUsed += tokFor(this, notes);
     const words = (names?.matched ?? []).map((m) => `${m.word} → ${m.to ?? 'asked'}`).join(', ');
     this.emit('note', { text: `${card ? `Read the folder's ${card.files.join(' and ')}` : 'This folder'}${words ? ` · names in your request: ${words}` : ''}`, tone: 'dim', fold: true });
     return { kind };

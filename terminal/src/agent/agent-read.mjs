@@ -14,7 +14,7 @@ import { llmCalls } from '../flows/llm.mjs';
 import { CEILING, CODENAMES, SHARES, chars, createdNames, fixLike, gitChanges, shareOut, talksAboutChanges, testReport, whoUses } from './helpers.mjs';
 import { CUT, CodeIndex, MARGIN, partKey, sameAsIndexed } from '../tools/codeindex.mjs';
 import { choose, howChosen } from './search.mjs';
-import { MAP_MIN_FILES, PREFETCH_MAX_LINES, RANK_MAX_TOKENS, RANK_SHARE, TESTS_FIRST_MS, filesNamed, tokensOf } from './agent-said.mjs';
+import { MAP_MIN_FILES, PREFETCH_MAX_LINES, RANK_MAX_TOKENS, RANK_SHARE, TESTS_FIRST_MS, filesNamed, tokFor } from './agent-said.mjs';
 import { noteSlow, slowRun } from './tests-first.mjs';
 
 export class ReadPart {
@@ -153,7 +153,7 @@ export class ReadPart {
       this.giveRead(f.rel, { path: f.rel }, got.body, got.view);
       (f.ranked ? byMeaning : read).push(f.rel);
       // For /helpers: which helper brought it, and its size.
-      (this.lastHelpers ??= []).push({ from: f.ranked ? 'code' : 'file', text: f.rel, tokens: tokensOf(got.body) });
+      (this.lastHelpers ??= []).push({ from: f.ranked ? 'code' : 'file', text: f.rel, tokens: tokFor(this, got.body) });
     }
     if (this.turn) this.turn.ranked = { how: ranked.how, ms: ranked.ms, files: [...read, ...byMeaning] };
     // Which helper read each: Scout the files named, Oracle the closest ones.
@@ -291,10 +291,10 @@ export class ReadPart {
     const take = shareOut(items);
     for (const it of items) if (!take.includes(it) && !take.includes(it.small)) skipped.push({ from: it.from, text: it.text, skipped: `over the ${CEILING.toLocaleString('en-US')}-token limit` });
     for (const it of take) this.pretend(it);
-    const tokens = take.reduce((s, it) => s + tokensOf(it.body), 0);
-    this.lastHelpers = [...(this.lastHelpers ?? []), ...take.map((it) => ({ from: it.from, text: it.text, tokens: tokensOf(it.body) }))];
+    const tokens = take.reduce((s, it) => s + tokFor(this, it.body), 0);
+    this.lastHelpers = [...(this.lastHelpers ?? []), ...take.map((it) => ({ from: it.from, text: it.text, tokens: tokFor(this, it.body) }))];
     if (this.happened) this.happened.helpers = this.lastHelpers;
-    this.emit('context', { title: 'Helpers', items: [...take.map((it) => ({ from: it.from, text: it.text, close: it.close ?? null, tokens: tokensOf(it.body) })), ...skipped], tokens, ms: Date.now() - t0, how: 'meaning', ...(codeChosen ? { chosen: `${CODENAMES.rag} ${codeChosen}` } : {}) });
+    this.emit('context', { title: 'Helpers', items: [...take.map((it) => ({ from: it.from, text: it.text, close: it.close ?? null, tokens: tokFor(this, it.body) })), ...skipped], tokens, ms: Date.now() - t0, how: 'meaning', ...(codeChosen ? { chosen: `${CODENAMES.rag} ${codeChosen}` } : {}) });
   }
 
   // A step the model did not have to take: the call and its result go into
@@ -306,14 +306,14 @@ export class ReadPart {
     if (name === 'Read' && abs) {
       this.giveRead(args.path, args, body, view);
       this.readFiles.add(abs);
-      this.ctxUsed += tokensOf(body) + 30;
+      this.ctxUsed += tokFor(this, body) + 30;
       return;
     }
     const id = `${name.toLowerCase()}_${Date.now()}_${this.messages.length}`;
     const result = { role: 'tool', tool_call_id: id, content: body };
     this.messages.push({ role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
     this.messages.push(result);
-    this.ctxUsed += tokensOf(body) + 30;
+    this.ctxUsed += tokFor(this, body) + 30;
     this.sawForIt(name, args);
     this.emit('tool', { id, name, ...display(name, args), view, given: true });
   }
