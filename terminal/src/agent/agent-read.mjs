@@ -16,6 +16,7 @@ import { CUT, CodeIndex, MARGIN, partKey, sameAsIndexed } from '../tools/codeind
 import { choose, howChosen } from './search.mjs';
 import { MAP_MIN_FILES, PREFETCH_MAX_LINES, RANK_MAX_TOKENS, RANK_SHARE, TESTS_FIRST_MS, filesNamed, tokFor } from './agent-said.mjs';
 import { noteSlow, slowRun } from './tests-first.mjs';
+import { ledgerOf } from './ledger.mjs';
 
 export class ReadPart {
   // What Read first reads before the first step: the files a request names,
@@ -306,14 +307,14 @@ export class ReadPart {
     if (name === 'Read' && abs) {
       this.giveRead(args.path, args, body, view);
       this.readFiles.add(abs);
-      this.ctxUsed += tokFor(this, body) + 30;
+      ledgerOf(this).add(body, 30);
       return;
     }
     const id = `${name.toLowerCase()}_${Date.now()}_${this.messages.length}`;
     const result = { role: 'tool', tool_call_id: id, content: body };
     this.messages.push({ role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
     this.messages.push(result);
-    this.ctxUsed += tokFor(this, body) + 30;
+    ledgerOf(this).add(body, 30);
     this.sawForIt(name, args);
     this.emit('tool', { id, name, ...display(name, args), view, given: true });
   }

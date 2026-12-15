@@ -11,6 +11,7 @@ import { pairedResults } from './tool-ids.mjs';
 import { replyTiming, keptOf } from './timing.mjs';
 import { AUTO, CALL_STOPS, CUT_MARK, DOOR_MARGIN, DOOR_PER, DOOR_PER_MIN, DOOR_REPLY, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, ROUTINE_THINK, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokFor } from './agent-said.mjs';
 import { canOf } from './abilities.mjs';
+import { ledgerOf } from './ledger.mjs';
 
 export class RoomPart {
   // How full a request may get before it tidies (agent-said.mjs LATE_AT): Trim at, or later.
@@ -85,7 +86,7 @@ export class RoomPart {
     // What it was told of saved instructions after this point is gone with it: the next message tells it again (holdSystem).
     this.systemKnown = null;
     this.mapGiven = this.messages.some((m) => m.role === 'tool' && String(m.content).startsWith('Code files in the project'));
-    this.ctxUsed = this.messages.reduce((n, m) => n + tokFor(this, typeof m.content === 'string' ? m.content : '') + tokFor(this, m.reasoning_content ?? ''), 0) + 1300;
+    ledgerOf(this).recount(this.messages);
     return true;
   }
 
@@ -145,7 +146,7 @@ export class RoomPart {
       const d = this.dropSuperseded();
       if (!d.freed) return;
       est -= d.freed;
-      this.ctxUsed = Math.max(0, this.ctxUsed - d.freed);
+      ledgerOf(this).free(d.freed);
       this.changedOld = 'older copies were dropped';
       const what = [d.reads ? `${d.reads} older read${d.reads === 1 ? '' : 's'} of ${d.files} file${d.files === 1 ? '' : 's'}` : '', d.writes ? `${d.writes} older version${d.writes === 1 ? '' : 's'} it wrote` : '', d.runs ? `${d.runs} older run${d.runs === 1 ? '' : 's'} of the same command` : ''].filter(Boolean).join(', ');
       this.emit('note', { text: `Memory: dropped what it has a newer copy of (${what}), about ${d.freed.toLocaleString('en-US')} tokens${between ? ', between messages' : ''}.`, tone: 'dim' });
@@ -191,7 +192,7 @@ export class RoomPart {
       m.content = `[older output removed to save space: ${m.content.slice(0, 120).replace(/\n/g, ' ')}…]`;
     }
     est -= freed;
-    this.ctxUsed = Math.max(0, this.ctxUsed - freed);
+    ledgerOf(this).free(freed);
     if (freed) { this.changedOld = 'old tool output was trimmed'; this.emit('note', { text: `Trimmed old tool output to save memory (about ${freed.toLocaleString()} tokens${between ? ', between messages' : ''}).`, tone: 'dim' }); }
     // hearth: what the copies and the trim could not free, the notes do.
     if (onHearth && est + room >= cap * at && notesFit() && await this.notesInPlace(signal)) return;
@@ -470,7 +471,7 @@ export class RoomPart {
     ];
     if (this.turn) this.turn.opening = opening;
     this.mapGiven = false;
-    this.ctxUsed = this.messages.reduce((n, m) => n + tokFor(this, typeof m.content === 'string' ? m.content : '') + tokFor(this, m.reasoning_content ?? ''), 0) + 1300;
+    ledgerOf(this).recount(this.messages);
     return true;
   }
 

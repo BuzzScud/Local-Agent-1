@@ -17,6 +17,7 @@ import { SUBAGENTS_TIP } from './agent-notes.mjs';
 import { MCP_TOOL, callHint, isMcpCall, mcpCallInText } from './mcp.mjs';
 import { CALL_MARK, EXPLAIN, LOOK_TOOLS, MAX_CALLS, MCP_BACKS, READ_TIP, ROUND_NOTE, SAME_STEP, asksTheUserDirectly, goingRound, auto, bareCallInText, beforeCall, cutCallNote, kTok, keptPart, keptWriteNote, keyLines, safeArgs, toolCallInText, endsReply, OUTSIDE_RESULTS } from './agent-said.mjs';
 import { canOf } from './abilities.mjs';
+import { ledgerOf } from './ledger.mjs';
 
 export class WorkPart {
   async work(text, { signal, images, wake = false } = {}) {
@@ -27,7 +28,7 @@ export class WorkPart {
     const turnStart = this.messages.length;
     ({ text, images } = await this.picturesFirst(text, images, signal));
     this.messages.push({ role: 'user', content: text, ...(images?.length ? { images } : {}) });
-    if (images?.length) this.ctxUsed += images.length * IMAGE_TOKENS;
+    if (images?.length) ledgerOf(this).add(images.length * IMAGE_TOKENS);
     if (this.happened) this.happened.message = this.messages.at(-1);
     this.emit('turn-start', { started });
     // The model decides (way.mjs): no word rules pick a path for it, not even for a greeting.
@@ -373,7 +374,7 @@ export class WorkPart {
           this.messages.push(result);
           if (out.error) this.noteError(out.text, result);
           else if (/^(?:Rules\/)?SKILLS\//.test(String(out.text))) result.keep = 'skill';
-          if (out.images?.length) this.ctxUsed += out.images.length * IMAGE_TOKENS;
+          if (out.images?.length) ledgerOf(this).add(out.images.length * IMAGE_TOKENS);
           for (const r of out.readKeys ?? (out.readKey ? [out] : [])) this.turn.reads.set(r.readKey, { msg: result, mtime: r.mtime, ...(r.next ? { outline: Boolean(r.outline), next: r.next, total: r.total } : {}) });
           if (out.stop) stopped = out.stop;
         }

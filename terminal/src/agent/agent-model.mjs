@@ -12,6 +12,7 @@ import { freshIds } from './tool-ids.mjs';
 import { COOL_MS } from './profile-spill.mjs';
 import { CALL_STOPS, CALL_UNREADABLE, SOCKET_CLOSED, STEP_DOWN_CAP, STEP_STALLED, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tailOf, toolCallInText, tokFor } from './agent-said.mjs';
 import { canOf } from './abilities.mjs';
+import { ledgerOf } from './ledger.mjs';
 
 // The most of a reply's thinking kept when it passed the cap (keepPlan): about 4.5k tokens.
 const PLAN_KEEP = 16_000;
@@ -420,7 +421,7 @@ export class ModelPart {
           this.emit('tool', { id: ev.id, name: ev.name, ...(ev.shown ?? display(ev.name, ev.args)), view: ev.view, error: ev.error });
         } else if (ev.type === 'done') {
           turn.finish = ev.finish;
-          if (ev.usage) { this.ctxUsed = (ev.usage.prompt_tokens ?? 0) + (ev.usage.completion_tokens ?? 0); this.learnTokPer(sentChars, ev.usage.prompt_tokens); }
+          if (ev.usage) { ledgerOf(this).served(ev.usage); this.learnTokPer(sentChars, ev.usage.prompt_tokens); }
           written = ev.usage?.completion_tokens ?? 0;
           measured = ev.timings?.predicted_per_second ?? null;
           served = ev.timings ?? null;

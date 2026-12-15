@@ -9,6 +9,7 @@ import { tallies } from '../flows/llm.mjs';
 import { OWN_HELPER_CTX, tokensOf } from './agent-said.mjs';
 import { endpointOf, preloadOllama } from '../../../models/index.mjs';
 import { abilitiesOf } from './abilities.mjs';
+import { ledgerOf } from './ledger.mjs';
 
 export class StartPart {
   loadChanges() {
@@ -25,7 +26,7 @@ export class StartPart {
       if (!this.holdSystem(after)) {
         const was = this.messages[0].content;
         this.setSystem(after);
-        this.ctxUsed += tokensOf(this.messages[0].content) - tokensOf(was);
+        ledgerOf(this).swap(was, this.messages[0].content);
       }
       const mine = this.workingInstructions.model ?? '';
       this.emit('note', { text: mine !== was ? `${this.model?.remote?.model ?? this.model?.name ?? 'The model'}’s own instructions (/tune) ${mine ? 'loaded' : 'taken out'}.` : 'Updated working instructions loaded.', tone: 'dim' });

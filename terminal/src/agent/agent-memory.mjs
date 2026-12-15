@@ -19,6 +19,7 @@ import { howChosen } from './search.mjs';
 import { mapsRead, memorySent, openingOn, openingRead } from './opening.mjs';
 import { CORRECTS, SMALL_CTX_NOTES, filesInAnswer, fullPathsIn, tokFor } from './agent-said.mjs';
 import { canOf } from './abilities.mjs';
+import { ledgerOf } from './ledger.mjs';
 
 export class MemoryPart {
   // Remember at the moments that teach something (4 Oct 2026, the owner's picks: your answers to its
@@ -50,7 +51,7 @@ export class MemoryPart {
     const request = this.messages[at];
     if (request?.role !== 'user' || typeof request.content !== 'string') return;
     request.content = `${request.content}\n\n(Your rules, the parts for this request:\n${note})`;
-    this.ctxUsed += tokFor(this, note);
+    ledgerOf(this).add(note);
     const parts = [...note.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
     this.emit('context', { items: [{ from: 'rules', text: `${mapped.map((f) => basename(f.path)).join(', ')}: ${parts.join(' · ')}`, tokens: tokFor(this, note) }], tokens: tokFor(this, note), ms: 0 });
   }
@@ -70,7 +71,7 @@ export class MemoryPart {
     let added = 0;
     const goesAlong = (notes) => {
       if (request?.role === 'user' && typeof request.content === 'string') request.content = `${request.content}\n\n(${notes})`;
-      this.ctxUsed += tokFor(this, notes);
+      ledgerOf(this).add(notes);
       added += tokFor(this, notes);
     };
     const items = [];
@@ -231,7 +232,7 @@ export class MemoryPart {
     const id = `opening_${Date.now()}`;
     this.messages.push({ role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name: r.call.name, arguments: JSON.stringify(r.call.args) } }] });
     this.messages.push({ role: 'tool', tool_call_id: id, content: r.body, opening: true });
-    this.ctxUsed += tokFor(this, r.body) + 30;
+    ledgerOf(this).add(r.body, 30);
     this.emit('tool', { id, name: r.call.name, label: r.view.title, arg: r.args.command, view: r.view, given: true });
   }
 
@@ -298,7 +299,7 @@ export class MemoryPart {
     const id = `maps_${Date.now()}`;
     this.messages.push({ role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name: 'List', arguments: JSON.stringify({ path: MAP_DIR }) } }] });
     this.messages.push({ role: 'tool', tool_call_id: id, content: body, maps: true });
-    this.ctxUsed += tokFor(this, body) + 30;
+    ledgerOf(this).add(body, 30);
     this.emit('tool', { id, name: 'List', label: 'Reading the maps', arg: maps.commands.join('; '), view: { kind: 'opening', title: 'Reading the maps', command: maps.commands.join('; '), lines: maps.lines, content: body }, given: true });
   }
 
@@ -409,7 +410,7 @@ export class MemoryPart {
       if (!files.length || readme.text.length < 200) return { kind };
       const notes = `What this project says about itself (${files.join(', ')}; Read it for the rest):\n${readme.text}`;
       this.turn.folder = { request, notes };
-      this.ctxUsed += tokFor(this, notes);
+      ledgerOf(this).add(notes);
       this.emit('note', { text: `Read the project's ${files.join(' and ')}`, tone: 'dim', fold: true });
       return { kind };
     }
@@ -428,7 +429,7 @@ export class MemoryPart {
     const notes = [card ? `What this folder says about itself (${card.files.join(', ')}; Read the file for the rest):\n${card.text}` : '', names?.note ?? '', said.join(' ')].filter(Boolean).join('\n\n');
     if (!notes) return { kind };
     this.turn.folder = { request, notes };
-    this.ctxUsed += tokFor(this, notes);
+    ledgerOf(this).add(notes);
     const words = (names?.matched ?? []).map((m) => `${m.word} → ${m.to ?? 'asked'}`).join(', ');
     this.emit('note', { text: `${card ? `Read the folder's ${card.files.join(' and ')}` : 'This folder'}${words ? ` · names in your request: ${words}` : ''}`, tone: 'dim', fold: true });
     return { kind };

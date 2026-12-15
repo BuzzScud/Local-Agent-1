@@ -11,6 +11,7 @@ import { rawQwenCall } from './client.mjs';
 import { givenParams, qwenRawFits, readCallText } from './qwen-raw.mjs';
 import { HOME, endpointOf } from '../../../models/index.mjs';
 import { noted } from '../quiet.mjs';
+import { ledgerOf } from './ledger.mjs';
 
 // A fenced block's language → the file extension a pasted file of that kind takes (pastePath).
 const EXT_OF = { html: 'html', htm: 'html', md: 'md', markdown: 'md', json: 'json', js: 'js', javascript: 'js', jsx: 'jsx', mjs: 'mjs', ts: 'ts', typescript: 'ts', tsx: 'tsx', css: 'css', py: 'py', python: 'py', sh: 'sh', bash: 'sh', txt: 'txt', text: 'txt', xml: 'xml', svg: 'svg', yaml: 'yaml', yml: 'yaml' };
@@ -108,7 +109,7 @@ export class LostWritesPart {
     if (!whole) return { call: null, found };
     // The conversation holds the call as it really was, so later steps read the whole of it.
     const c = msg.tool_calls.find((t) => t.id === call.id);
-    this.ctxUsed += Math.max(0, tokensOf(json) - tokensOf(c.function.arguments ?? ''));
+    ledgerOf(this).add(Math.max(0, ledgerOf(this).tok(json) - ledgerOf(this).tok(c.function.arguments ?? '')));
     c.function.arguments = json;
     return { call: { ...call, args: json }, found };
   }
@@ -183,7 +184,7 @@ export class LostWritesPart {
     for (let i = this.messages.length - 1; i > 0; i--) {
       const c = this.messages[i].tool_calls?.find((t) => t.id === id);
       if (!c) continue;
-      this.ctxUsed = Math.max(0, this.ctxUsed - Math.max(0, tokensOf(c.function.arguments) - tokensOf(args)));
+      ledgerOf(this).free(ledgerOf(this).tok(c.function.arguments) - ledgerOf(this).tok(args));
       c.function.arguments = args;
       return;
     }

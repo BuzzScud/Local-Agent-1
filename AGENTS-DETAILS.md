@@ -2956,3 +2956,10 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
   for a job's wake), so the loop is the same for every model. The answer's checks (agent-answer.mjs, agent-checks.mjs)
   are the pack's too, each switched by `hook()`, which is off for all of them on the lean harness. The order is as
   before (the skill is picked after the question, on the request as answered). `terminal/test/small-pack.test.mjs`.
+- **One owner for what the conversation holds, and a list of what parts share** (`terminal/src/agent/ledger.mjs`
+  `Ledger`, `ledgerOf`; `Agent.ledger`, its `ctxUsed` and `tokPer` read the ledger): the count was written from nine
+  part files, each with its own arithmetic. Now a part says what happened (`add` a text or tokens, `swap` a text for
+  another, `free` what a cleanup freed, `served` the server's count, `recount` from the messages) and the ledger keeps the
+  number and the rate (`learn`). `terminal/test/ledger.test.mjs` fails if a part writes the count itself.
+  `terminal/test/agent-parts.test.mjs` lists the 13 fields more than one part writes (busy, carried, the per-message
+  lines, the cut Write, the plan…) with why; a new field written from a second part fails it until it is listed.
