@@ -60,6 +60,15 @@ export const HEARTH_SIZES = ['hearth-2b', 'hearth-4b', 'hearth-9b'];
 // hearth's agents as a tool asks for them (hearth's API page: hearth Lite, hearth, hearth Code). A key made for them
 // lists the `ask` names; a key without agents lists hearth/<mode> and the GPU tags. Connect maps both, and never asks
 // for a name the door did not list.
+// What a model is called on screen, by the name hearth's door gives for the model that answered: hearth 3.0 for its 27b
+// file (8 Dec 2026), arie 1.1 for Qwen 4 and the door's arie names (15 Dec 2026, the owner: "ensure arie 1.1 has all of
+// the same labels that hearth 3.0 has … and it doesnt show qwen"). The window's page keeps the same list (ui.html
+// shownModel); shown-names.test.mjs holds the two together. Any other name stays as it is.
+export const SHOWN_NAMES = [
+  [/^bonsai-2\.5:27b\b/i, 'hearth 3.0'],
+  [/^(?:qwen4:35b-a3b\b|arie(?:[-\s]?1\.1)?$)/i, 'arie 1.1'],
+];
+export const shownName = (m) => { const s = String(m ?? '').trim(); for (const [re, n] of SHOWN_NAMES) if (re.test(s)) return n; return m; };
 export const HEARTH_AGENTS = [
   { ask: 'hearth-lite', name: 'hearth Lite', aliases: ['hearth/lite'] },
   { ask: 'hearth', name: 'hearth', aliases: ['hearth/oto'] },

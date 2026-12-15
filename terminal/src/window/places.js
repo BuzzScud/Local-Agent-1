@@ -197,7 +197,7 @@
     return '<svg class="agsp" width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polygon points="0,' + h + ' ' + pts + ' ' + w + ',' + h + '" fill="' + c + '" opacity=".12"/><polyline points="' + pts + '" fill="none" stroke="' + c + '" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>';
   }
   const tabDoing = (t, k) => (t.asks ? t.asks : t.running ? 'Running ' + t.running : t.writing ? 'Writing ' + t.writing : k === 'work' ? (t.verb || 'Working') + (t.task ? ' · ' + t.task : '') : k === 'asleep' ? 'Asleep: its app ended to give its memory back; a click wakes it' : k === 'error' ? t.why || 'Stopped' : t.last ? (k === 'done' ? 'Done · ' : '') + t.last : 'Waiting for your message');
-  const tabWhere = (t) => (t.served?.model ? shownModel(t.served.model) : t.model || '—') + (t.served?.door ? ' · ' + doorName(t.served.door) : '');
+  const tabWhere = (t) => (t.served?.model ? shownModel(t.served.model) : shownModel(t.model) || '—') + (t.served?.door ? ' · ' + doorName(t.served.door) : '');
   function tabActs(t, k, side) {
     const b = (cls, attr, w) => '<button class="btn sm' + (cls ? ' ' + cls : '') + '" ' + attr + '="' + t.id + '">' + w + '</button>';
     return (k === 'needs' ? b('pri', 'data-ago', 'Answer') : k === 'asleep' ? b('pri', 'data-ago', 'Wake') : k === 'error' ? b('bad', 'data-ago', 'Open') : b('', 'data-ago', 'Open'))

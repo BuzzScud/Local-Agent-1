@@ -5,7 +5,7 @@
 // first side question re-read all 3,751 tokens), and answers on the side
 // lane while the main job goes on in lane 0.
 import { streamChat } from './client.mjs';
-import { CLAUDE_MODELS, claudeName, ollamaCatalog, authHeaders, endpointOf, HEARTH_BTW, HEARTH_BTW_CTX } from '../../../models/index.mjs';
+import { shownName, CLAUDE_MODELS, claudeName, ollamaCatalog, authHeaders, endpointOf, HEARTH_BTW, HEARTH_BTW_CTX } from '../../../models/index.mjs';
 import { HELPER_CTX, HELPER_KEEP } from './helper-models.mjs';
 import { canOf } from './abilities.mjs';
 
@@ -234,6 +234,7 @@ async function stream({ agent, messages, use, signal, onText, onQueued, onServed
 // Who answered on hearth, by the model its door names ("bonsai-2:4b" → "hearth's 4b"); hearth's 27b, or a name it does not
 // give, is "hearth".
 export function hearthWho(model) {
+  if (shownName(model) === 'arie 1.1') return 'arie 1.1';
   const m = /bonsai-2:(2b|4b|9b)/i.exec(String(model ?? ''));
   return m ? `hearth's ${m[1].toLowerCase()}` : 'hearth';
 }

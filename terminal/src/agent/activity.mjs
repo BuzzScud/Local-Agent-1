@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HOME } from '../../../models/index.mjs';
+import { HOME, shownName } from '../../../models/index.mjs';
 import { keptOf, reusedWords } from './timing.mjs';
 
 export const activityDir = () => join(HOME, 'activity');
@@ -67,6 +67,8 @@ const HEARTH_MAIN_SIZE = '27b';
 export const sizeOf = (name) => {
   const s = String(name ?? '').toLowerCase().replace(/:latest$/, '');
   if (/^hearth(@[\w.-]+)?$/.test(s)) return HEARTH_MAIN_SIZE;
+  // arie 1.1 counts as arie, never by its file's size (35b)
+  if (shownName(s) === 'arie 1.1') return 'arie';
   return /(?:^|[-:_/])(\d+(?:\.\d+)?b)(?![a-z0-9])/.exec(s)?.[1] ?? s;
 };
 // "27b 12 · 9b 3 · 4b 1 · 2b 2": how many requests each model answered, the biggest model first. '' with none.
