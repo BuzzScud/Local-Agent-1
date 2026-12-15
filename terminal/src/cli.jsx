@@ -44,6 +44,7 @@ import { webSettings } from './app/web-form.mjs';
 import { modeWord } from './app/perms.mjs';
 
 import { VERSION, cliHelpText, setupModels } from './app/help.mjs';
+import { noted } from './quiet.mjs';
 export { VERSION };
 
 // Claude Code's quick safety check: the first visit to a folder asks once
@@ -190,7 +191,7 @@ if (process.argv[2] === 'morning') {
         const t0 = Date.now();
         let said = false;
         while (Date.now() - t0 < 180_000) {
-          try { if ((await fetch(`http://127.0.0.1:${loading.port}/health`)).ok) break; } catch {}
+          try { if ((await fetch(`http://127.0.0.1:${loading.port}/health`)).ok) break; } catch (e) { noted('cli fetch', e); }
           if (!said) { say('· Waiting for the model another window is loading'); said = true; }
           await Bun.sleep(1000);
         }

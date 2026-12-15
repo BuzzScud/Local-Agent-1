@@ -13,6 +13,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, rename
 import { join, dirname, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { memoryFile } from './memory.mjs';
+import { noted } from '../quiet.mjs';
 
 // you: how the user likes to work · project: where things are, commands that
 // work · worked / failed: what a check proved · mistake: what Agentic Coder did
@@ -150,7 +151,7 @@ function takeOver(lock) {
   let age = Infinity;
   let owner = null;
   try { age = Date.now() - statSync(aside).mtimeMs; owner = Number(readFileSync(join(aside, 'pid'), 'utf8')); } catch {}
-  if (age < 1000 && owner && alive(owner)) { try { renameSync(aside, lock); return; } catch {} }
+  if (age < 1000 && owner && alive(owner)) { try { renameSync(aside, lock); return; } catch (e) { noted('facts renameSync', e); } }
   try { rmSync(aside, { recursive: true, force: true }); } catch {}
 }
 export function locked(dir, change) {
@@ -169,8 +170,8 @@ export function locked(dir, change) {
       if (Date.now() > until) break;
       nap(8 + Math.floor(Math.random() * 12));
     }
-    if (mine) { try { writeFileSync(join(lock, 'pid'), String(process.pid)); } catch {} }
-  } catch { /* no lock: the change is made all the same */ }
+    if (mine) { try { writeFileSync(join(lock, 'pid'), String(process.pid)); } catch (e) { noted('facts writeFileSync', e); } }
+  } catch (e) { noted('facts writeFileSync', e); /* no lock: the change is made all the same */ }
   held.add(dir);
   try { return change(); } finally {
     held.delete(dir);
@@ -228,7 +229,7 @@ function keepOutOfGit(dir) {
     if (/^\/?\.agentic\/?\s*$/m.test(cur)) return;
     mkdirSync(dirname(ex), { recursive: true });
     appendFileSync(ex, `${cur && !cur.endsWith('\n') ? '\n' : ''}# Agentic Coder's private memory\n.agentic/\n`);
-  } catch { /* a repo we cannot write to keeps its memory untracked by hand */ }
+  } catch (e) { noted('facts mkdirSync', e); /* a repo we cannot write to keeps its memory untracked by hand */ }
 }
 
 // Most useful first: what is always read, then by trust, then by use.

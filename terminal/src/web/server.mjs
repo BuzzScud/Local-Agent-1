@@ -22,6 +22,7 @@ import { handleMcp } from './mcp-http.mjs';
 import { chat as plainChat } from './chat.mjs';
 import { calculate, capabilities, formulasClient } from '../tools/calculator.mjs';
 import { listFiles, showFile, fileResponse, putFile, removePath, zipResponse, MAX_UPLOAD } from './files.mjs';
+import { noted } from '../quiet.mjs';
 
 export const WEB_PORT = 60020;
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -180,7 +181,7 @@ export function startWeb({ port = WEB_PORT, hosts = null, mode = null, env = pro
     if (path === '/api/health' && method === 'GET') {
       const t0 = Date.now();
       let calcOk = false;
-      try { calcOk = (await fetch(`${settings.calc.url}/health`, { signal: AbortSignal.timeout(5000) })).ok; } catch { /* not answering */ }
+      try { calcOk = (await fetch(`${settings.calc.url}/health`, { signal: AbortSignal.timeout(5000) })).ok; } catch (e) { noted('server fetch', e); /* not answering */ }
       const services = (await gateway.statuses()).map((st) => ({ id: st.id, label: st.label, ok: st.ok, busy: st.busy }));
       return json({ ok: true, services, calc: { ok: calcOk, ms: Date.now() - t0, set: Boolean(settings.calc.url) } });
     }

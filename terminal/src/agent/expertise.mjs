@@ -9,6 +9,7 @@
 import { readdirSync, readFileSync, statSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
+import { noted } from '../quiet.mjs';
 
 // Read when used, not at import: tests point these at their own folders.
 export const mathDir = () => process.env.AGENTIC_MATH ?? join(homedir(), 'Desktop', 'MATH');
@@ -160,7 +161,7 @@ export function mathIndex({ fresh = false } = {}) {
     if (saved.v === INDEX_V && saved.dir === root && saved.newest === state.newest && saved.count === state.count) return (cached = saved);
   } catch {}
   cached = buildIndex(root);
-  try { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, JSON.stringify(cached)); } catch {}
+  try { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, JSON.stringify(cached)); } catch (e) { noted('expertise mkdirSync', e); }
   return cached;
 }
 

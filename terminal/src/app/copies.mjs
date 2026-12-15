@@ -18,6 +18,7 @@ import {
 import { join, relative, dirname, basename, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { HOME } from '../../../models/index.mjs';
+import { noted } from '../quiet.mjs';
 
 const home = () => process.env.AGENTIC_HOME ?? HOME;
 const WINDOWS = () => join(home(), 'windows');
@@ -61,12 +62,12 @@ export function projectOf(cwd) {
 export function registerWindow(cwd, { copyOf = null, pid = process.pid } = {}) {
   const at = real(cwd);
   const entry = { pid, cwd: at, project: copyOf ?? projectOf(at).root, copy: Boolean(copyOf), started: new Date().toISOString(), task: null };
-  try { mkdirSync(WINDOWS(), { recursive: true }); writeFileSync(join(WINDOWS(), `${pid}.json`), JSON.stringify(entry)); } catch {}
+  try { mkdirSync(WINDOWS(), { recursive: true }); writeFileSync(join(WINDOWS(), `${pid}.json`), JSON.stringify(entry)); } catch (e) { noted('copies mkdirSync', e); }
   return entry;
 }
 export function updateWindow(patch, { pid = process.pid } = {}) {
   const file = join(WINDOWS(), `${pid}.json`);
-  try { writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...patch })); } catch {}
+  try { writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...patch })); } catch (e) { noted('copies writeFileSync', e); }
 }
 export function unregisterWindow({ pid = process.pid } = {}) { rmSync(join(WINDOWS(), `${pid}.json`), { force: true }); }
 

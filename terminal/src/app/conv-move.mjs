@@ -13,6 +13,7 @@ import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { HOME } from '../../../models/index.mjs';
 import { sessionsDirOf, writeWhole } from './store.mjs';
+import { noted } from '../quiet.mjs';
 
 // A conversation's whole file can be big; the door's frames stop at 8 MB (sessions.mjs), with room for the rest.
 export const MOVE_MAX = 7 * 1024 * 1024;
@@ -140,7 +141,7 @@ export function keepHere({ session, typed = [] }, folder, { from = '', history =
   mkdirSync(dir, { recursive: true });
   writeWhole(join(dir, `${id}.json`), JSON.stringify({ ...body, movedFrom: { mac: from, at: new Date().toISOString() }, cwd: folder, id, updated: updated ?? new Date().toISOString() }));
   const lines = typed.filter((t) => typeof t?.text === 'string').map((t) => `${JSON.stringify({ cwd: folder, text: t.text, at: t.at })}\n`).join('');
-  if (lines) { try { appendFileSync(history, lines); } catch {} }
+  if (lines) { try { appendFileSync(history, lines); } catch (e) { noted('conv-move appendFileSync', e); } }
   return session.id;
 }
 

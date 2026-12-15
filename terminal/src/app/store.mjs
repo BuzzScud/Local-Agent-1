@@ -6,6 +6,7 @@ import { HOME, DEFAULT_MODEL, sourceOf } from '../../../models/index.mjs';
 import { isTrusted } from './trust.mjs';
 import { startModeFor } from './perm-store.mjs';
 import { DONT_ASK, modeOf } from '../agent/permissions.mjs';
+import { noted } from '../quiet.mjs';
 
 const SETTINGS = join(HOME, 'settings.json');
 export const SETTINGS_FILE = SETTINGS;
@@ -290,7 +291,7 @@ export function logAppError(what, e) {
   try {
     mkdirSync(join(HOME, 'logs'), { recursive: true });
     appendFileSync(join(HOME, 'logs', 'app-errors.log'), `${new Date().toISOString()} ${what}: ${String(e?.stack ?? e?.message ?? e).slice(0, 4000)}\n`);
-  } catch { /* nowhere to write it */ }
+  } catch (e) { noted('store mkdirSync', e); /* nowhere to write it */ }
 }
 
 // A Mac by the name you gave it in settings.json's macNames ({ "server-1": "M2" }), else its own name.

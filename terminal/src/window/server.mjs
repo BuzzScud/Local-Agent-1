@@ -40,6 +40,7 @@ import { selfCommand } from '../app/sessions.mjs';
 import { listSessions } from '../app/store.mjs';
 import { rigPixels, trimmed } from '../ui/bot-rig.mjs';
 import { HOME } from '../../../models/index.mjs';
+import { noted } from '../quiet.mjs';
 
 const APP_NAME = 'Agentic Coder Window.app';
 // What /pic answers a picture as (media.mjs isImage's kinds the window's browser draws).
@@ -73,7 +74,7 @@ export function openWindowFree({ folder = process.cwd(), args = [], env = proces
   const cmd = [...selfCommand(), 'window', '--folder', folder, ...args.filter((a) => a !== '--terminal')];
   const logs = join(HOME, 'logs');
   let out = 'ignore';
-  try { mkdirSync(logs, { recursive: true }); out = openSync(join(logs, 'window.log'), 'a'); } catch {}
+  try { mkdirSync(logs, { recursive: true }); out = openSync(join(logs, 'window.log'), 'a'); } catch (e) { noted('server mkdirSync', e); }
   const child = run(cmd[0], cmd.slice(1), { cwd: folder, env, detached: true, stdio: ['ignore', out, out] });
   child.unref?.();
   if (typeof out === 'number') try { closeSync(out); } catch {}

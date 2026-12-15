@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { findRepo } from './update.mjs';
 import { listSessions } from './store.mjs';
 import { isTrusted } from './trust.mjs';
+import { noted } from '../quiet.mjs';
 
 const real = (p) => { try { return realpathSync(p); } catch { return p; } };
 const short = (p, home) => (p === home ? '~' : p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p);
@@ -61,4 +62,4 @@ export function autoStartFolder(folders, { last = null } = {}) {
 // The last folder worked in: the Dock app's double-click opens it too (app/agentic-coder.applescript).
 export const lastFolderFile = (appHome) => join(appHome, 'last-folder');
 export function readLastFolder(appHome) { try { return readFileSync(lastFolderFile(appHome), 'utf8').trim() || null; } catch { return null; } }
-export function saveLastFolder(appHome, at) { try { mkdirSync(appHome, { recursive: true }); writeFileSync(lastFolderFile(appHome), at); } catch {} }
+export function saveLastFolder(appHome, at) { try { mkdirSync(appHome, { recursive: true }); writeFileSync(lastFolderFile(appHome), at); } catch (e) { noted('start-folder mkdirSync', e); } }

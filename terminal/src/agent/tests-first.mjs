@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { HOME } from '../../../models/index.mjs';
+import { noted } from '../quiet.mjs';
 
 export const SLOW_DAYS = 7;
 const DAY = 86_400_000;
@@ -28,5 +29,5 @@ export function noteSlow(cwd, cmd, secs, { file = slowFile(), now = Date.now() }
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, `${JSON.stringify(all, null, 1)}\n`);
     renameSync(tmp, file);
-  } catch { /* not noted: the next message runs them again */ }
+  } catch (e) { noted('tests-first mkdirSync', e); /* not noted: the next message runs them again */ }
 }

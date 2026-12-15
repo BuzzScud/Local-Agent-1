@@ -14,6 +14,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSy
 import { join, relative, basename, extname } from 'node:path';
 import { designDir } from './design.mjs';
 import { lookFromDesignMd } from './library.mjs';
+import { noted } from '../quiet.mjs';
 // Read once: under Bun with a literal path, so the one-file app carries it inside it (as prompt-files.mjs does with
 // TOOLS.md); under Node (the bench's scripts import the app's parts) from the disk.
 async function loadGuide() {
@@ -420,7 +421,7 @@ export function markOffered(home, cwd, answer) {
   let all = {};
   try { all = JSON.parse(read(join(home, 'design-md-offers.json'))) ?? {}; } catch { all = {}; }
   all[cwd] = { answer, at: new Date().toISOString() };
-  try { mkdirSync(home, { recursive: true }); writeFileSync(join(home, 'design-md-offers.json'), `${JSON.stringify(all, null, 2)}\n`); } catch {}
+  try { mkdirSync(home, { recursive: true }); writeFileSync(join(home, 'design-md-offers.json'), `${JSON.stringify(all, null, 2)}\n`); } catch (e) { noted('design-system mkdirSync', e); }
 }
 
 // "Not quite": a rule the user keeps for every page, under "## Your rules" in their DESIGN.md. → the file, or null.

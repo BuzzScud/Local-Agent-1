@@ -7,6 +7,7 @@ import { openMemory } from '../agent/facts.mjs';
 import { applySave } from '../agent/lessons.mjs';
 import { repairYou, repairWords, saveHeld, memoryStatus, statusWords } from '../agent/memory-home.mjs';
 import { findPrivateDir } from './docs-dir.mjs';
+import { noted } from '../quiet.mjs';
 
 // Where the owner's memory about them is kept on this Mac: the project's private folder. Never with a home of a test's
 // own (AGENTIC_HOME) or a folder named outright (AGENTIC_MEMORY): those are never a link to repair.
@@ -28,7 +29,7 @@ export function startMemory(cwd, { rules = null } = {}) {
   const link = repairMemory();
   try { openMemory(cwd, { rules }); } catch { /* said by the status: the folder is missing */ }
   let held = { saved: 0, left: 0 };
-  try { held = saveHeld(applySave); } catch { /* tried again at the next start */ }
+  try { held = saveHeld(applySave); } catch (e) { noted('memory-start applySave', e); /* tried again at the next start */ }
   const status = memoryStatus(cwd);
   const notes = [repairWords(link), held.saved ? { text: `Memory: saved ${held.saved} fact${held.saved === 1 ? '' : 's'} kept while the folder could not be written`, tone: 'dim' } : null].filter(Boolean);
   started = { link, held, status, words: statusWords(status), notes };

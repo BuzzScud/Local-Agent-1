@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { addPlugin, listPlugins, pluginLines, pluginsDir, removePlugin, setPlugin } from '../agent/plugins.mjs';
 import { reloadMcp } from './mcp-start.mjs';
+import { noted } from '../quiet.mjs';
 
 const tilde = (p) => (p?.startsWith(`${homedir()}/`) ? `~${p.slice(homedir().length)}` : p);
 const KEYS = '/plugins add <folder or git address> · on|off <name> · show <name> · remove <name> · open';
@@ -80,7 +81,7 @@ export function pluginsCommand(self, arg, busy) {
     }
     case 'open': {
       const dir = pluginsDir();
-      try { mkdirSync(dir, { recursive: true }); } catch {}
+      try { mkdirSync(dir, { recursive: true }); } catch (e) { noted('plugins-cmd mkdirSync', e); }
       if (!process.env.AGENTIC_NO_OPEN) { try { Bun.spawn(['open', dir], { stdout: 'ignore', stderr: 'ignore' }); } catch {} }
       say(`Your plugins: ${tilde(dir)}`);
       return;

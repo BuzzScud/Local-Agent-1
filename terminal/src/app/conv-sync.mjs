@@ -15,6 +15,7 @@ import { basename, dirname, join } from 'node:path';
 import { HOME } from '../../../models/index.mjs';
 import { slugOf, writeWhole } from './store.mjs';
 import { tilde, untilde, typedIn, MOVE_MAX } from './conv-move.mjs';
+import { noted } from '../quiet.mjs';
 
 export const SYNC_MS = 20_000;
 // What one answer of the other Mac's door may carry (its frames stop at 8 MB).
@@ -184,7 +185,7 @@ function addTyped(typed, folder, home) {
   try { have = readFileSync(file, 'utf8'); } catch {}
   const known = new Set(have.split('\n').filter(Boolean).map((l) => { try { const h = JSON.parse(l); return `${h.at}\0${h.text}`; } catch { return ''; } }));
   const add = lines.filter((t) => !known.has(`${t.at}\0${t.text}`)).map((t) => `${JSON.stringify({ cwd: folder, text: t.text, at: t.at })}\n`).join('');
-  if (add) { try { mkdirSync(home, { recursive: true }); appendFileSync(file, add); } catch {} }
+  if (add) { try { mkdirSync(home, { recursive: true }); appendFileSync(file, add); } catch (e) { noted('conv-sync mkdirSync', e); } }
 }
 
 // ── Open windows ─────────────────────────────────────────────────────────────────────────────────────────────────────

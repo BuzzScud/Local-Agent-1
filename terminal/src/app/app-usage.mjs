@@ -7,6 +7,7 @@ import { endpointOf } from '../../../models/index.mjs';
 import { newKeyProblem } from './claude-keys.mjs';
 import { spendEvents, spendLabel, windowSpend, spendDir } from '../agent/spend.mjs';
 import { usageNow, usageEvents, askLimits, usageDir, saveAdminKey, fetchBill, setOwn as setUsageOwn, dollarsOf, monthOf, clearBill, learnAccount, accountOf, monthByOrg } from '../agent/claude-usage.mjs';
+import { noted } from '../quiet.mjs';
 
 export function usagePart(self) {
   // The cost meter (/remote, spend.mjs): the footer's words, after each answer and every 15 s
@@ -52,7 +53,7 @@ export function usagePart(self) {
     const later = () => { if (!soon) soon = setTimeout(() => { soon = null; show(); }, 150); };
     const watches = [];
     for (const dir of [spendDir(), usageDir()]) {
-      try { mkdirSync(dir, { recursive: true }); const w = watch(dir, { recursive: true }, later); w.on('error', () => {}); watches.push(w); } catch { /* the 15 s look still finds it */ }
+      try { mkdirSync(dir, { recursive: true }); const w = watch(dir, { recursive: true }, later); w.on('error', () => {}); watches.push(w); } catch (e) { noted('app-usage mkdirSync', e); /* the 15 s look still finds it */ }
     }
     show();
     bill();

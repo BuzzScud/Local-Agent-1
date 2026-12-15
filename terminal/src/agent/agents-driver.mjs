@@ -8,6 +8,7 @@ import { complete } from '../flows/llm.mjs';
 import { reviewChange, findingsOf } from './helper-models.mjs';
 import { runCommand } from '../tools/run.mjs';
 import { testCommand } from './prompt.mjs';
+import { noted } from '../quiet.mjs';
 
 const SKIP = new Set(['node_modules', '.git', '.agentic', '__pycache__', '.venv', 'venv', 'dist', 'build', '.next', 'target', 'coverage']);
 // The project's files, two folders deep, for the prompts that plan.
@@ -84,7 +85,7 @@ export function agentDriver(agent, { home = null } = {}) {
     // The run's state, so /agents resume can go on after a quit (at most once a second; at its end, at
     // once, so the files it wrote are on record for the next run).
     save(state, { now = false } = {}) {
-      const put = () => { try { const f = runFile(cwd()); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify({ ...state, gate: null }, null, 1)); } catch { /* the run goes on without its file */ } };
+      const put = () => { try { const f = runFile(cwd()); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify({ ...state, gate: null }, null, 1)); } catch (e) { noted('agents-driver mkdirSync', e); /* the run goes on without its file */ } };
       if (now) { clearTimeout(saving); saving = null; put(); return; }
       if (saving) return;
       saving = setTimeout(() => { saving = null; put(); }, 1000);

@@ -33,6 +33,7 @@ import { remotesOf, readyRemote, sourceWord } from './remote-form.mjs';
 import { specialtiesOf, categoryGroups } from './remote-specialties.mjs';
 import { readTryouts, saveTryout } from './tryouts.mjs';
 import { tryOut } from '../agent/tryout.mjs';
+import { noted } from '../quiet.mjs';
 
 const noStore = { 'cache-control': 'no-store' };
 const json = (body, status = 200) => Response.json(body, { status, headers: noStore });
@@ -62,7 +63,7 @@ export function remoteHub({ cwd = process.cwd(), home = HOME } = {}) {
   const last = new Map(); // `${service}\0${id}` → { what, ok, error, at } (the last load or unload)
 
   const readJson = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
-  const writeJson = (f, v) => { try { mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(`${f}.tmp`, JSON.stringify(v, null, 1)); renameSync(`${f}.tmp`, f); } catch { /* shown, not kept */ } };
+  const writeJson = (f, v) => { try { mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(`${f}.tmp`, JSON.stringify(v, null, 1)); renameSync(`${f}.tmp`, f); } catch (e) { noted('remote-hub mkdirSync', e); /* shown, not kept */ } };
 
   const settings = () => loadSettings(cwd);
   function services() {

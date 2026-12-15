@@ -21,6 +21,7 @@ import { catalogOf, fingerprint, saysOf } from '../agent/mcp.mjs';
 import { SANDBOX_EXEC, sandboxProfile, sandboxAvailable } from './sandbox.mjs';
 import { preparedImage } from './media.mjs';
 import { discoveryFetch } from './mcp-discovery.mjs';
+import { noted } from '../quiet.mjs';
 
 const CLIENT_INFO = { name: 'agentic-coder', version: '0.1.0' };
 // How long a server may take to start and list its tools, and one call to finish.
@@ -93,9 +94,9 @@ export class McpHub extends EventEmitter {
     if (!file) return;
     try {
       mkdirSync(dirname(file), { recursive: true });
-      try { if (statSync(file).size > LOG_MAX) renameSync(file, `${file}.1`); } catch { /* no log yet */ }
+      try { if (statSync(file).size > LOG_MAX) renameSync(file, `${file}.1`); } catch (e) { noted('mcp renameSync', e); /* no log yet */ }
       appendFileSync(file, `${new Date().toISOString()} ${line.replace(/\s+$/, '')}\n`);
-    } catch { /* a log that cannot be written stops nothing */ }
+    } catch (e) { noted('mcp renameSync', e); /* a log that cannot be written stops nothing */ }
   }
 
   // The servers to have: each that is on is started (in the background), each that went or was

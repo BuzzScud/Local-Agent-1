@@ -26,6 +26,7 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { HOME } from '../../../models/index.mjs';
 import { droppedFiles, pathsOnly } from '../agent/images.mjs';
+import { noted } from '../quiet.mjs';
 
 const home = () => process.env.AGENTIC_HOME ?? HOME;
 export const BG_DIR = () => join(home(), 'background');
@@ -467,7 +468,7 @@ export async function startHost({ folder, args = [], cols, rows, env = process.e
   try {
     // What the host says (and anything that goes wrong in it) is kept, where before it was lost.
     let out = 'ignore';
-    try { mkdirSync(join(home(), 'logs'), { recursive: true }); out = openSync(join(home(), 'logs', 'sessions.log'), 'a'); } catch {}
+    try { mkdirSync(join(home(), 'logs'), { recursive: true }); out = openSync(join(home(), 'logs', 'sessions.log'), 'a'); } catch (e) { noted('sessions mkdirSync', e); }
     child = spawn(self[0], [...self.slice(1), 'session-host'], {
       cwd: folder, detached: true, stdio: ['ignore', out, out],
       env: { ...env, AGENTIC_HOST_SPEC: JSON.stringify(spec) },

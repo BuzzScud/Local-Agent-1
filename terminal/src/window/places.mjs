@@ -27,6 +27,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { COMMANDS } from '../app/commands.mjs';
 import { HOME, MODELS, DEFAULT_MODEL, modelPath } from '../../../models/index.mjs';
+import { noted } from '../quiet.mjs';
 
 const tilde = (p) => String(p ?? '').replace(homedir(), '~');
 const json = (v, status = 200) => Response.json(v, { status, headers: { 'cache-control': 'no-store' } });
@@ -141,7 +142,7 @@ export async function reviewAct(folder, body) {
       if (!r.ok) return { ok: false, why: `git could not undo the changes: ${r.err.split('\n')[0]}`, saved: tilde(dir) };
     }
     let moved = 0;
-    for (const p of names) { const full = insideRoot(root, p); if (!full) continue; const to = join(dir, 'new files', p); try { mkdirSync(dirname(to), { recursive: true }); renameSync(full, to); moved++; } catch {} }
+    for (const p of names) { const full = insideRoot(root, p); if (!full) continue; const to = join(dir, 'new files', p); try { mkdirSync(dirname(to), { recursive: true }); renameSync(full, to); moved++; } catch (e) { noted('places mkdirSync', e); } }
     return { ok: true, said: `Undone${moved ? ` (and ${moved} new file${moved === 1 ? '' : 's'} moved out)` : ''}. The kept changes stay. A copy is in ${tilde(dir)}`, saved: tilde(dir) };
   }
   const path = typeof body?.path === 'string' ? body.path : '';

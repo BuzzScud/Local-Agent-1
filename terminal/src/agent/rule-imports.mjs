@@ -51,10 +51,38 @@ export function importedFiles(path, text, { home = homedir(), already = new Set(
     try { if (!existsSync(at) || !statSync(at).isFile() || statSync(at).size > IMPORT_MAX) continue; body = readFileSync(at, 'utf8').trim(); } catch { continue; }
     already.add(at);
     if (!body) continue;
+    // A map that stands for a bigger file (rulesMap: its first line names it): Claude Code reads the map whole, and this
+    // app reads the file it maps as before (its map with the rules, its matching parts with each request).
+    const of = MAP_MARK.exec(body)?.[1];
+    if (of) {
+      const src = importPath(of, dirname(at), home);
+      try { if (!already.has(src) && statSync(src).isFile() && statSync(src).size <= IMPORT_MAX) { already.add(src); out.push({ path: src, text: readFileSync(src, 'utf8').trim(), by: path }); } } catch { /* the map alone, as written */ }
+      continue;
+    }
     out.push({ path: at, text: body, by: path });
     out.push(...importedFiles(at, body, { home, already, depth: depth + 1 }));
   }
   return out;
+}
+
+// The first line of a map made by rulesMap: `<!-- map of AGENTS-DETAILS.md … -->`.
+export const MAP_MARK = /^<!-- map of ([^\s:]+)/;
+
+// A map of a big rules file for Claude Code (bun run rules-map): its ## and ### headings with their size, so a CLAUDE.md
+// can import the map instead of the whole file (AGENTS-DETAILS.md is ~300 KB, about 80k tokens read before every
+// session's first word). Claude Code opens the part it needs; this app follows the map to the file (importedFiles).
+export function rulesMap(name, text) {
+  const hs = headingsOf(text).filter((h) => h.level >= 2 && h.level <= 3);
+  const lines = hs.map((h) => `${h.level === 2 ? '- ' : '  - '}${h.title} (${Math.max(1, Math.round(h.chars / 1000))}k)`);
+  return `<!-- map of ${name}: made by bun run rules-map; terminal/test/rules-map.test.mjs keeps it in step -->
+# ${name}, by section
+
+${name} holds how each part of the app works and why (${Math.round(text.length / 1000)}k characters). It is not read
+whole at the start. Before you change one of the parts below, open its section in ${name} (search for the heading)
+and read it; AGENTS.md says which parts need that.
+
+${lines.join('\n')}
+`;
 }
 
 // A big file as a map: its ## and ### headings (outside code), a line each, with the size of what is under each.

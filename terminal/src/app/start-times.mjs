@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { HOME } from '../../../models/index.mjs';
+import { noted } from '../quiet.mjs';
 
 const TIMES_FILE = () => join(HOME, 'start-times.json');
 const KEEP = 5;
@@ -21,7 +22,7 @@ export function saveTime(id, part, secs, file = TIMES_FILE()) {
   t[part] = [...(t[part] ?? []), Math.round(secs * 10) / 10].slice(-KEEP);
   if (part !== 'load') t.last = part;
   all[id] = t;
-  try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(all, null, 2)); } catch {}
+  try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(all, null, 2)); } catch (e) { noted('start-times mkdirSync', e); }
 }
 export function median(xs = []) {
   if (!xs.length) return null;

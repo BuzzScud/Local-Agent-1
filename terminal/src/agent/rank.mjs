@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { HOME } from '../../../models/index.mjs';
 import { repoMap } from '../tools/repomap.mjs';
 import { choose, Words, terms } from './search.mjs';
+import { noted } from '../quiet.mjs';
 
 const RANK_DIR = () => join(HOME, 'ranks');
 const CARD_LINES = 12; // the file's first lines on its card (its imports and opening comment say most)
@@ -67,7 +68,7 @@ export async function rankFiles(cwd, text, { embedder = null, top = 3, signal, e
         const made = await embedder.embed(want.map((w) => w.c), { signal });
         want.forEach((w, i) => { kept[w.e.rel] = { h: hash(w.c), v: pack(made[i]) }; });
         for (const k of Object.keys(kept)) if (!list.some((e) => e.rel === k)) delete kept[k];
-        try { mkdirSync(RANK_DIR(), { recursive: true }); writeFileSync(file, JSON.stringify({ model: embedder.model?.file, files: kept })); } catch { /* ranking still works this time */ }
+        try { mkdirSync(RANK_DIR(), { recursive: true }); writeFileSync(file, JSON.stringify({ model: embedder.model?.file, files: kept })); } catch (e) { noted('rank mkdirSync', e); /* ranking still works this time */ }
       }
       const [q] = await embedder.embed([text], { signal });
       const scored = list.map((e) => ({ rel: e.rel, lines: e.lines, score: dot(q, unpack(kept[e.rel].v)) + 0.02 * wordScore(text, e) }))

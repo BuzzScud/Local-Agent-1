@@ -28,6 +28,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { HOME, CLAUDE_MODELS, claudeName, claudeClient, claudeCaps, readKey, saveKey, removeKey } from '../../../models/index.mjs';
 import { daySpend, dayByOrg, dayOf, windowSpend, recordSpend, claudeSince, dayCache } from './spend.mjs';
+import { noted } from '../quiet.mjs';
 
 export const usageEvents = new EventEmitter();
 export const usageDir = () => join(process.env.AGENTIC_HOME ?? HOME, 'usage');
@@ -38,7 +39,7 @@ function writeJson(name, all) {
     mkdirSync(dirname(f), { recursive: true });
     writeFileSync(`${f}.${process.pid}.tmp`, JSON.stringify(all));
     renameSync(`${f}.${process.pid}.tmp`, f);
-  } catch { /* /usage only shows less */ }
+  } catch (e) { noted('claude-usage mkdirSync', e); /* /usage only shows less */ }
   usageEvents.emit('change');
 }
 const readAll = () => readJson('claude.json');

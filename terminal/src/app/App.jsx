@@ -48,6 +48,7 @@ import { watchPart } from './app-watch.mjs';
 import { promptMenu } from './app-menu.mjs';
 import { windowBridge } from '../window/bridge.mjs';
 import { makeAgent } from './app-agent.mjs';
+import { noted } from '../quiet.mjs';
 export { remoteConfOf } from './app-common.mjs';
 let seq = 0;
 
@@ -449,7 +450,7 @@ export function App({ opts, win, onRestart }) {
   useEffect(() => {
     if (!keepsLastMode() || mode === keptMode.current) return;
     keptMode.current = mode;
-    try { saveSettings({ lastMode: mode }); } catch { /* kept for this window only */ }
+    try { saveSettings({ lastMode: mode }); } catch (e) { noted('App saveSettings', e); /* kept for this window only */ }
   }, [mode]);
   // What the start says (start-notes.jsx; 9 Oct 2026, the owner's pick "2 · In the page"): the mode the last
   // window left, where the model runs, where the helpers run. While the start page is up they are one item,

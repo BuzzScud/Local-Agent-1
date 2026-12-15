@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, statSync } from 'node:fs';
 import { dirname, join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { noted } from '../quiet.mjs';
 `;
 
 // Opening the page: a server the project starts itself (on a free port), or
@@ -35,7 +36,7 @@ async function openSite(root, spec) {
     const base = 'http://127.0.0.1:' + port;
     for (let i = 0; ; i++) {
       if (child.exitCode !== null) throw new Error('the server (' + spec.serve.cmd + ') stopped: ' + err.trim().split('\n').slice(-3).join(' | '));
-      try { const r = await fetch(base + spec.url, { redirect: 'manual' }); if (r.status < 500) break; } catch {}
+      try { const r = await fetch(base + spec.url, { redirect: 'manual' }); if (r.status < 500) break; } catch (e) { noted('pagescripts fetch', e); }
       if (i > 120) { stop(); throw new Error('the server (' + spec.serve.cmd + ') did not answer in 60 s'); }
       await new Promise((r) => setTimeout(r, 500));
     }

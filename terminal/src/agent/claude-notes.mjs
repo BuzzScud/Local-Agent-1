@@ -20,6 +20,7 @@ import { looksSecret } from './facts.mjs';
 import { wordsOf } from './recall.mjs';
 import { choose } from './search.mjs';
 import { packDir, sameProject } from './claude-pack.mjs';
+import { noted } from '../quiet.mjs';
 
 // At most this many notes travel with a request (2 until 1 Oct 2026, the user's pick "keep more notes": on
 // their recent requests it added a note to 6 of 13, about 300–630 tokens). CUT and MARGIN decide first.
@@ -226,7 +227,7 @@ async function vectorsFor(notes, embedder, signal, store = notesStore()) {
   const ids = new Set(notes.map((n) => n.id));
   const gone = Object.keys(kept).filter((id) => !ids.has(id));
   for (const id of gone) delete kept[id];
-  if (want.length || gone.length) { try { mkdirSync(store, { recursive: true }); writeFileSync(file, JSON.stringify({ model: embedder.model.file, notes: kept })); } catch { /* worked out again next time */ } }
+  if (want.length || gone.length) { try { mkdirSync(store, { recursive: true }); writeFileSync(file, JSON.stringify({ model: embedder.model.file, notes: kept })); } catch (e) { noted('claude-notes mkdirSync', e); /* worked out again next time */ } }
   for (const n of notes) if (!held.vec.has(n.id)) held.vec.set(n.id, unpack(kept[n.id].v));
   return { vec: held.vec, made: want.length };
 }

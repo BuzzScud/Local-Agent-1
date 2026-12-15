@@ -18,6 +18,7 @@ import { HOME } from '../../../models/index.mjs';
 import { selfCommand } from './sessions.mjs';
 import { libraryOf, saveLoop, removeLoop, trustLoop } from './loop-files.mjs';
 import { MAX_HOURS, MAX_USD, RETRY_SECS, SELF_SECS, confirmWords, describe, everyWord, isLoopCommand, limitWhy, loopCommand, loopNote, minSecs, pageWords, parseLoop, readEnding, rulesOf, sessionOf, stuckWhy, summaryOf, unconfirmedWords } from './loops-words.mjs';
+import { noted } from '../quiet.mjs';
 export { KINDS, LOOP_HELP, LOOP_MODES, PRESET, SELF_SECS, STEPS_WORD, checkWords, describe, everyWord, fieldsOf, guessKind, hm, isLoopCommand, kindWord, limitWhy, limitWords, loopCommand, loopNote, modeName, money, pageWords, parseLoop, readCap, readCheck, readEnding, readEvery, readRuns, readSentence, readSteps, readStopAt, rulesOf, sessionOf, spokenEvery, stuckWhy, summaryOf, unclearOf } from './loops-words.mjs';
 
 // ---- the files the board reads -------------------------------------------------------------------
@@ -143,7 +144,7 @@ export class Loops {
   get asking() { return [...this.needsYou].sort((a, b) => a.current.needs.since - b.current.needs.since)[0] ?? null; }
   say(l, kind, text, more = {}) { this.log.push({ at: this.now(), id: l?.id ?? null, kind, text, ...more }); if (this.log.length > 300) this.log.shift(); }
   changed() { this.dirty = true; this.onChange(); }
-  line(l, run, kind, text, more = {}) { try { mkdirSync(dirOf(this.home, this.pid), { recursive: true, mode: 0o700 }); appendFileSync(runFile(this.home, this.pid, l.id, run.n), `${JSON.stringify({ at: this.now() - run.startedAt, kind, text, ...more })}\n`); } catch { /* the board shows less */ } run.lines = (run.lines ?? 0) + 1; }
+  line(l, run, kind, text, more = {}) { try { mkdirSync(dirOf(this.home, this.pid), { recursive: true, mode: 0o700 }); appendFileSync(runFile(this.home, this.pid, l.id, run.n), `${JSON.stringify({ at: this.now() - run.startedAt, kind, text, ...more })}\n`); } catch (e) { noted('loops mkdirSync', e); /* the board shows less */ } run.lines = (run.lines ?? 0) + 1; }
 
   // /loop <text>: a new loop in this window's folder, in the mode it is in now.
   // parsed: parseLoop's answer, or rulesOf's rules (the form), which also carry the loop's own limits.
@@ -652,7 +653,7 @@ export class Loops {
       const tmp = `${stateFile(this.home, this.pid)}.tmp`;
       writeFileSync(tmp, JSON.stringify(this.snapshot()), { mode: 0o600 });
       renameSync(tmp, stateFile(this.home, this.pid));
-    } catch { /* the board shows the last one it read */ }
+    } catch (e) { noted('loops mkdirSync', e); /* the board shows the last one it read */ }
   }
   // The window closes: every loop ends with it, a run under way is stopped, and the files go.
   close() {

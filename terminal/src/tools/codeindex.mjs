@@ -19,6 +19,7 @@ import { outline } from './outline.mjs';
 import { codeFiles, pruneMapsOnce, touchMap } from './repomap.mjs';
 import { HOME } from '../../../models/index.mjs';
 import { Words, terms, WORD_TOP } from '../agent/search.mjs';
+import { noted } from '../quiet.mjs';
 
 // How close a part must be to come along: the best one at least CUT, the
 // others no further than MARGIN behind it. Set on the practice tasks with
@@ -195,7 +196,7 @@ export class CodeIndex {
         const tmp = `${this.file}.${process.pid}`;
         writeFileSync(tmp, JSON.stringify({ model, format: FORMAT, cwd: this.cwd, files: out }));
         renameSync(tmp, this.file);
-      } catch { /* a read-only home: worked out again next time */ }
+      } catch (e) { noted('codeindex mkdirSync', e); /* a read-only home: worked out again next time */ }
     };
     for (let i = 0; i < todo.length; i += BATCH) {
       while (this.paused?.() && !signal?.aborted) await new Promise((r) => setTimeout(r, 400));

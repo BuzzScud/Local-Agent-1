@@ -26,6 +26,7 @@ import { saveLessons, seedMemory, worthSaving, saveLine, proposeSave, applySave,
 // normText: one any-language matcher for facts (the audit, 18 Nov 2026: a-z only made every non-Latin fact the same).
 import { memoryDirs, countDay, readFacts, normText } from '../agent/facts.mjs';
 import { writeNote, dueNotes, readNote, foldNote } from '../agent/notes.mjs';
+import { noted, notedAs } from '../quiet.mjs';
 
 
 export const memoryOn = (settings = {}) => settings.memory !== false && process.env.AGENTIC_NO_MEMORY !== '1';
@@ -105,7 +106,7 @@ export class AutoSave {
   schedule(ms = this.waitMs) {
     clearTimeout(this.timer);
     if (!this.afterTaskOn || !this.worth) { this.sayNoted(); return; }
-    this.timer = setTimeout(() => { this.now().catch(() => {}); }, ms);
+    this.timer = setTimeout(() => { this.now().catch(notedAs('autosave save')); }, ms);
     this.timer.unref?.();
   }
 
@@ -150,7 +151,7 @@ export class AutoSave {
         a.emit?.('side-job', { ...side, done: true, secs: (Date.now() - side.started) / 1000 });
         this.running = null;
         if (this.abort === ac) this.abort = null;
-        if (this.again) { this.again = false; this.schedule(0); } else this.fold().catch(() => {});
+        if (this.again) { this.again = false; this.schedule(0); } else this.fold().catch(notedAs('autosave fold'));
       });
     return this.running;
   }
@@ -250,7 +251,7 @@ export class AutoSave {
       try {
         mkdirSync(JOBS(), { recursive: true });
         writeFileSync(join(JOBS(), `${Date.now()}-${process.pid}.wait`), JSON.stringify({ at: new Date().toISOString(), cwd: a.cwd, home: a.memory.home ?? null, model: a.model.id, review: true, ask: Boolean(this.ask), lessons: a.lessons.filter((l) => !l.practice), messages: slim(a.messages) }));
-      } catch { /* not kept */ }
+      } catch (e) { noted('autosave mkdirSync', e); /* not kept */ }
       return false;
     }
     if (!a.url || /:0$/.test(a.url)) return false;
@@ -283,7 +284,7 @@ export class AutoSave {
         const [cmd, ...args] = self();
         spawn(cmd, [...args, 'memory-save', file], { detached: true, stdio: 'ignore', env: { ...process.env, AGENTIC_NO_UPDATE: '1', AGENTIC_SPEND_PID: String(process.pid) } }).unref();
         n++;
-      } catch { /* tried again at the next load */ }
+      } catch (e) { noted('autosave writeFileSync', e); /* tried again at the next load */ }
     }
     return n;
   }

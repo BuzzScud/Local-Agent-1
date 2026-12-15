@@ -37,6 +37,7 @@ import { demoDriver } from '../agent/agents-demo.mjs';
 import { canResize, growTo, resizeSeq } from './agents-window.mjs';
 import { expandMentions, pick, PLACEHOLDERS, VERBS, IDLE, END_WORDS, exited, letGo, short, home } from './app-common.mjs';
 import { compactText, shortName, trayItems } from './attach.mjs';
+import { notedAs } from '../quiet.mjs';
 
 // What a saved conversation shows again: not an earlier window's own lines (its resume line, the
 // mode it started in, the remote it connected to: this window says its own), and a note only the
@@ -507,7 +508,7 @@ export function runPart(self) {
     // The first load here: what the last window's second look would save is asked about (at
     // the window's start already, when the model was off then); then (first use here) what is
     // already written is read, in the background.
-    else if (first) setTimeout(() => { (self.askedAtOpen.current ? self.autoRef.current.seed() : self.autoRef.current.atStart()).catch(() => {}); }, 3000).unref?.();
+    else if (first) setTimeout(() => { (self.askedAtOpen.current ? self.autoRef.current.seed() : self.autoRef.current.atStart()).catch(notedAs('autosave start')); }, 3000).unref?.();
     if (!q) setTimeout(() => self.jobWakeRef.current?.(), 50); // a background job that ended while the model was off
   };
 
@@ -521,7 +522,7 @@ export function runPart(self) {
         try { const p = await (await fetch(`${self.opts.url.replace(/\/+$/, '')}/props`, { headers: localAuth(self.opts.url), signal: AbortSignal.timeout(3000) })).json(); self.agent.canSee = Boolean(p?.modalities?.vision); } catch { self.agent.canSee = false; }
         // A server given by hand: what the last window's second look would
         // save is still asked about (no model needed); the first-use reading waits for a start of its own.
-        setTimeout(() => { if (self.aliveRef.current) self.autoRef.current.askPending().catch(() => {}); }, 3000).unref?.();
+        setTimeout(() => { if (self.aliveRef.current) self.autoRef.current.askPending().catch(notedAs('autosave pending')); }, 3000).unref?.();
         return;
       }
       // /remote on: the model on another machine; nothing loads here.
@@ -540,7 +541,7 @@ export function runPart(self) {
       if (self.wantRef.current) { await self.loadFnRef.current(); return; }
       // The model is off: what the last window's second look would save is still asked about (no model needed).
       self.askedAtOpen.current = true;
-      setTimeout(() => { if (self.aliveRef.current) self.autoRef.current.askPending().catch(() => {}); }, 3000).unref?.();
+      setTimeout(() => { if (self.aliveRef.current) self.autoRef.current.askPending().catch(notedAs('autosave pending')); }, 3000).unref?.();
     })();
     // The window is gone (quit, a closed Terminal window): its model goes too, unless another window still uses it.
     return () => { self.aliveRef.current = false; letGo(self.serverRef.current); self.serverRef.current = null; self.weightsRef.current?.stop(); self.weightsRef.current = null; };
@@ -691,8 +692,8 @@ export function runPart(self) {
   const cleanUpAtStart = () => {
     const rw = self.rewindRef.current;
     if (!rw) return;
-    rw.warm(self.cwd).catch(() => {});
-    pruneRewind(HOME).catch(() => {});
+    rw.warm(self.cwd).catch(notedAs('rewind warm'));
+    pruneRewind(HOME).catch(notedAs('rewind prune'));
     // Pictures pasted with ctrl+v are kept a week, then let go.
     try { const dir = join(HOME, 'attachments'); for (const f of readdirSync(dir)) { const p = join(dir, f); if (Date.now() - statSync(p).mtimeMs > 7 * 86_400_000) rmSync(p, { force: true }); } } catch { /* none yet */ }
   };

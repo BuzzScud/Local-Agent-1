@@ -13,6 +13,7 @@ import { walk, skipName, byPath } from './fs.mjs';
 import { outline } from './outline.mjs';
 import { HOME } from '../../../models/index.mjs';
 import { readLadder, fitLines } from '../agent/ladder.mjs';
+import { noted } from '../quiet.mjs';
 
 export const CODE_FILE = /\.(m?[jt]sx?|cjs|mts|cts|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|vue|svelte)$/i;
 const MAP_DIR = () => join(HOME, 'maps');
@@ -46,7 +47,7 @@ export function pruneMaps(dir = MAP_DIR(), { days = MAP_DAYS, now = Date.now(), 
     if (!st.isFile()) continue;
     if (now - st.mtimeMs > days * DAY_MS || (name.endsWith('.code.json') && folderGone(file))) { try { rmSync(file); gone++; } catch { /* in use elsewhere: next time */ } }
   }
-  try { writeFileSync(mark, ''); utimesSync(mark, now / 1000, now / 1000); } catch { /* a read-only home */ }
+  try { writeFileSync(mark, ''); utimesSync(mark, now / 1000, now / 1000); } catch (e) { noted('repomap writeFileSync', e); /* a read-only home */ }
   return gone;
 }
 const prunedDirs = new Set();
@@ -171,7 +172,7 @@ export function repoMap(cwd, { maxFiles = 400, maxChars = 5000, ladder = false }
   }
   const keep = new Set(files);
   for (const k of Object.keys(cache)) if (!keep.has(k)) { delete cache[k]; changed = true; }
-  if (changed) { try { mkdirSync(MAP_DIR(), { recursive: true }); writeFileSync(cacheFile, JSON.stringify(cache)); } catch {} } else touchMap(cacheFile); // used: kept (pruneMaps)
+  if (changed) { try { mkdirSync(MAP_DIR(), { recursive: true }); writeFileSync(cacheFile, JSON.stringify(cache)); } catch (e) { noted('repomap mkdirSync', e); } } else touchMap(cacheFile); // used: kept (pruneMaps)
   const list = mapText(entries, maxChars);
   const text = lad ? `The code map (docs/map/MAP.md; Map with a part opens one):\n${mapLines}\n\nCode files (lines: top-level names):\n${list}` : list;
   entries.sort((a, b) => byPath(a.rel, b.rel));

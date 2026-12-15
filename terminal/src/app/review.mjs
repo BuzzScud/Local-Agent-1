@@ -19,6 +19,7 @@ import { saveLessons, tidyDue } from '../agent/lessons.mjs';
 import { memoryDirs } from '../agent/facts.mjs';
 import { loadSettings } from './store.mjs';
 import { memoryOn, jobsDir, saveModeOf, keepOrSave } from './autosave.mjs';
+import { noted } from '../quiet.mjs';
 
 export const HOURS = [1, 2, 3, 4, 5];
 export const IDLE_MINS = 30;
@@ -26,7 +27,7 @@ const LABEL = 'com.agentic-coder.memory-review';
 const plist = () => join(homedir(), 'Library', 'LaunchAgents', `${LABEL}.plist`);
 const stateFile = () => join(process.env.AGENTIC_HOME ?? HOME, 'memory-review.json');
 const readState = () => { try { return JSON.parse(readFileSync(stateFile(), 'utf8')); } catch { return { sessions: {} }; } };
-const say = (text) => { try { mkdirSync(LOG_DIR, { recursive: true }); appendFileSync(join(LOG_DIR, 'memory-review.log'), `${new Date().toISOString()} ${text}\n`); } catch { /* no log, no harm */ } };
+const say = (text) => { try { mkdirSync(LOG_DIR, { recursive: true }); appendFileSync(join(LOG_DIR, 'memory-review.log'), `${new Date().toISOString()} ${text}\n`); } catch (e) { noted('review mkdirSync', e); /* no log, no harm */ } };
 
 // What the Mac says about itself right now.
 export function look() {

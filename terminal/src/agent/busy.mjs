@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { HOME } from '../../../models/index.mjs';
+import { noted } from '../quiet.mjs';
 
 const BUSY_TRIES = 5;
 // Seconds before each next try (the service's own "retry after" wins when it asks for longer).
@@ -66,7 +67,7 @@ export function markBusy(key, until, { file = busyFile(), now = Date.now() } = {
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(all));
     renameSync(tmp, file);
-  } catch { /* the other windows only wait less */ }
+  } catch (e) { noted('busy mkdirSync', e); /* the other windows only wait less */ }
 }
 
 // Waits `ms`, or less when the signal stops it.

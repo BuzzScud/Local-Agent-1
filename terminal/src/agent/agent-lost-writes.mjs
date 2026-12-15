@@ -10,6 +10,7 @@ import { firstFence, tokensOf } from './agent-said.mjs';
 import { rawQwenCall } from './client.mjs';
 import { givenParams, qwenRawFits, readCallText } from './qwen-raw.mjs';
 import { HOME, endpointOf } from '../../../models/index.mjs';
+import { noted } from '../quiet.mjs';
 
 // A fenced block's language → the file extension a pasted file of that kind takes (pastePath).
 const EXT_OF = { html: 'html', htm: 'html', md: 'md', markdown: 'md', json: 'json', js: 'js', javascript: 'js', jsx: 'jsx', mjs: 'mjs', ts: 'ts', typescript: 'ts', tsx: 'tsx', css: 'css', py: 'py', python: 'py', sh: 'sh', bash: 'sh', txt: 'txt', text: 'txt', xml: 'xml', svg: 'svg', yaml: 'yaml', yml: 'yaml' };
@@ -100,7 +101,7 @@ export class LostWritesPart {
     try {
       mkdirSync(join(HOME, 'logs'), { recursive: true });
       appendFileSync(join(HOME, 'logs', 'qwen-reread.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), model: this.model?.remote?.model ?? null, tool: call.name, missing, sent: call.args.slice(0, 2000), raw: r.text.slice(0, 20000), found, whole, tokens: r.tokens, finish: r.finish, secs: Math.round((Date.now() - started) / 1000) })}\n`);
-    } catch { /* the log is for looking back; the step goes on without it */ }
+    } catch (e) { noted('agent-lost-writes mkdirSync', e); /* the log is for looking back; the step goes on without it */ }
     this.emit('note', whole
       ? { text: `Its ${call.name} came without "${missing}"; asked for it once more and read it here: it was whole (${found.join(', ')}), so it runs.`, tone: 'warn' }
       : { text: `Its ${call.name} came without "${missing}"; asked for it once more and read it here: ${found.length ? `still no "${missing}" (it came with ${found.join(', ')})` : 'nothing came'}.`, tone: 'warn' });
@@ -137,7 +138,7 @@ export class LostWritesPart {
     try {
       mkdirSync(join(HOME, 'logs'), { recursive: true });
       appendFileSync(join(HOME, 'logs', 'qwen-reread.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), model: this.model?.remote?.model ?? null, tool: 'Write', missing: 'content', from: 'paste', path, raw: r.text.slice(0, 20000), chars: content.length, tokens: r.tokens, finish: r.finish, secs: Math.round((Date.now() - started) / 1000) })}\n`);
-    } catch { /* the log is for looking back; the step goes on without it */ }
+    } catch (e) { noted('agent-lost-writes mkdirSync', e); /* the log is for looking back; the step goes on without it */ }
     if (content.trim().length < 40) { this.emit('note', { text: 'No file body came back; keeping the nudge.', tone: 'dim' }); return null; }
     const id = `call_${Date.now()}`;
     const callArgs = JSON.stringify({ path, content });

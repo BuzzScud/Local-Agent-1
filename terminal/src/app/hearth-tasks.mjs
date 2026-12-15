@@ -1,3 +1,4 @@
+import { noted } from '../quiet.mjs';
 // Orchestrate's tasks (10 Dec 2026, hearth's Orchestrate panel: the owner's "orchestrate everything coming in", Design B). An
 // operator on hearth gives this Agentic Coder a task; a window running on hearth (its key, /remote hearth) asks hearth's door for
 // its tasks every TASKS_EVERY_MS with that same key (GET <site>/door/api/tasks?tool=agentic-coder), sends the next one as a
@@ -35,7 +36,7 @@ export function hearthTasks({ urlOf, headersOf, busy, send, say = () => {}, fetc
     if (!base) return;
     try {
       await fetchFn(`${base}/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headersOf(url) }, body: JSON.stringify({ state, note: String(note ?? '').slice(0, 280) }) });
-    } catch { /* hearth hears nothing; its panel shows the task as quiet after a while */ }
+    } catch (e) { noted('hearth-tasks fetch', e); /* hearth hears nothing; its panel shows the task as quiet after a while */ }
   };
   const tick = async () => {
     if (asking) return;
@@ -45,7 +46,7 @@ export function hearthTasks({ urlOf, headersOf, busy, send, say = () => {}, fetc
     try {
       const r = await fetchFn(`${tasksUrl(url)}?tool=${TOOL}`, { headers: headersOf(url) });
       if (r?.ok) for (const t of (await r.json())?.tasks ?? []) if (t?.id && !pending.some((p) => p.id === t.id)) pending.push({ ...t, url });
-    } catch { /* offline for a moment: the next tick asks again */ }
+    } catch (e) { noted('hearth-tasks fetch', e); /* offline for a moment: the next tick asks again */ }
     finally { asking = false; }
     if (running || !pending.length || busy()) return;
     const t = pending.shift();

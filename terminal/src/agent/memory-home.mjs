@@ -18,6 +18,7 @@ import { homedir } from 'node:os';
 import { HOME } from '../../../models/index.mjs';
 import { youDir, memoryDirs, readFacts, readLog, heldTidy } from './facts.mjs';
 import { notesToday } from './notes.mjs';
+import { noted } from '../quiet.mjs';
 
 const isDir = (d) => { try { return statSync(d).isDirectory(); } catch { return false; } };
 const tilde = (p) => (p && p.startsWith(homedir()) ? `~${p.slice(homedir().length)}` : p);
@@ -111,7 +112,7 @@ export function holdSave({ cwd, home, about, adds = [], drops = [], why = '' }) 
 const ageOf = (file) => { try { return Date.now() - statSync(file).mtimeMs; } catch { return 0; } };
 // A kept save that will not be written: moved into memory-jobs/set-aside/, where it can still be read.
 function aside(file) {
-  try { const to = join(dirname(file), 'set-aside'); mkdirSync(to, { recursive: true }); renameSync(file, join(to, basename(file))); } catch { /* left where it is */ }
+  try { const to = join(dirname(file), 'set-aside'); mkdirSync(to, { recursive: true }); renameSync(file, join(to, basename(file))); } catch (e) { noted('memory-home mkdirSync', e); /* left where it is */ }
 }
 
 export function heldSaves() {

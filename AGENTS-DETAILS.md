@@ -2,7 +2,8 @@
 
 AGENTS.md has the rules, kept short so a small local model reads them quickly. This file has
 the background: how each part works and why. Its paragraphs are the old AGENTS.md, moved here
-word for word on 30 Sep 2026. Claude Code reads this file at the start (CLAUDE.md imports it);
+word for word on 30 Sep 2026. Claude Code reads its map at the start (CLAUDE.md imports AGENTS-DETAILS-MAP.md,
+made by `bun run rules-map`; since 14 Dec 2026, when this file had grown to ~300k characters) and opens a section when it needs it;
 since 10 Dec 2026 Agentic Coder gets its map of headings at the start and, with each request, the
 parts of it that fit ("Reading the rules like Claude Code"). A new feature's notes go here, not
 into AGENTS.md: keep a part to one bullet paragraph under its heading, so it comes whole.
@@ -2914,3 +2915,23 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
 - **Tests**: `terminal/test/page-truth.test.mjs` (find on a long file, where a definition ends, the fill and its fold, a page
   saved with the marks through the agent, quotes cut short and fair, the styles, the count with each step and none
   without), `design-system.test.mjs` (the skeleton shows the marks; the note says to leave them empty).
+
+## Switches, hidden errors and the rules map (14 Dec 2026)
+
+- **What and why.** The architecture audit of 14 Dec 2026 (`docs/reports/agentic-coder-architecture-audit-2026-12-14.html`)
+  found 159 `AGENTIC_*` switches read in 289 places with no one list, 561 errors caught without a word, and CLAUDE.md
+  importing this whole file (~80k tokens before every Claude Code session's first word). The owner picked the full
+  rebuild; these three are its first step.
+- **One list of switches** (`terminal/src/env.mjs` `SWITCHES`): each switch, who it is for (`you`, `process`, `tests`,
+  `old`) and what it does. The code still reads `process.env` at each use (a test may change one). `/status` has a
+  Switches row with the ones you set (`switchesLine`: never the app's own or the tests'; a key shown as its first four
+  letters). `terminal/test/env.test.mjs` fails when the code names a switch the list does not, or the list one nothing reads.
+- **Hidden errors kept** (`terminal/src/quiet.mjs` `noted`, `notedAs`): a catch around a write, a save or a fetch keeps
+  one line in `<home>/logs/errors.jsonl` (moved to `errors.1.jsonl` past 2 MB; a missing file or a stop is not an error;
+  inside a test run with no home of its own, nothing). It imports nothing of the app, so any file may use it. `/status`
+  says how many came in the last day and the newest (`quietCount`). Reads of a file that may not be there stay silent.
+  `terminal/test/quiet.test.mjs`.
+- **The rules map** (`AGENTS-DETAILS-MAP.md`, `bun run rules-map`, rule-imports.mjs `rulesMap`): CLAUDE.md imports the
+  map; a map's first line names the file it maps (`MAP_MARK`), and `importedFiles` follows it there, so this app reads
+  this file as before (its map with the rules, its matching parts with each request). After a change to this file run
+  `bun run rules-map`; `terminal/test/rules-map.test.mjs` fails until the map is in step.

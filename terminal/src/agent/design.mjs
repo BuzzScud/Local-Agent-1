@@ -38,6 +38,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSy
 import { join, resolve, sep, relative, isAbsolute } from 'node:path';
 import { findPrivateDir } from '../app/docs-dir.mjs';
 import { instructionHome } from './instructions.mjs';
+import { noted } from '../quiet.mjs';
 
 export const FOLDER = 'design examples';
 export const CARD_CHARS = 3200; // of one card
@@ -309,7 +310,7 @@ export function mixTurn({ peek = false, home = instructionHome() } = {}) {
   let last = null;
   try { last = JSON.parse(readFileSync(file, 'utf8')).last; } catch {}
   const next = last === 'opus' ? 'fable' : 'opus';
-  if (!peek) try { mkdirSync(home, { recursive: true }); writeFileSync(file, `${JSON.stringify({ last: next, at: new Date().toISOString() })}\n`); } catch { /* the turn only alternates the sets */ }
+  if (!peek) try { mkdirSync(home, { recursive: true }); writeFileSync(file, `${JSON.stringify({ last: next, at: new Date().toISOString() })}\n`); } catch (e) { noted('design mkdirSync', e); /* the turn only alternates the sets */ }
   return next;
 }
 

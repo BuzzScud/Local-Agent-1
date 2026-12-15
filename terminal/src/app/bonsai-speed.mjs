@@ -13,6 +13,7 @@ import { HOME, recordTest } from '../../../models/index.mjs';
 import { systemPrompt } from '../agent/prompt.mjs';
 import { toolSchemas } from '../agent/tools.mjs';
 import { keptOf } from '../agent/timing.mjs';
+import { noted } from '../quiet.mjs';
 
 // Whether this Mac is on Low Power Mode (pmset). AGENTIC_LOW_POWER=on|off stands in, so a test never
 // depends on this Mac's setting.
@@ -66,7 +67,7 @@ export async function speedTest({ url = 'http://127.0.0.1:11434', model, ctx = n
   try {
     mkdirSync(join(HOME, 'bonsai'), { recursive: true });
     writeFileSync(speedFile(), JSON.stringify([...readSpeeds(), out].slice(-50), null, 1));
-  } catch { /* kept when it can be */ }
+  } catch (e) { noted('bonsai-speed mkdirSync', e); /* kept when it can be */ }
   if (record) recordTest({ kind: 'other', name: `Speed test: ${model} on this Mac's Ollama`, model: `remote:${model}`, ctx: numCtx, result: 'pass', secs: out.wallSecs,
     note: `reads ${out.readTokS} tokens/s, writes ${out.writeTokS}/s; a fresh prompt of ${out.freshTok.toLocaleString()} tokens ${out.freshSecs} s; a later step ${out.laterSecs} s (what it read kept); loading ${out.loadSecs} s`,
     ...(later ? { kept: later.kept, prompt: later.prompt } : {}) });

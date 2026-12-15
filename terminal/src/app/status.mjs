@@ -6,6 +6,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fetchMain, findRepo, mainRef, notOnMain, runGit, versionText } from './update.mjs';
 import { readState, doorRunning, savedMacs, macVersion } from './door.mjs';
+import { switchesLine } from '../env.mjs';
+import { quietCount } from '../quiet.mjs';
 
 const read = (file) => { try { return readFileSync(file, 'utf8'); } catch { return null; } };
 const tilde = (p) => (p.startsWith(homedir()) ? `~${p.slice(homedir().length)}` : p);
@@ -28,6 +30,8 @@ export async function statusRows({
   fetch = true,
   rust = hasRust(),
   windowOff = /^(off|0|no|false|terminal)$/i.test(String(process.env.AGENTIC_WINDOW ?? '')),
+  env = process.env,
+  quiet = quietCount,
 } = {}) {
   if (!repo) return { head: 'Agentic Coder runs here without its repo, so there is no GitHub main to compare with.', rows: [] };
   const fetched = fetch ? await fetchMain(repo, 8000).catch(() => ({ ok: false })) : { ok: false };
@@ -88,6 +92,14 @@ export async function statusRows({
     const t = await versionText(v.commit, repo);
     row(t.startsWith("GitHub's main") ? '✓' : '!', host, t);
   }
+
+  // The switches you set where Agentic Coder started (env.mjs): one place to see what this window runs with.
+  const yours = switchesLine(env);
+  if (yours) row('·', 'Switches', yours);
+
+  // What failed without a word on the screen in the last day (quiet.mjs): a save, a write, a fetch.
+  const q = quiet();
+  if (q.count) row('!', 'Hidden errors', `${n(q.count, 'error')} in the last day, kept in ~/.agentic-coder/logs/errors.jsonl · newest: ${q.last}`);
   return { head, rows };
 }
 

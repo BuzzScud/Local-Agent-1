@@ -10,6 +10,7 @@ import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { memoryDirs, readFacts, markUsed, namesMissingFile, fileNames, filesIn, looksLikeEvent, countDay, noteDay } from './facts.mjs';
 import { choose } from './search.mjs';
+import { noted } from '../quiet.mjs';
 
 // At most this many facts travel with a request (3 until 1 Oct 2026, the user's pick "keep more notes"). How
 // close a fact must be (the embedder's cut and margin) decides first, so most requests still bring one.
@@ -44,7 +45,7 @@ async function vectorsFor(dir, facts, embedder, signal) {
   const ids = new Set([...facts, ...readFacts(dir)].map((f) => f.id));
   const gone = Object.keys(kept).filter((id) => !ids.has(id));
   for (const id of gone) delete kept[id];
-  if (want.length || gone.length) { try { writeFileSync(file, JSON.stringify({ model: embedder.model.file, facts: kept })); } catch { /* read-only folder: worked out again next time */ } }
+  if (want.length || gone.length) { try { writeFileSync(file, JSON.stringify({ model: embedder.model.file, facts: kept })); } catch (e) { noted('recall writeFileSync', e); /* read-only folder: worked out again next time */ } }
   return new Map(facts.map((f) => [f.id, unpack(kept[f.id].v)]));
 }
 // What is compared with the request: the fact, and a recipe's steps with it.

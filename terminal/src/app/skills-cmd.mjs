@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { readSkills, slugOf, skillWhere } from '../agent/prompt-files.mjs';
 import { libraryDir, removeSkillFile, skillsDir, skillUses } from '../agent/skill-store.mjs';
+import { noted } from '../quiet.mjs';
 
 const tilde = (p) => (p?.startsWith(`${homedir()}/`) ? `~${p.slice(homedir().length)}` : p);
 const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -83,7 +84,7 @@ export function skillsCommand(self, arg, busy) {
     }
     case 'open': {
       const dir = skillsDir();
-      try { mkdirSync(dir, { recursive: true }); } catch {}
+      try { mkdirSync(dir, { recursive: true }); } catch (e) { noted('skills-cmd mkdirSync', e); }
       if (!process.env.AGENTIC_NO_OPEN) { try { Bun.spawn(['open', dir], { stdout: 'ignore', stderr: 'ignore' }); } catch {} }
       say(`Your saved skills: ${tilde(dir)} · one .md file each (## Name, - Words:, - About:, then the steps); a file changed there is read at the next message.`);
       return;

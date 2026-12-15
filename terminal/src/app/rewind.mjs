@@ -22,6 +22,7 @@ import {
 import { join, dirname, relative, sep } from 'node:path';
 import { isHomeFolder } from '../agent/prompt.mjs';
 import { writeWhole } from './store.mjs';
+import { noted, notedAs } from '../quiet.mjs';
 
 export const KEEP_DAYS = 7; // a conversation's copies go 7 days after it was last used
 export const MAX_FILES = 25_000; // more than this in a folder: its edits only
@@ -136,7 +137,7 @@ export class Rewind {
   // Runs fn after every earlier step, so two snapshots never share an index.
   queue(fn) {
     const run = this.chain.then(fn, fn);
-    this.chain = run.catch(() => {});
+    this.chain = run.catch(notedAs('rewind run'));
     return run;
   }
 
@@ -146,7 +147,7 @@ export class Rewind {
   load() {
     try { this.points = JSON.parse(readFileSync(this.file, 'utf8')).points ?? []; } catch (e) {
       this.points = [];
-      if (e.code !== 'ENOENT') { try { copyFileSync(this.file, `${this.file}.unreadable`); } catch { /* left as it is */ } }
+      if (e.code !== 'ENOENT') { try { copyFileSync(this.file, `${this.file}.unreadable`); } catch (e) { noted('rewind copyFileSync', e); /* left as it is */ } }
     }
     this.next = (this.points.at(-1)?.n ?? 0) + 1;
   }
@@ -156,7 +157,7 @@ export class Rewind {
       mkdirSync(dirname(this.file), { recursive: true });
       const points = this.points.map(({ msg, ...p }) => p);
       writeWhole(this.file, JSON.stringify({ id: this.session, updated: new Date(this.now()).toISOString(), points }));
-    } catch { /* the list comes back empty next time */ }
+    } catch (e) { noted('rewind mkdirSync', e); /* the list comes back empty next time */ }
   }
   // /clear and /resume: another conversation, its own list.
   setSession(id) {

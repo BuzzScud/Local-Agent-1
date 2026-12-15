@@ -11,6 +11,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HOME } from '../../../models/index.mjs';
+import { noted } from '../quiet.mjs';
 
 export const skillsDir = (home = HOME) => join(home, 'skills');
 // The library (25 Nov 2026, the owner: "add all skills … just add them"; 95 of hearth's staff skills, 2.5 MB of steps):
@@ -78,5 +79,5 @@ export function noteSkillUse(slug, dir = skillsDir(), now = Date.now()) {
     const to = join(dir, USES);
     writeFileSync(`${to}.${process.pid}.tmp`, `${JSON.stringify(all, null, 2)}\n`);
     renameSync(`${to}.${process.pid}.tmp`, to);
-  } catch {}
+  } catch (e) { noted('skill-store mkdirSync', e); }
 }

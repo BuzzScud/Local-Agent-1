@@ -31,7 +31,7 @@ function setup() {
   writeFileSync(`${window}.tree`, git(repo, 'rev-parse', `${main}:terminal/app/window`));
   return { base, repo, main, launcher, window, put };
 }
-const opts = (s, more = {}) => ({ repo: s.repo, built: s.main, launcher: s.launcher, window: s.window, door: () => ({ on: true, running: true, port: 7790 }), macs: () => [], fetch: false, rust: false, windowOff: false, ...more });
+const opts = (s, more = {}) => ({ repo: s.repo, built: s.main, launcher: s.launcher, window: s.window, door: () => ({ on: true, running: true, port: 7790 }), macs: () => [], fetch: false, rust: false, windowOff: false, env: {}, quiet: () => ({ count: 0, last: null }), ...more });
 const byName = (r) => Object.fromEntries(r.rows.map((x) => [x.what, x]));
 
 test("everything as GitHub's main: each row says so", async () => {
@@ -107,3 +107,16 @@ test('coding status prints it', () => {
   expect(r.stdout).toContain(`✓ This app        GitHub's main (${s.main.slice(0, 7)})`);
   expect(r.stdout).toContain('! coding command  not installed');
 }, 40_000);
+
+test('the switches you set where it started get a row; the app\'s own and the tests\' do not', async () => {
+  const s = setup();
+  const mine = byName(await statusRows(opts(s, { env: { AGENTIC_LEAN: 'on', AGENTIC_HOME: '/tmp/h', AGENTIC_SEARCH_KEY: 'secret-key-1' } })));
+  expect(mine.Switches).toEqual({ mark: '·', what: 'Switches', text: 'AGENTIC_LEAN=on · AGENTIC_SEARCH_KEY=secr…' });
+  expect(byName(await statusRows(opts(s, { env: { AGENTIC_HOME: '/tmp/h' } }))).Switches).toBeUndefined();
+});
+
+test('errors kept in the last day get a row with the newest', async () => {
+  const s = setup();
+  const r = byName(await statusRows(opts(s, { quiet: () => ({ count: 2, last: 'facts writeFileSync: EACCES' }) })));
+  expect(r['Hidden errors']).toMatchObject({ mark: '!', text: '2 errors in the last day, kept in ~/.agentic-coder/logs/errors.jsonl · newest: facts writeFileSync: EACCES' });
+});

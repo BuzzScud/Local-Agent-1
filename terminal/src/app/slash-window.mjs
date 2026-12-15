@@ -3,6 +3,7 @@
 import { HOME_LOOKS, lookOf, nextLook } from './home-nav.mjs';
 import { botAllowed, STEPS } from './screen-switches.mjs';
 import { saveSettings } from './store.mjs';
+import { noted } from '../quiet.mjs';
 
 export const WINDOW_COMMANDS = ['meters', 'home', 'steps', 'bot', 'mouse', 'update', 'status', 'exit', 'quit'];
 
@@ -22,7 +23,7 @@ export function slashWindow(self) {
         const look = asked ? lookOf(asked) : nextLook(self.S.current.homeLook); // S: this render's, not the one runSlash was made in
         self.setHomeLook(look);
         self.setHomeFocus(null);
-        try { saveSettings({ homeLook: look }); } catch {}
+        try { saveSettings({ homeLook: look }); } catch (e) { noted('slash-window saveSettings', e); }
         const { name, note } = HOME_LOOKS.find((l) => l.id === look);
         self.flash(self.holdRef.current ? `${name}: ${note} · /home again for the other` : `${name} it is: /clear shows it now, and every new window starts with it`, 6000);
         break;
@@ -34,7 +35,7 @@ export function slashWindow(self) {
         if (w && !STEPS.includes(w)) { self.flash('/steps grouped, open or words (alone: the next one)'); break; }
         const next = w || STEPS[(STEPS.indexOf(self.S.current.steps) + 1) % STEPS.length];
         self.setSteps(next);
-        try { saveSettings({ steps: next }); } catch {}
+        try { saveSettings({ steps: next }); } catch (e) { noted('slash-window saveSettings', e); }
         self.flash({ grouped: 'Grouped: a row for each kind of work · a click or ctrl+o opens it', open: 'Open: every step, as before', words: 'Words: only what the model says, your messages and the end lines' }[next], 5000);
         break;
       }
@@ -45,7 +46,7 @@ export function slashWindow(self) {
         if (w && !/^(hide|show|off|on)$/.test(w)) { self.flash('/bot hide or /bot show (alone: the other one)'); break; }
         const on = w ? w === 'show' || w === 'on' : !self.S.current.botOn; // S: this render's, not the one runSlash was made in
         self.setBotOn(on);
-        try { saveSettings({ bot: on }); } catch {}
+        try { saveSettings({ bot: on }); } catch (e) { noted('slash-window saveSettings', e); }
         self.flash(!botAllowed() ? 'The bot is left out of this window (AGENTIC_BOT=off); /bot is kept for the next' : on ? 'The bot is back · /bot hides it' : 'The bot is hidden · /bot brings it back', 4000);
         break;
       }

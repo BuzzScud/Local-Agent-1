@@ -7,6 +7,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HOME } from '../../../models/index.mjs';
+import { noted } from '../quiet.mjs';
 
 const metersDir = () => join(process.env.AGENTIC_HOME ?? HOME, 'profile-meters');
 const dayOf = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -51,7 +52,7 @@ function writeMine(dir, pid) {
     const file = join(d, `${pid}.json`);
     writeFileSync(`${file}.tmp`, JSON.stringify(mine));
     renameSync(`${file}.tmp`, file);
-  } catch {}
+  } catch (e) { noted('profile-meters mkdirSync', e); }
 }
 // Written now (the tests, and a window closing).
 export function flushMeters({ dir = metersDir(), pid = process.pid } = {}) {

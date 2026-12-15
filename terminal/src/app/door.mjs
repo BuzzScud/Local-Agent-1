@@ -25,6 +25,7 @@ import { MAC_NAME } from './jump-box.mjs';
 import { convsHere, takeHere, keepHere } from './conv-move.mjs';
 import { SYNC_MS, BATCH, throwaway, ownIndex, openHere, sessionsFor, wanted, keepCopy, noteTheirOpen, noteStatus, markLetGo, letGoFile } from './conv-sync.mjs';
 import { versionText } from './update.mjs';
+import { noted } from '../quiet.mjs';
 
 const home = () => process.env.AGENTIC_HOME ?? HOME;
 export const DOOR_PORT = 7790;
@@ -827,10 +828,10 @@ export async function attachRemote({ host, name, port = DOOR_PORT, pick, listOnl
         const i = await pick([`Save ${host}: /jumptomac lists it from now on`, 'Not now'], `${host} answered. Keep it in /jumptomac's list?`);
         if (i === 0) saveMac(host);
       }
-    } catch {}
+    } catch (e) { noted('door saveSettings', e); }
   }
   // The Mac gone to last: first in /jumptomac's box.
-  try { saveSettings({ lastMac: host }); } catch {}
+  try { saveSettings({ lastMac: host }); } catch (e) { noted('door saveSettings', e); }
   let hello = { op: 'attach', name };
   if (!name) {
     const fresh = newRows({ host, v, folders, last });

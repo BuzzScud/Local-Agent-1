@@ -23,6 +23,7 @@
     "eval:notes": "node models/evals/bench/memory/claude-notes.mjs",
     "pack": "bun terminal/scripts/pack.mjs",
     "codemap": "bun terminal/scripts/codemap.mjs",
+    "rules-map": "bun terminal/scripts/rules-map.mjs",
     "eval:recall": "node models/evals/bench/memory/recall.mjs",
     "eval:code": "node models/evals/bench/code/search.mjs",
     "docs": "node models/evals/record.mjs --snapshot && node docs/tools/sync-docs.mjs",

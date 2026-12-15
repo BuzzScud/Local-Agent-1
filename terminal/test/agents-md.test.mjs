@@ -27,7 +27,9 @@ test('AGENTS.md keeps its headings, so a cut drops whole sections and names them
 test('the background is in AGENTS-DETAILS.md: Claude Code reads both; Agentic Coder AGENTS.md whole and the details as a map', () => {
   expect(existsSync(join(root, 'AGENTS-DETAILS.md'))).toBe(true);
   expect(read('AGENTS.md')).toContain('AGENTS-DETAILS.md');
-  expect(read('CLAUDE.md').trim().split('\n')).toEqual(['@AGENTS.md', '@AGENTS-DETAILS.md']);
+  // Since 14 Dec 2026 CLAUDE.md imports the map of the details (AGENTS-DETAILS-MAP.md, rules-map.test.mjs), so Claude Code
+  // reads ~4k characters at the start, not ~300k; this app follows the map to the file, so what it reads is as before.
+  expect(read('CLAUDE.md').trim().split('\n')).toEqual(['@AGENTS.md', '@AGENTS-DETAILS-MAP.md']);
   const { text, sources, mapped } = projectNotes(root, undefined, { memory: false, home: root });
   expect(sources.map((s) => [s.name.split('/').pop(), s.status])).toEqual([['AGENTS.md', 'whole'], ['AGENTS-DETAILS.md', 'map']]);
   expect(text).not.toContain('# Details behind AGENTS.md');

@@ -11,6 +11,7 @@ import { join, dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runCommand } from '../tools/run.mjs';
 import { isHomeFolder } from '../agent/prompt.mjs';
+import { noted } from '../quiet.mjs';
 
 const LINK = new Set(['node_modules', '.venv', 'venv', 'env', 'vendor', 'target', '.next', '.turbo', '.cache', 'coverage', '__pycache__']);
 const SKIP = new Set(['.git', '.DS_Store']);
@@ -97,7 +98,7 @@ export class Scratch {
     if (why) throw new Error(`No throwaway copy of this folder: ${why}.`);
     this.cwd = cwd;
     this.dir = mkdtempSync(join(tmpdir(), PREFIX));
-    try { writeFileSync(`${this.dir}.owner`, String(process.pid)); } catch { /* without its note it is swept after an hour */ }
+    try { writeFileSync(`${this.dir}.owner`, String(process.pid)); } catch (e) { noted('scratch writeFileSync', e); /* without its note it is swept after an hour */ }
     this.saved = new Map(); // rel → original text (null = did not exist)
     for (const name of readdirSync(cwd)) {
       if (SKIP.has(name)) continue;
