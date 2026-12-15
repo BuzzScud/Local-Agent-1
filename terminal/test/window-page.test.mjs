@@ -659,7 +659,8 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the reply under way
 test.skipIf(needs('chrome', findChrome))('in a real browser: a web search with its sources, a pasted file folded, Copy inside boxes, and the end line in tool calls', async () => {
   const p = await openPage();
   try {
-    const t0 = Date.now() - 60_000;
+    // ended just now, so its box is still open (it folds 3 s after a reply ends, window-look.test.mjs)
+    const t0 = Date.now() - 9000;
     const sources = Array.from({ length: 6 }, (_, i) => ({ title: `Bun 1.3 notes, part ${i + 1}`, url: `https://www.site${i + 1}.example/bun`, age: i ? null : '2 days ago' }));
     const file = '```html\n' + Array.from({ length: 40 }, (_, i) => `<p>line ${i + 1}</p>`).join('\n') + '\n```';
     const raw = [

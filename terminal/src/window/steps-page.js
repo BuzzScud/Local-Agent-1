@@ -367,6 +367,25 @@
   // last words go under it once it has ended.
   let drawnOnce = false;
   const appsOpen = new Set();
+  // A reply's box folds to its bar and foot 3 s after it ended well (15 Dec 2026, the owner: "when its done writing and
+  // all, close it after 3 seconds, so it doesnt stay open"). One that ended in an error or a stop stays open; so does one
+  // with a part or a step opened by hand while it worked; a chat opened again shows its replies folded at once (they
+  // ended long ago). Open all opens it for good; Close all folds it again.
+  const FOLD_MS = 3000;
+  const boxShut = new Set(), boxKept = new Set(), byHand = new Set();
+  let foldTimer = null;
+  const touchedBy = (t) => t.blocks.some((b) => b.part && (byHand.has(b.part.key) || [...byHand].some((h) => b.part.keys.some((k) => h === k || h.startsWith(k + '#')))));
+  function foldOf(t) {
+    const key = t.done?.key;
+    if (!key || boxKept.has(key)) return false;
+    if (boxShut.has(key)) return true;
+    if ((t.done.reason && t.done.reason !== 'done') || touchedBy(t)) { boxKept.add(key); return false; }
+    const left = FOLD_MS - (now() - (t.done.at || 0));
+    if (left <= 0) { boxShut.add(key); return true; }
+    clearTimeout(foldTimer);
+    foldTimer = setTimeout(() => render(), left + 20);
+    return false;
+  }
   // a part folded: by a press, else the reply's parts before its last three are, until opened
   const closedOf = (key, older) => shut.has(key) || (older && !unshut.has(key));
   const footSecs = (s) => (typeof fmtSecs === 'function' ? fmtSecs(s) : dur(s * 1000));
@@ -446,7 +465,8 @@
         inBox.push(b);
       }
       if (t.boxed) {
-        ordered.push({ bar: t, inBox: true }, ...inBox.map((b) => ((b.inBox = true), b)));
+        const folded = !live && foldOf(t);
+        ordered.push({ bar: t, inBox: true }, ...(folded ? [] : inBox.map((b) => ((b.inBox = true), b))));
         if (!live) ordered.push({ foot: t, inBox: true });
       }
       ordered.push(...after);
@@ -473,6 +493,7 @@
         const secs = t.secs != null ? t.secs : t.start ? (now() - t.start) / 1000 : null;
         el = have.get(key) ?? made('th8w', key, fresh);
         have.delete(key);
+        el.dataset.turn = t.done?.key ?? '';
         // the reply under way: its helpers' steps too, while they work (its own count takes a helper in once it has ended)
         const helping = hp && t.i === turns.length - 1 ? '<span>·</span><span>' + plural(hp.steps, 'helper step') + '</span>' : '';
         write(el, '<div class="th8"><span><b>' + calls + '</b> tool call' + (calls === 1 ? '' : 's') + '</span>' + helping + (secs != null ? '<span>·</span><span class="v">' + (t.secs != null ? footSecs(secs) : mmss(secs * 1000)) + '</span>' : '') + '<span class="sp"></span><button class="lk8" data-all7="open">Open all</button><span>·</span><button class="lk8" data-all7="close">Close all</button></div>');
@@ -514,7 +535,15 @@
     if (e.button !== 0) return;
     const el = e.target.closest('[data-r7],[data-o7],[data-fold7],[data-tail7],[data-apps7],[data-all7]');
     if (!el) return;
-    if (el.dataset.all7) { allRows(el, el.dataset.all7 === 'open'); return; }
+    if (el.dataset.all7) {
+      const turn = el.closest('[data-turn]')?.dataset.turn, open = el.dataset.all7 === 'open';
+      if (turn) { if (open) { boxShut.delete(turn); boxKept.add(turn); } else { boxKept.delete(turn); boxShut.add(turn); } }
+      if (turn && !open) { render(); return; }
+      if (turn) render();
+      allRows(el.isConnected ? el : document.querySelector('[data-turn="' + CSS.escape(turn) + '"] [data-all7="open"]') ?? el, open);
+      return;
+    }
+    if (el.dataset.r7 || el.dataset.o7) byHand.add(el.dataset.r7 || el.dataset.o7);
     if (el.dataset.r7) { const k = el.dataset.r7; opened.has(k) ? opened.delete(k) : opened.add(k); }
     else if (el.dataset.o7) { const k = el.dataset.o7; if (el.closest('.ch7')?.classList.contains('shut')) { shut.delete(k); unshut.add(k); } else { shut.add(k); unshut.delete(k); } }
     else if (el.dataset.fold7) { const k = el.dataset.fold7; unfolded.has(k) ? unfolded.delete(k) : unfolded.add(k); }

@@ -115,6 +115,16 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: every step drawn by
   const p = await openPage();
   try {
     await p.say({ ...base, ...turnState(raw, false), mode: 'bypass', subagents: false, cwdShort: '~/Desktop' });
+    // a reply that ended long ago (a chat opened again) shows folded: its bar and foot only, the answer under it
+    const boxOf = () => p.js(`[...document.querySelectorAll('#items > *')].map((e) => (e.classList.contains('bx-top') ? '[' : '') + (e.dataset.k.split(':')[0]) + (e.classList.contains('bx-end') ? ']' : '') + (e.classList.contains('bx') ? '' : '*'))`);
+    expect(await boxOf()).toEqual(['i*', '[th', 'bf]', 'i*']);
+    // Close all keeps it folded; Open all opens it for good
+    await p.click('[data-all7="close"]');
+    expect(await boxOf()).toEqual(['i*', '[th', 'bf]', 'i*']);
+    await p.click('[data-all7="open"]');
+    await p.click('[data-all7="close"]');
+    await p.click('[data-all7="open"]');
+    expect(await boxOf()).toEqual(['i*', '[th', 'p', 'p', 'p', 'bf]', 'i*']);
     const look = await p.js(`(() => {
       const L = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().left));
       const R = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().right));
@@ -156,6 +166,22 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: every step drawn by
     // the app notes open from the foot
     await p.click('[data-apps7]');
     expect(await p.js(`document.querySelector('.apps7').textContent`)).toContain('Read again: about 40.7k tokens');
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
+test.skipIf(needs('chrome', findChrome))('in a real browser: a reply that just ended well folds 3 s later; one that ended in an error stays open', async () => {
+  const p = await openPage();
+  try {
+    const boxOf = () => p.js(`[...document.querySelectorAll('#items > *')].map((e) => e.dataset.k.split(':')[0]).join(' ')`);
+    const ended = (reason, key) => raw.map((r) => (r.type === 'done' ? { ...r, key, reason, at: Date.now() } : r));
+    await p.say({ ...base, ...turnState(ended('done', 'd2'), false) });
+    expect(await boxOf()).toBe('i th p p p bf i');
+    await Bun.sleep(3300);
+    expect(await boxOf()).toBe('i th bf i');
+    await p.say({ ...base, ...turnState(ended('error', 'd3'), false) });
+    await Bun.sleep(3300);
+    expect(await boxOf()).toBe('i th p p p bf i');
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);
