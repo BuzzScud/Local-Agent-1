@@ -24,7 +24,7 @@ test('coding setup --model names every other model in /model, from the model lis
   expect(helpData().cli.usage.find(([c]) => c.startsWith('coding setup --model'))).toEqual(['coding setup --model <id>', 'the same for another model in /model']);
 });
 
-test('the / menu holds 18 commands and /settings the other 19; every one is still a command, and the Help page lists both parts', () => {
+test('the / menu holds 18 commands and /settings the other 20; every one is still a command, and the Help page lists both parts', () => {
   // Where a side question can be taken (a remote, a server with a second lane): the 18, /btw among them.
   const menu = matchCommands('/', { side: true }).map((c) => c.name);
   expect(menu).toEqual(['help', 'clear', 'compact', 'btw', 'agents', 'effort', 'mode', 'math', 'design', 'rewind', 'resume', 'model', 'start', 'stop', 'remote', 'test', 'settings', 'exit']);
@@ -36,7 +36,7 @@ test('the / menu holds 18 commands and /settings the other 19; every one is stil
   expect(matchCommands('/btw')).toEqual([]);
   expect(matchCommands('/btw', { side: true }).map((c) => c.name)).toEqual(['btw']);
   expect(COMMANDS.some((c) => c.name === 'btw')).toBe(true); // typed in full it runs, and says where it works
-  expect([...IN_SETTINGS]).toEqual(['permissions', 'meters', 'mouse', 'autostart', 'helpers', 'subagents', 'hooks', 'rules', 'instructions', 'memory', 'web', 'weights', 'docs', 'arena', 'tests', 'stats', 'doctor', 'init', 'update']);
+  expect([...IN_SETTINGS]).toEqual(['permissions', 'meters', 'mouse', 'autostart', 'helpers', 'subagents', 'alone', 'hooks', 'rules', 'instructions', 'memory', 'web', 'weights', 'docs', 'arena', 'tests', 'stats', 'doctor', 'init', 'update']);
   expect(SETTINGS.map((g) => g.group)).toEqual(['Setup', 'Pages · the hub in the browser', 'Tools']);
   for (const n of IN_SETTINGS) {
     expect(COMMANDS.some((c) => c.name === n)).toBe(true); // typed in full it still runs
@@ -94,7 +94,7 @@ test('/settings: three groups, a value on every row, enter runs the row (Stats),
   const r = await runInPty({ cwd, env, args: ['--url', fake.url, '--no-flows'], steps: [
     { wait: '? for shortcuts' },
     { type: '/se' }, { wait: 'Everything else in one menu' }, { key: 'enter' }, { wait: 'enter opens it' }, { sleep: 200 }, { snapshot: 'menu' },
-    ...down(14), { key: 'down', until: /❯ Stats\s/ }, { snapshot: 'stats' }, { key: 'enter' }, { wait: 'writing speed' },
+    ...down(15), { key: 'down', until: /❯ Stats\s/ }, { snapshot: 'stats' }, { key: 'enter' }, { wait: 'writing speed' },
     { type: '/settings' }, { key: 'enter' }, { wait: 'enter opens it' }, { sleep: 150 }, { key: 'down', until: rowChanged }, { key: 'enter' }, { wait: 'Kept for next time' }, { sleep: 150 }, { snapshot: 'meters' }, { key: 'esc' }, { wait: 'Kept the status bar as off' },
     { type: '/settings' }, { key: 'enter' }, { wait: 'enter opens it' }, { sleep: 150 }, { key: 'up', until: /❯ Update\s/ }, { snapshot: 'wrapped' }, { key: 'esc' }, { sleep: 300 }, { snapshot: 'closed' },
     { type: '/doctor' }, { sleep: 250 }, { snapshot: 'typed' }, { key: 'enter' }, { wait: 'free memory' },
@@ -125,7 +125,7 @@ test('/settings: three groups, a value on every row, enter runs the row (Stats),
   expect(m).toMatch(/Web\s+no search · pages on/);
   // every row has something in its value column: no blank cell
   const rows = m.split('\n').filter((l) => /^\s{2}(❯ | {2})[A-Z]/.test(l));
-  expect(rows).toHaveLength(19);
+  expect(rows).toHaveLength(20); // Working alone (16 Dec 2026)
   for (const l of rows) expect(l).toMatch(/^\s{2}(❯ | {2})\S[\w ]*?\s{2,}\S/);
   expect(r.snapshots.stats).toMatch(/❯ Stats\s/);
   expect(r.snapshots.meters).toMatch(/2\. Off.*✔ in use/);

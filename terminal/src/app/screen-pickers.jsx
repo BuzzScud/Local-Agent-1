@@ -198,7 +198,8 @@ export function SettingsPicker({ app }) {
   // 22 rows: the rule, then each group's heading and rows; a short window (24 rows, with the status
   // bar or the memory note under it) drops the last group's heading (its rows follow the ones above)
   const under = app.meters || memoryWarning(app.stats.ctxUsed ?? 0, app.ctx, app.stats.replyRoom ?? 0) ? 1 : 0;
-  const noLastHead = all.length + pk.groups.length + 1 + under + 1 > app.rows;
+  // Still too tall (the Working alone row, 16 Dec 2026): the headings go from the last up, as many as it takes.
+  const dropHeads = Math.min(pk.groups.length - 1, Math.max(0, all.length + pk.groups.length + 1 + under + 1 - app.rows));
   const blurb = all.length + pk.groups.length + 2 + under + 1 <= app.rows;
   return (
     <Box flexDirection="column" paddingX={2}>
@@ -207,7 +208,7 @@ export function SettingsPicker({ app }) {
       <Box>
         <Box flexDirection="column" width={leftW} flexShrink={0}>
           {pk.groups.flatMap((g, gi) => [
-            ...(noLastHead && gi === pk.groups.length - 1 ? [] : [<Text key={g.group} bold color={C.dim}>{g.group.split(' · ')[0]}</Text>]),
+            ...(gi >= pk.groups.length - dropHeads ? [] : [<Text key={g.group} bold color={C.dim}>{g.group.split(' · ')[0]}</Text>]),
             ...g.rows.map((r) => {
               const sel = r === on;
               return <Text key={r.name} wrap="truncate-end"><Text color={sel ? C.accent : undefined} bold={sel}>{sel ? '❯ ' : '  '}{r.label.padEnd(lw)}</Text><Text color={sel ? C.accent : C.dim}>{r.value.length > vw - 1 ? `${r.value.slice(0, vw - 2)}…` : r.value}</Text></Text>;

@@ -22,7 +22,7 @@ test('/settings → Weights starts the viewer inside the window: the note names 
   const r = await runInPty({ cwd, env: { ...env, AGENTIC_NO_OPEN: '1' }, args: ['--url', fake.url, '--no-flows'], steps: [
     { wait: '? for shortcuts' }, { type: '/settings' }, { key: 'enter' }, { wait: 'enter opens it' },
     // 11 rows down: the Sub agents row came after Helpers (4 Dec 2026)
-    ...Array.from({ length: 11 }, () => [{ key: 'down' }, { sleep: 60 }]).flat(), { sleep: 200 }, { snapshot: 'menu' }, { key: 'enter' },
+    ...Array.from({ length: 12 }, () => [{ key: 'down' }, { sleep: 60 }]).flat(), { sleep: 200 }, { snapshot: 'menu' }, { key: 'enter' },
     { wait: 'opened in the browser at http://127.0.0.1:' },
     { fn: async ({ text }) => { const url = /http:\/\/127\.0\.0\.1:\d+\//.exec(text)[0]; served = { facts: await (await fetch(url + 'model.json')).json(), page: await (await fetch(url + 'weights')).text(), hub: await (await fetch(url)).text(), bytes: await (await fetch(url + 'model', { headers: { Range: 'bytes=0-4' } })).text() }; } },
     ...quit,
@@ -118,7 +118,7 @@ test('/help: a box in the middle says the Help page opened in the browser; the p
   const { COMMANDS } = await import('../src/app/commands.mjs');
   expect(served.data.commands.map((c) => c.name)).toEqual(COMMANDS.map((c) => c.name)); // every command, from the same list
   // (/tune, 27 Oct 2026: alone it opens its panel, as /effort does)
-  expect(served.data.commands.filter((c) => c.menu).map((c) => c.name)).toEqual(['effort', 'mode', 'resume', 'archive', 'delete', 'archived', 'tune', 'remote', 'jumptomac', 'web', 'meters', 'autostart', 'mouse']);
+  expect(served.data.commands.filter((c) => c.menu).map((c) => c.name)).toEqual(['effort', 'mode', 'resume', 'archive', 'delete', 'archived', 'tune', 'alone', 'remote', 'jumptomac', 'web', 'meters', 'autostart', 'mouse']);
   expect(served.data.keys.flatMap((g) => g.rows.map(([k]) => k))).toContain('shift + ← →');
   expect(served.data.modes.map((m) => m.id)).toEqual(['auto', 'ask', 'edits', 'plan', 'bypass']); // the five modes, Auto first as in /mode
   expect(served.data.effort.map((l) => l.id)).toEqual(['low', 'high']); // the default model: no Medium

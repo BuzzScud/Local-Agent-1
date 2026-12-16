@@ -146,6 +146,7 @@ export const SWITCHES = {
   AGENTIC_UPDATE_EVERY: { for: 'tests', about: 'How often (ms) the update check looks.' },
   AGENTIC_USER_HOOKS: { for: 'you', about: 'off: none of your hooks run.' },
   AGENTIC_WARM_HELPER: { for: 'tests', about: 'off: a helper model is not loaded ahead.' },
+  AGENTIC_PICTURE_SECS: { for: 'you', about: 'seconds a helper may take to describe a picture before the message goes on without it (90).' },
   AGENTIC_WARM_NEXT: { for: 'tests', about: 'off: the conversation is not read ahead after an answer.' },
   AGENTIC_WAY: { for: 'you', about: 'app|model: who decides each step.' },
   AGENTIC_WEB_HOME: { for: 'you', about: 'The web server\'s data folder.' },

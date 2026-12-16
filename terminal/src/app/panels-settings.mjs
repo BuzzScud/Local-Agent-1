@@ -51,6 +51,7 @@ export function panelsSettings(self, own) {
       autostart: self.settings.modelAtStart ? 'on · loads at once' : 'off · /start loads it',
       helpers: `${self.agent.helpers.size} of 4 on`,
       subagents: self.agent.subagents !== false ? 'on' : 'off',
+      alone: self.agent.alone !== false ? 'on' : 'off',
       hooks: self.agent.way === 'app' ? 'all run: App decides' : `${self.agent.hooks.size} of ${HOOKS.length} on`,
       permissions: settingsValue(self.agent.cwd),
       web: (() => { const w = webSettings(self.settings.web); return `${w.search === 'off' ? 'no search' : PROVIDER_NAMES[w.search]} · pages ${w.fetch ? 'on' : 'off'}`; })(),
@@ -209,6 +210,18 @@ export function panelsSettings(self, own) {
           : 'Sub agents off: from your next message the model works alone; no helpers are sent and a call to one is refused. Side jobs and the second look stay as they are.')
         : (on ? 'Sub agents on: the model may hand work to helpers (the Agent tool). A conversation that started with them off gets the tool at its next start (/clear).'
           : 'Sub agents off: a call to a helper is refused from now on, and a new conversation starts without the Agent tool.');
+      self.push({ type: 'note', text, tone: 'dim' });
+    } else if (id === 'alone') {
+      // Working alone (25 Nov 2026): on hearth in Bypass, the model answers its own questions (agent-checks.mjs answerAlone).
+      // "alone": false in settings.json puts every question to you again (agent.mjs aloneOn). /alone on | off or the
+      // Working alone row of /settings both come here; saved, so it holds in every window and after a restart.
+      const on = value === 'toggle' ? self.agent.alone === false : value === 'on';
+      self.agent.alone = on;
+      self.settings.alone = on;
+      saveSettings({ alone: on });
+      const text = on
+        ? 'Working alone on: in Bypass on hearth, the model answers its own questions and goes on (fast, no waiting). You can interrupt (esc) any time if a choice was wrong.'
+        : 'Working alone off: every question comes to you, even in Bypass on hearth. /alone on brings the fast answers back.';
       self.push({ type: 'note', text, tone: 'dim' });
     } else if (id === 'startmode') {
       const r = changePermissions(self.agent.cwd, `mode ${value}`, { mode: self.agent.mode, session: self.agent.allowedPrefixes });

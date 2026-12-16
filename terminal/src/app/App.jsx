@@ -66,6 +66,7 @@ export function App({ opts, win, onRestart }) {
     chooseRewind: () => chooseRewind, closeBtw: () => closeBtw, columns: () => columns, connectForm: () => connectForm,
     copyAsk: () => copyAsk, copyRef: () => copyRef, cwd: () => cwd, mode: () => mode, ctx: () => ctx, userHooksRef: () => userHooksRef, hookNoteRef: () => hookNoteRef, doPutBack: () => doPutBack, doctor: () => doctor,
     draftRef: () => draftRef, effort: () => effort, escArmed: () => escArmed, exit: () => exit,
+    queueEscArmed: () => queueEscArmed,
     exitArmed: () => exitArmed, fillSuggested: () => fillSuggested, flash: () => flash, fold: () => fold,
     folds: () => folds, footerRef: () => footerRef, heldNotes: () => heldNotes, histIdx: () => histIdx,
     historyRef: () => historyRef, holdRef: () => holdRef, setHomeLook: () => setHomeLook, homeFocusRef: () => homeFocusRef, setHomeFocus: () => setHomeFocus, hooksKeys: () => hooksKeys, hooksList: () => hooksList,
@@ -408,6 +409,8 @@ export function App({ opts, win, onRestart }) {
   const exitArmed = useRef(0);
   const escArmed = useRef(0);
   const rewindArmed = useRef(0);
+  // The first esc while working (with messages queued) arms it; the second drops what waits (app-keys.mjs).
+  const queueEscArmed = useRef(0);
   const sessionRef = useRef({ id: newSessionId(), title: null, items: [] });
   const filesRef = useRef(null);
   const answerRef = useRef(null); // resolves Agentic Coder's question with what you type next

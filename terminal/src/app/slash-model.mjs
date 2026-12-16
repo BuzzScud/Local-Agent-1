@@ -25,7 +25,7 @@ export function useLocalModel(self, word) {
   return true;
 }
 
-export const MODEL_COMMANDS = ['start', 'stop', 'autostart', 'model', 'tune', 'profiles', 'subagents', 'usage', 'key', 'stats', 'doctor'];
+export const MODEL_COMMANDS = ['start', 'stop', 'autostart', 'model', 'tune', 'profiles', 'subagents', 'alone', 'usage', 'key', 'stats', 'doctor'];
 
 export function slashModel(self) {
   return async (cmd, arg, busy, line) => {
@@ -67,6 +67,13 @@ export function slashModel(self) {
         // /subagents <model> (subagents-cmd.mjs): the helpers on that model; alone, /profiles on its AIs group.
         if (arg.trim()) { await useHelperModel(self, arg.trim()); break; }
         self.openProfilesPanel({ group: 'ai' });
+        break;
+      }
+      // /alone (16 Dec 2026): working alone on hearth in Bypass (agent.mjs aloneOn, agent-checks.mjs answerAlone).
+      // /alone on | off | toggle: flip the switch (panels-settings.mjs applyChoice); alone, open the picker.
+      case 'alone': {
+        if (/^(on|off|toggle)$/i.test(arg.trim())) { self.applyChoice('alone', arg.trim().toLowerCase()); break; }
+        self.openChoice('alone');
         break;
       }
       case 'usage': {

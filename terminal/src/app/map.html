@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- The Map (map-hub.mjs serves it, and /map.json what it draws): Flow chart · Graph · Folders, and a note for every
      file, read live from the window's folder or from Agentic Coder's own code (?of=agentic). Only the Flow chart of
-     Agentic Coder itself is written here by hand (FLOW, BAND, ARROWS); any other folder's is worked out from its imports. -->
+     Agentic Coder itself is written here by hand (FLOW, BAND, ARROWS); any other folder's is worked out from its imports.
+     This page needs a server: open it from Agentic Coder with /map or from map-hub.mjs, not as a static file. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -22,6 +23,9 @@ header .meta{color:var(--mute);font-size:12px}
 .tabs{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:2px}
 .tabs button{background:none;border:0;padding:5px 12px;border-radius:5px;cursor:pointer;color:var(--mute)}
 .tabs button.on{background:var(--bg3);color:var(--hi)}
+/* graph view */
+body.graph #side{display:none}
+body.graph main{grid-column:1/-1}
 /* explorer */
 #side{border-right:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;min-height:0}
 #side .search{padding:10px;border-bottom:1px solid var(--line)}
@@ -172,7 +176,9 @@ body.noside #side{display:none}
 <script>
 const OF = new URLSearchParams(location.search).get('of') === 'agentic' ? 'agentic' : 'folder';
 const fail = (why) => { document.getElementById('main').innerHTML = '<div class="err">' + String(why).replace(/[<>&]/g, '') + '</div>'; };
-fetch('map.json?of=' + OF).then((r) => r.json()).then((d) => { if (d.error) return fail('The map could not be read: ' + d.error); if (!d.nodes.length) return fail('No text files to map in ' + d.root + '.'); main(d); }).catch((e) => fail('The map could not be read: ' + e.message));
+// This page needs a server to read map.json; opened as a file, it cannot work.
+if(location.protocol==='file:'){ fail('This map needs a server. Open it from Agentic Coder with /map, or run map-hub.mjs. It cannot work as a static file.'); }
+else{ fetch('map.json?of=' + OF).then((r) => r.json()).then((d) => { if (d.error) return fail('The map could not be read: ' + d.error); if (!d.nodes.length) return fail('No text files to map in ' + d.root + '.'); main(d); }).catch((e) => fail('The map could not be read: ' + e.message)); }
 function main(DATA) {
 const AC = DATA.flow === 'agentic';
 document.getElementById('h1').textContent = 'Map · ' + (AC ? 'Agentic Coder' : DATA.name);
@@ -611,7 +617,7 @@ document.getElementById('legend').onclick=e=>{ const s=e.target.closest('[data-g
 
 // ---------- tabs ----------
 let graphFitted=false;
-function setView(v){ view=v; document.body.classList.toggle('noside',v!=='graph'); document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+function setView(v){ view=v; document.body.classList.toggle('noside',v!=='graph'); document.body.classList.toggle('graph',v==='graph'); document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(v==='graph'){ resize(); if(!graphFitted){ graphFitted=true; for(let i=0;i<260;i++) step(); fit(); running=true; tick(); } }
   if(v==='flow') fitFlow(); if(v==='folders') fitFolders(); location.hash=v; }
 document.getElementById('tabs').onclick=e=>{ const b=e.target.closest('button'); if(b) setView(b.dataset.v); };

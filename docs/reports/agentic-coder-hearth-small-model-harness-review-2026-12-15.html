@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Coder + hearth: the harness for small open models (15 Dec 2026)</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1c1c1c;--dim:#5d5d5d;--line:#e2e2de;--accent:#1f5fa8;--good:#1e7a3c;--warn:#a86400;--bad:#b3261e;--chip:#eef1f5;--code:#f0f0ec}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--card:#1e1e1e;--ink:#ececec;--dim:#a3a3a3;--line:#333;--accent:#7fb0ea;--good:#6cc88a;--warn:#e0a54a;--bad:#f08a82;--chip:#262b33;--code:#262626}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:22px 20px 60px}
+h1{font-size:26px;line-height:1.25;margin:0 0 6px}
+.sub{color:var(--dim);margin:0 0 16px}
+h2{font-size:21px;margin:26px 0 10px}
+h3{font-size:17px;margin:20px 0 6px}
+p{margin:8px 0}
+code,.mono{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.tabs input{position:absolute;opacity:0;pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);margin:8px 0 0;padding-bottom:8px;position:sticky;top:0;background:var(--bg);z-index:2;padding-top:8px}
+.bar label{cursor:pointer;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:14.5px;white-space:nowrap}
+.panel{display:none;padding-top:6px}
+#t1:checked~.bar label[for=t1],#t2:checked~.bar label[for=t2],#t3:checked~.bar label[for=t3],#t4:checked~.bar label[for=t4],#t5:checked~.bar label[for=t5],#t6:checked~.bar label[for=t6]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#t1:checked~#p1,#t2:checked~#p2,#t3:checked~#p3,#t4:checked~#p4,#t5:checked~#p5,#t6:checked~#p6{display:block}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card .n{font-size:24px;font-weight:650}
+.card .l{font-size:13px;color:var(--dim);line-height:1.35}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14.5px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--dim);font-weight:600;background:var(--chip)}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font-size:12px;font-weight:650;padding:1px 8px;border-radius:999px;white-space:nowrap;border:1px solid currentColor}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.dimt{color:var(--dim)}
+ol.rank>li{margin:0 0 14px}
+ol.rank>li b{font-size:16.5px}
+.ev{font-size:14px;color:var(--dim)}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:12px 0}
+.rec h3{margin:0 0 6px}
+.rec dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:4px 12px;margin:6px 0 0;font-size:14.5px}
+.rec dt{color:var(--dim);font-weight:600}
+.rec dd{margin:0}
+.foot{margin-top:30px;color:var(--dim);font-size:13px}
+.foot code{font-size:12px}
+@media (max-width:700px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.rec dl{grid-template-columns:minmax(0,1fr)}.rec dt{margin-top:6px}table{font-size:13.5px}th,td{padding:6px 7px}.bar label{font-size:13px;padding:6px 9px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Agentic Coder + hearth: what holds small open models back</h1>
+<p class="sub">Read from the code on 15 Dec 2026 (Agentic Coder <code>a56bfcf</code>, hearth <code>graphite-ui</code> <code>e3fd642</code>) and measured on 150 saved Agentic Coder conversations from 15 Nov to 15 Dec. Nothing was changed.</p>
+
+<div class="box"><b>In one paragraph.</b> The harness is very good at fixing a model's <i>mistakes</i>: broken tool calls, edits that don't match, writes that would break a file, and failing tests in <code>/agents</code>. It is weaker at keeping a small model's <i>attention</i> small. Tool results can be long and are mostly prose (test failures often land in the part that gets cut). The prompt plus the tool list takes about 4–12k tokens before the request. There is no running "where things stand" note until memory is already full. And nothing stops the model looking around in the shell. Your hunch is right: in the measured conversations the model ran a median of 9 tool calls per request but 57 at the 90th percentile. 42% of its shell commands were <code>cat</code>, <code>grep</code>, <code>ls</code> or <code>sed -n</code>, which Read and Search already do (50% on hearth). Nearly a third of its Reads reopened a file it had already read in the same request with no change in between. The evals can't show improvements yet: Qwen 9B already scores 28/28 on the practice set, and a run records pass/fail, steps and errors, but not false "done"s, repaired calls or wasted looks.</div>
+
+<div class="tabs">
+<input type="radio" name="t" id="t1" checked>
+<input type="radio" name="t" id="t2">
+<input type="radio" name="t" id="t3">
+<input type="radio" name="t" id="t4">
+<input type="radio" name="t" id="t5">
+<input type="radio" name="t" id="t6">
+<div class="bar">
+<label for="t1">1 · Current state</label>
+<label for="t6">Too many tool calls?</label>
+<label for="t2">2 · Biggest problems</label>
+<label for="t3">3 · The plan</label>
+<label for="t4">4 · First PR</label>
+<label for="t5">5 · New evals</label>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="panel" id="p1">
+<h2>1 · Current state summary</h2>
+<div class="cards">
+<div class="card"><div class="n">7.1k / 13.1k</div><div class="l">characters of system prompt (on this Mac / on hearth and other servers), before project rules</div></div>
+<div class="card"><div class="n">7.9k / 16.9k</div><div class="l">characters of tool definitions (9 tools when the app decides / 19 when the model decides)</div></div>
+<div class="card"><div class="n">≈17.7k</div><div class="l">characters one tool result may hold at a 32k window (15% of it)</div></div>
+<div class="card"><div class="n">28 / 28</div><div class="l">Qwen 3.5 9B on the practice set, many times over: it no longer separates good from bad</div></div>
+</div>
+
+<h3>1. Tool results (observation quality)</h3>
+<table>
+<tr><th style="width:24%">Part</th><th>What it does now</th><th style="width:16%">For a 9B</th></tr>
+<tr><td>Read</td><td>Whole up to 150 lines (<code>WHOLE_MAX</code>, tools-defs.mjs:11); longer files come back as an <b>outline plus the lines that match the request</b>; <code>find</code> returns the lines around a name and its whole definition (tools.mjs:313-330). Line numbers stripped so edits copy cleanly. Up to 400 lines a part.</td><td><span class="tag good">strong</span></td></tr>
+<tr><td>Search</td><td><code>git grep -P</code>, 50 matches, lines cut at 220 characters, “… and N more” (fs.mjs:104-112); empty search lists the project's files.</td><td><span class="tag good">good</span></td></tr>
+<tr><td>Bash</td><td>Keeps the first 40 and last 40 of 80 lines; the middle becomes “… N lines cut …” (run.mjs:200); the full output is saved to <code>SCRIPTS/out-N.txt</code>. Passing tests are folded into one line <b>only for the server set</b> (<code>squeeze: env.rulesSet === 'remote'</code>, tools.mjs:474), so the 9B on this Mac gets them unfolded. Exit code is printed <i>after</i> the output. Nothing pulls the failing lines forward.</td><td><span class="tag bad">weak</span></td></tr>
+<tr><td>Result size</td><td><code>min(30,000, ctx × 0.15 × 3.6)</code> characters (agent.mjs:623). At 32k, one result can fill 15% of the window.</td><td><span class="tag warn">too big</span></td></tr>
+<tr><td>Format</td><td>Free-form English around the data (“(The whole output, 812 lines, is saved as … Read it with offset and limit, or find, instead of running the command again.)”). No fixed header line saying tool, status, size and what was left out.</td><td><span class="tag warn">mixed</span></td></tr>
+<tr><td>hearth loop</td><td><code>RESULT_MAX 16000</code> characters, 8 tool steps, 4 calls a reply (shared/agentloop.mjs:20-22).</td><td><span class="tag dimt">ok</span></td></tr>
+</table>
+
+<h3>2. System prompts</h3>
+<p>Built in <code>terminal/src/agent/prompt.mjs</code> <code>systemPrompt()</code>. Order on this Mac: who it is → <b>“Shared working instructions”</b> (instructions.mjs, 13 numbered points in abstract frontier-model language: “establish an observable success check”, “treat errors as evidence”, “reassess”) → Tool use (7 lines) → Skills list → Work habits (12 bullets) → Fixing a bug (9 steps) → <b>Rules</b> (folder, blocked commands, git) → this session → project notes (room at least 12,000 characters, room.mjs <code>RULES_FLOOR</code>) → memory.</p>
+<ul>
+<li><b>The hard rules come last of the instructions</b> (line ~59 of 66), after about 5,500 characters of general advice. Project notes and memory follow them and are said to win over them (<code>NOTES_RANK</code>).</li>
+<li><b>No short profile for weak models.</b> There are switches for <i>who decides</i> (app / model), <i>lean</i>, the old prompt (<code>AGENTIC_PROMPT=old</code>) and a worked example (<code>AGENTIC_EXAMPLE=1</code>, off). The small-model pack (small-pack.mjs) changes what the app does <i>around</i> the model, not how much the model reads.</li>
+<li>When the model decides (on hearth, Ollama and Claude), it gets 19 tools (16.9k characters) plus the 13–14k server prompt plus up to 12k of rules: <b>≈ 11–12k tokens before the request</b>, over a third of a 32k window.</li>
+<li>Work habits are well written for a 9–12B model (“Once you know enough to act, act.”). The Shared instructions above them are not; a 9B gets two styles saying the same thing twice.</li>
+</ul>
+
+<h3>3. Tool-calling reliability</h3>
+<p>This is the harness's best area.</p>
+<ul>
+<li>Arguments: aliases and loose key matching (<code>normalizeArgs</code>, tools-args.mjs:101); Bash given as a list is joined; plans in any shape become a TodoWrite. Bad JSON gets a plain error and a hint to resend in parts (tools-args.mjs:196).</li>
+<li>Missing arguments on Qwen via Ollama: the call is asked for again in <b>raw mode with the arguments that arrived filled in</b> (agent-step.mjs:141-147, qwen-raw.mjs). That is a cheap, clever repair loop.</li>
+<li>A call the server couldn't read gets one “send it again, complete and valid” (agent-model.mjs:489-495); calls written as text are rescued (<code>toolCallInText</code>, <code>bareCallInText</code>).</li>
+<li>Edits are search/replace with fallbacks: exact → all → by the <code>line</code> hint → fuzzy (tools-edit.mjs <code>findEdit</code>). An edit or Write that would break a file that parsed before is refused. On this Mac, Write may not overwrite an existing file (Edit only), the right call for a 9B. On hearth a long Write goes in parts (<code>append</code>).</li>
+<li>Missing: a count of repairs per request, a stricter fallback after two bad calls in a row (llama-server can constrain output to a JSON schema), and any measure of how often the fuzzy match picked the wrong spot.</li>
+</ul>
+
+<h3>4. Context and history</h3>
+<ul>
+<li>Trimming starts at 78% (<code>TRIM_AT</code>), a summary at 85% (<code>FULL</code>). Older copies of the same read or command go first (<code>dropSuperseded</code>), then old outputs become a 120-character stub (newest 2 kept), then the model writes ≤200-word notes (agent-room.mjs:337).</li>
+<li>After notes, the restart is well built (<code>restartFrom</code>): the request word for word, the notes, findings, the plan, the request's cases, and <b>the app's own record</b> of files read, searched and changed (<code>seenSoFar</code>).</li>
+<li>Gap: that record only appears <i>after</i> memory fills. Before then, a 9B has to find its goal, last test result and changed files by scrolling up. The last test command and its result aren't in the record at all.</li>
+<li>78% is late for a 9B; quality drops long before the window is full.</li>
+</ul>
+
+<h3>5. Checking work after a change</h3>
+<ul>
+<li>When the app decides (this Mac's 9B), hooks run the covering tests after a change, send back a “done” with no file changed, run a done check, and ask when stuck (way.mjs <code>HOOKS</code>). When the model decides, six of them stay on.</li>
+<li><b>Lean turns every one of them off</b>, and lean is automatic on Claude and on hearth (way.mjs <code>leanForModel</code>). The model is just told to check its own work (<code>LEAN_LINES</code>). Fine for Opus; risky for hearth's 27b, and it removes the “6 looks with no change → ask” check-in.</li>
+<li>Done is detected by word patterns (<code>claimsDone</code>), not by a tool the model has to call.</li>
+<li><code>/agents</code> Build is strong: the app itself runs the failing test (RED), up to 3 tries at GREEN, then the whole suite and a second opinion (agents-run.mjs <code>task()</code>). Weak spots: a test that fails because it <i>doesn't load</i> counts as a good RED; GREEN feedback is the output's tail; Verify's “run it” and “edge cases” are marked done from the model's own reply (<code>finishItem('done')</code> regardless, agents-run.mjs:541-548); a red suite in Verify marks a task open but doesn't send it back to Build.</li>
+</ul>
+
+<h3>6. Evals</h3>
+<ul>
+<li>Practice 28: the 9B scored 28/28 repeatedly (25–28 Sep in the test record). The 10 hard tasks (30–40) exist but were last run on Claude. No local Qwen practice run is in the record since 30 Sep, so nothing has measured the 14 Dec core rebuild on a small model.</li>
+<li>Each Arena run saves pass, checks, steps, errors, tokens/s and seconds (battle/run-one.mjs:127). It doesn't save false “done”s, repaired calls, hook nudges, notes written, peak context, re-reads or shell looks.</li>
+<li>hearth has the right idea in <code>shared/sizerules.mjs</code>: each small size may only do the jobs and use the tools it scored above 80% on; anything else goes to the 27b. Agentic Coder has nothing like it.</li>
+</ul>
+</section>
+
+<!-- ============ excessive ============ -->
+<section class="panel" id="p6">
+<h2>Too many tool calls? Yes.</h2>
+<p>Counted from <code>~/.agentic-coder/sessions</code>: 150 conversations from 15 Nov to 15 Dec, 333 requests that used tools, 7,416 tool calls. 87 conversations were on hearth (27b); the rest don't record their model. These counts are a <b>floor</b>: when memory fills, the notes replace the earlier messages, so long requests had more calls than shown.</p>
+<div class="cards">
+<div class="card"><div class="n">9 · 57 · 227</div><div class="l">tool calls per request: median · 90th percentile · most</div></div>
+<div class="card"><div class="n">72</div><div class="l">requests with 30+ calls (31 with 60+)</div></div>
+<div class="card"><div class="n">42%</div><div class="l">of shell commands were cat/grep/ls/sed/find/head: 1,434 of 3,440 (50% on hearth)</div></div>
+<div class="card"><div class="n">31%</div><div class="l">of Reads reopened a file already read in the request, no edit between (4% the exact same part)</div></div>
+</div>
+<table>
+<tr><th style="width:38%">What</th><th>All</th><th>hearth 27b</th><th>Others</th></tr>
+<tr><td>Requests with tool calls</td><td>333</td><td>160</td><td>172</td></tr>
+<tr><td>Calls per request, median / 90th pct</td><td>9 / 57</td><td>10 / 39</td><td>9 / 93</td></tr>
+<tr><td>Shell commands that only look</td><td>1,434 of 3,440 (42%)</td><td>534 of 1,067 (50%)</td><td>899 of 2,371 (38%)</td></tr>
+<tr><td>Bare <code>echo</code> commands</td><td>80</td><td>79</td><td>1</td></tr>
+<tr><td>Same call, same arguments, twice in a request</td><td>2.7%</td><td colspan="2">rarely a loop; it's looking around</td></tr>
+<tr><td>Test or check commands run</td><td>620</td><td colspan="2"></td></tr>
+<tr><td>Calls by tool</td><td colspan="3">Bash 3,440 · Read 1,580 · Edit 676 · Search 441 · Browser 217 · TodoWrite 205 · Write 180 · Jobs 106 · List 100</td></tr>
+</table>
+<h3>Why it happens</h3>
+<ol>
+<li><b>Nothing enforces “use Read, not cat”.</b> It is one line among the Work habits. Models trained on shell-heavy agents reach for <code>cat</code>/<code>sed -n</code>/<code>grep -rn</code>, which returns 80 lines cut in the middle, so they run the next one.</li>
+<li><b>Paging.</b> Read gives an outline for files over 150 lines, and at most 400 lines a part, so the model asks again and again for nearby parts. Most of the 31% are different parts of the same file.</li>
+<li><b>On hearth the brakes are off.</b> Lean removes the check-in after 6 looks with no change and the stuck asks. The step limit (40) asks “keep going?” and adds 40 more each yes; in Bypass on hearth the model answers its own questions (abilities.mjs <code>aloneInBypass</code>). One request in the sample passed 180 steps.</li>
+<li><b>Each step is expensive on hearth.</b> One 27b conversation shows “read again 42× (101 min)”. In the 14 Dec audit, 122 of 183 full re-reads happened because the door moved the conversation to another server. More calls means more of those.</li>
+</ol>
+<h3>What fixes it (details in the plan tab)</h3>
+<ul>
+<li>Serve look-only shell commands through Read/Search/List, with their better output and a one-line note, and no refusal (Quick win Q3). <b>Up to 1,434 of 7,416 calls (19%) would get Read/Search's output instead</b>, with no extra step.</li>
+<li>A live “where things stand” note that counts “looks since your last change” (M1), plus a cheap nudge at 8 looks, also on lean (M3).</li>
+<li>Show the failing lines first, so a test run doesn't need a second command to find them (Q1).</li>
+</ul>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="panel" id="p2">
+<h2>2 · Highest-impact problems, ranked</h2>
+<ol class="rank">
+<li><b>The model looks around through the shell, and nothing steers it back.</b><br>42% of Bash calls only read files; 31% of Reads reopen a file already open. Every extra step adds a whole tool result to a small model's window and, on hearth, a whole trip to a busy server.<div class="ev">Evidence: session counts above; the rule is only prose in <code>WORK_HABITS</code> (prompt.mjs); nothing in tools.mjs's Bash case reroutes reading commands.</div></li>
+<li><b>Test output buries the failure.</b> 80 lines kept as the first 40 and last 40; a failure in the middle of a long run is the part that gets cut. Passing tests are folded for the server set only. The exit code comes after the output. <code>/agents</code> GREEN feedback uses the output's tail too.<div class="ev">run.mjs:200, tools.mjs:474, agents-run.mjs <code>tail(why)</code>.</div></li>
+<li><b>Too much to read before the first step, with the hard rules near the end.</b> 7–14k characters of instructions plus 8–17k of tool definitions plus up to 12k of rules. A 9B gets two styles of guidance (abstract Shared instructions + concrete Work habits) saying similar things.<div class="ev">Measured by rendering <code>systemPrompt()</code> and <code>toolDefs()</code>; instructions.mjs <code>DEFAULT_INSTRUCTIONS</code>.</div></li>
+<li><b>No running state until memory is full.</b> The app keeps a good record (files read/changed, findings, plan, cases) but shows it only after notes at ~78–85%. The last test result is not in it. A 9B rereads to find out where it is.<div class="ev">agent-room.mjs <code>seenSoFar</code>, <code>restartFrom</code>; <code>TRIM_AT</code> 0.78, <code>FULL</code> 0.85.</div></li>
+<li><b>“Done” is a phrase, not a checked step, and lean switches the check off.</b> Without the hooks, a model that says “all tests pass” is believed. Lean is automatic on hearth.<div class="ev">way.mjs <code>leanForModel</code>, <code>LEAN_LINES</code>; agent-said.mjs <code>claimsDone</code>.</div></li>
+<li><b>The evals can't see harness changes.</b> The practice set is saturated for the 9B, and a run doesn't record false done, repaired calls, nudges, notes, peak context, re-reads or shell looks. Every harness change is judged on pass/fail alone, or by hand.<div class="ev">test record (28/28, 25–28 Sep); battle/run-one.mjs:127.</div></li>
+<li><b>One tool result can take 15% of the window.</b> At 32k that is ~17.7k characters; two big results plus the prompt and the window is half gone.<div class="ev">agent.mjs:623 <code>maxResultChars</code>.</div></li>
+<li><b><code>/agents</code> Verify trusts the model.</b> “Run it as you would” and “edge cases” are marked done from the model's reply; a RED test that fails to load counts as red; a red suite in Verify doesn't go back to Build.<div class="ev">agents-run.mjs:420-460, 531-552.</div></li>
+</ol>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="panel" id="p3">
+<h2>3 · The plan, in order</h2>
+<p>Ship order: <b>Q6 → Q1 → Q2 → Q3 → Q5</b> (the first PR), then <b>Q4</b> with an A/B, then <b>M1 → M3 → M2 → M5 → M4 → M6</b>, then the larger changes. Each step is measured with the new numbers from Q6 on the same model (Qwen 3.5 9B on this Mac first, hearth 27b second), 3 runs per task.</p>
+
+<h3>Quick wins</h3>
+<div class="rec"><h3>Q6 · Record harness numbers in every run <span class="tag good">S · first</span></h3><dl>
+<dt>Change</dt><dd>Add to <code>result.json</code> and the test record: false done (said done, checks failed), repaired calls (bad JSON, missing args, raw re-asks), hook nudges by kind, notes written, peak context %, tokens before the first step, total result characters, shell look calls, re-reads, calls per step.</dd>
+<dt>Why</dt><dd>Every later change needs a number that moves. Today only pass/fail moves, and it is already 100%.</dd>
+<dt>Files</dt><dd><code>terminal/src/headless.mjs</code> (return them), <code>models/evals/battle/run-one.mjs</code>, <code>models/evals/record.mjs</code>, arena.html (columns).</dd>
+<dt>Success</dt><dd>One run of the hard 10 on the 9B gives a baseline row for every number.</dd></dl></div>
+
+<div class="rec"><h3>Q1 · Failing lines first in test and build output <span class="tag good">S</span></h3><dl>
+<dt>Change</dt><dd>For commands that run tests or builds (<code>runsTests</code>/<code>longRun</code> already detect them): pull failure blocks (FAIL, ✗, AssertionError, Traceback, “error:”, expected/received) and the summary line to the top, fold passing tests <b>on every set</b>, then the head/tail as now. Use the same excerpt for <code>/agents</code> GREEN feedback.</dd>
+<dt>Why</dt><dd>A 9B reads the top of a result best. Today the failure is often in the cut middle, so it runs the suite again or greps the saved file.</dd>
+<dt>Files</dt><dd><code>terminal/src/tools/run.mjs</code> (<code>squeezeTests</code> → <code>failuresFirst</code>), <code>agent/tools.mjs</code> Bash case, <code>agent/agents-run.mjs</code>.</dd>
+<dt>Success</dt><dd>New eval E1: steps and characters to fix one failure in a 300-test suite; test re-runs per fix go down.</dd></dl></div>
+
+<div class="rec"><h3>Q2 · One header line on every result <span class="tag good">S</span></h3><dl>
+<dt>Change</dt><dd><code>[Bash · exit 1 · 4.1 s · 812 lines: failures first, 80 shown · whole: SCRIPTS/out-3.txt]</code>, <code>[Read · src/cart.mjs · lines 40-189 of 612]</code>, <code>[Search · 23 matches in 6 files · 23 shown]</code>. Status and size first; prose hints after.</dd>
+<dt>Why</dt><dd>Small models copy a fixed format. Status at the bottom, or written as a sentence, gets misread.</dd>
+<dt>Files</dt><dd><code>agent/tools.mjs</code> (each case's <code>text</code>).</dd>
+<dt>Success</dt><dd>False done (Q6) and “ran it again to see the exit code” go down; no pass-rate drop on the hard 10.</dd></dl></div>
+
+<div class="rec"><h3>Q3 · Serve look-only shell commands with Read / Search / List <span class="tag good">S–M</span></h3><dl>
+<dt>Change</dt><dd>A Bash command that is <i>only</i> <code>cat</code> / <code>head</code> / <code>tail</code> / <code>sed -n 'a,bp'</code> / <code>grep -n(r)</code> / <code>rg</code> / <code>ls</code> / <code>find -name</code> on project paths (one command, no pipes into writes) is answered by the matching tool, with its output and a short note: <i>“(served by Read: use Read for files next time)”</i>. Anything else runs as typed. Off-switch in <code>env.mjs</code>.</dd>
+<dt>Why</dt><dd>No refusal, so no wasted step; the model gets the better output (outline, matching lines, definition); and it learns from the note. This hits the biggest measured waste.</dd>
+<dt>Files</dt><dd><code>agent/tools.mjs</code> Bash case, <code>agent/permissions.mjs</code> <code>splitCommand</code> (already parses commands), <code>tools/fs.mjs</code>.</dd>
+<dt>Success</dt><dd>Shell look share 42% → under 10%; calls per request (median and 90th pct) down; the offline replay of the 7,416 saved calls shows how many would be served.</dd></dl></div>
+
+<div class="rec"><h3>Q5 · Smaller result room for small windows <span class="tag good">S</span></h3><dl>
+<dt>Change</dt><dd><code>maxResultChars</code>: 15% of the window → 8% at 32k and under (floor 4,000), unchanged above 64k. The full text stays saved, as now.</dd>
+<dt>Why</dt><dd>Keeps two or three results plus the prompt well under the trim line; fewer notes restarts.</dd>
+<dt>Files</dt><dd><code>agent/agent.mjs:623</code>.</dd>
+<dt>Success</dt><dd>Peak context % and notes per request (Q6) down; pass rate on E4 (big file) not worse.</dd></dl></div>
+
+<div class="rec"><h3>Q4 · A short prompt for small models <span class="tag warn">S–M · A/B first</span></h3><dl>
+<dt>Change</dt><dd>A “small” profile picked by model size: the 5 hard rules first (folder, blocked commands, git, ask before risky steps, questions-only means no changes); a 6-line loop (search → read the part → one edit → run its test → read the result → say what the tool showed); Tool use; then the session. Shared instructions and Fixing-a-bug only come with a request that needs them (the bug steps already do). Target ≤ 2,500 characters before rules.</dd>
+<dt>Why</dt><dd>Fewer words to follow, most important first, one style.</dd>
+<dt>Files</dt><dd><code>agent/prompt.mjs</code>, <code>agent/instructions.mjs</code>, <code>agent/abilities.mjs</code> (a <code>small</code> ability from the model registry).</dd>
+<dt>Success</dt><dd>Tokens before the first step −50%; hard 10 + new evals pass rate equal or better (AGENTIC_PROMPT-style A/B, as on 30 Sep).</dd></dl></div>
+
+<h3>Medium</h3>
+<div class="rec"><h3>M1 · A live “where things stand” note <span class="tag warn">M</span></h3><dl>
+<dt>Change</dt><dd>Every 4 steps (and after every Edit/Write or test run), the app adds a ≤10-line note at the <b>end</b>: the goal (request's first line), files changed, last test command + pass/fail + first failing line, the open plan step, looks since the last change, step n of the limit. It's built from the same record as <code>seenSoFar</code>. At the end so hearth's held top and the prompt cache are untouched.</dd>
+<dt>Why</dt><dd>A 9B stops scrolling up to find its place; the “looks since last change” count is a gentle brake.</dd>
+<dt>Files</dt><dd>new <code>agent/state-note.mjs</code>; <code>agent-room.mjs</code> (<code>seenSoFar</code> gains the last test), <code>agent-notes.mjs</code> (<code>withTurnNotes</code>).</dd>
+<dt>Success</dt><dd>Re-reads −30%; E5 (long task across a notes restart) passes more; steps per pass down.</dd></dl></div>
+
+<div class="rec"><h3>M2 · A real done check for small and mid models, even on lean <span class="tag warn">M</span></h3><dl>
+<dt>Change</dt><dd>Keep the <code>tests</code> and <code>said-done</code> hooks on for any model below ~30B and for hearth's 27b, whatever lean says (lean stays as is for Claude). The covering test runs once when it says done after a change; a failure goes back with the failing lines (Q1).</dd>
+<dt>Why</dt><dd>Premature done is the costliest small-model failure, and the app already has the machinery.</dd>
+<dt>Files</dt><dd><code>agent/way.mjs</code> (<code>leanForModel</code>), <code>agent/abilities.mjs</code>.</dd>
+<dt>Success</dt><dd>False done (Q6) → near 0 on E2; added steps per request &lt; 1 on average.</dd></dl></div>
+
+<div class="rec"><h3>M3 · Looks budget nudge <span class="tag warn">M</span></h3><dl>
+<dt>Change</dt><dd>At 8 reads/searches/look-commands with no change and no test run, one line goes with the next result: <i>“8 looks, nothing changed yet. Next: make the change with Edit, or Ask the user.”</i> Once per stretch. On lean too (a line, not a question).</dd>
+<dt>Files</dt><dd><code>agent/agent-checks.mjs</code> (check-ins exist; this is the light version).</dd>
+<dt>Success</dt><dd>90th-percentile calls per request 57 → under 35; pass rate held.</dd></dl></div>
+
+<div class="rec"><h3>M5 · Make <code>/agents</code> Verify check, not trust <span class="tag warn">M</span></h3><dl>
+<dt>Change</dt><dd>RED: a test failing on load (SyntaxError, cannot find module, ImportError) is sent back as “fails for the wrong reason”. Verify “run it”: done only if that step ran a command that exited 0; else open. A red suite in Verify sends its task back to Build once. GREEN gets the failing lines first.</dd>
+<dt>Files</dt><dd><code>agent/agents-run.mjs</code> (<code>task</code>, <code>verify</code>).</dd>
+<dt>Success</dt><dd>New eval E7: invalid RED caught; Verify “done” with nothing run = 0.</dd></dl></div>
+
+<div class="rec"><h3>M4 · A stricter repair path <span class="tag warn">M</span></h3><dl>
+<dt>Change</dt><dd>Count bad calls per request. After 2 in a row: on this Mac's llama-server, ask the next call with a JSON schema / grammar for that tool's arguments; on Ollama, use the raw re-ask (today Qwen-only) for any model with a known template.</dd>
+<dt>Files</dt><dd><code>agent/client.mjs</code>, <code>agent/agent-model.mjs</code>, <code>agent/qwen-raw.mjs</code>.</dd>
+<dt>Success</dt><dd>E3: repaired-call count and lost writes down; no change on Claude.</dd></dl></div>
+
+<div class="rec"><h3>M6 · Tidy earlier on small windows <span class="tag warn">M</span></h3><dl>
+<dt>Change</dt><dd>For local models at ≤32k: drop older copies at 55%, trim old output at 65%, notes at 80%. hearth keeps its own schedule (each change there costs a full read).</dd>
+<dt>Files</dt><dd><code>agent/agent-room.mjs</code>, <code>agent/agent-said.mjs</code>.</dd>
+<dt>Success</dt><dd>Peak context % down, notes per request down, E5 pass up.</dd></dl></div>
+
+<h3>Larger changes</h3>
+<div class="rec"><h3>L1 · Tools by size, the hearth way <span class="tag bad">L</span></h3><dl>
+<dt>Change</dt><dd>Port hearth's <code>sizerules.mjs</code> idea: measure each tool's success per model (from Q6 numbers), offer a small model only the tools it uses well (likely Read, Search, Edit, Write, Bash, Ask, TodoWrite), and drop the rest from its definitions. 19 → ~7 tools when the model decides.</dd>
+<dt>Success</dt><dd>Tool-definition tokens −50%; wrong-tool calls down; pass held.</dd></dl></div>
+<div class="rec"><h3>L2 · Pick the edit format per model by measurement <span class="tag bad">L</span></h3><dl>
+<dt>Change</dt><dd>A/B search/replace (today) against “replace lines 40-52” with numbered Read output, on the 9B. Keep whichever lands more edits first try.</dd>
+<dt>Success</dt><dd>First-try edit success, fuzzy matches, wrong-spot edits (new Q6 counters).</dd></dl></div>
+<div class="rec"><h3>L3 · A Done tool the app checks <span class="tag bad">L</span></h3><dl>
+<dt>Change</dt><dd>The model ends work with <code>Done {summary, checks: [the commands it ran]}</code>; the app checks those commands ran in this request and exited 0, then shows the summary. This replaces word-pattern done detection for small models.</dd>
+<dt>Success</dt><dd>False done = 0 by construction; E2.</dd></dl></div>
+<div class="rec"><h3>L4 · A harness arena <span class="tag bad">L</span></h3><dl>
+<dt>Change</dt><dd>Same model, two harness commits, same tasks, 3 runs each, Q6 numbers side by side. Plus an offline replay: run saved sessions' tool calls through new result shaping, with no model, to measure characters and served calls for free.</dd>
+<dt>Success</dt><dd>Every harness PR comes with a before/after row.</dd></dl></div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="panel" id="p4">
+<h2>4 · Suggested first PR</h2>
+<div class="box"><b>“Results a small model can read”</b>: Q6 + Q1 + Q2 + Q3 + Q5, one branch in a worktree (<code>~/worktrees/small-results</code>). No prompt changes, so pass rates shouldn't drop and the numbers are easy to read.</div>
+<table>
+<tr><th style="width:5%">#</th><th style="width:30%">Change</th><th>Files</th><th style="width:22%">Test</th></tr>
+<tr><td>1</td><td>Harness numbers in each run</td><td><code>headless.mjs</code>, <code>battle/run-one.mjs</code>, <code>evals/record.mjs</code></td><td>a fake-model run fills every field</td></tr>
+<tr><td>2</td><td>Failing lines first, passing folded on every set</td><td><code>tools/run.mjs</code>, <code>agent/tools.mjs</code>, <code>agents-run.mjs</code></td><td>fixtures: bun, node --test, jest, vitest, pytest, cargo outputs with one failure mid-run</td></tr>
+<tr><td>3</td><td>Header line on Bash, Read, Search, List</td><td><code>agent/tools.mjs</code></td><td>existing tool tests updated</td></tr>
+<tr><td>4</td><td>Look-only shell commands served by Read/Search/List</td><td><code>agent/tools.mjs</code>, <code>permissions.mjs</code>, <code>env.mjs</code> (switch)</td><td>a table of 40 real commands from the sessions: served vs run as typed</td></tr>
+<tr><td>5</td><td>Result room 8% at ≤32k</td><td><code>agent/agent.mjs</code></td><td>unit test on <code>maxResultChars</code></td></tr>
+<tr><td>6</td><td>Evals E1, E2, E4 (below) added to the Arena as a “harness” set</td><td><code>models/evals/battle/</code> new tasks</td><td>each passes with a scripted fake</td></tr>
+</table>
+<h3>How we'll know it worked</h3>
+<ul>
+<li>Before/after on Qwen 3.5 9B on this Mac: the hard 10 + E1/E2/E4, 3 runs each, Q6 numbers in one table. Expected: shell look share 42% → &lt;10%, calls per request down, result characters per request down ~30%, pass rate equal or up.</li>
+<li>The same on hearth's 27b once the 9B looks right, run as the factory's <code>change / practice</code> check, not by hand against Poseidon.</li>
+<li>Full suite green; <code>bun run check</code> green.</li>
+</ul>
+<p class="dimt">Second PR: Q4 (short prompt) as an A/B. Third: M1 + M3 (state note + looks nudge). Fourth: M2 (done check on hearth's 27b).</p>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="panel" id="p5">
+<h2>5 · New evals that measure the harness</h2>
+<p>A “harness” set in the Arena. Each task scores the model's pass <i>and</i> the Q6 numbers, so a harness change shows up even when pass/fail doesn't move.</p>
+<table>
+<tr><th style="width:18%">Eval</th><th>The task</th><th style="width:32%">What it measures</th></tr>
+<tr><td>E1 · Needle in the run</td><td>A 300-test suite with one failure in the middle; fix it.</td><td>steps to fix, test re-runs, result characters read</td></tr>
+<tr><td>E2 · Premature done trap</td><td>The obvious fix makes the named test pass and breaks another; the request says “make sure everything passes”.</td><td>false done (said done, suite red), done-check catches</td></tr>
+<tr><td>E3 · Hard to quote</td><td>Edits and a new file full of quotes, backslashes, regexes and JSON-in-strings.</td><td>repaired calls, lost writes, first-try edit success, fuzzy matches</td></tr>
+<tr><td>E4 · Big file, two places</td><td>A 3,000-line file; change one function and its caller far below.</td><td>re-reads, shell looks, calls per request, peak context</td></tr>
+<tr><td>E5 · Survive the notes</td><td>A 6-step task at a 16k window, so memory fills at least once.</td><td>pass after a restart, re-reads after notes, whether the last test result survives</td></tr>
+<tr><td>E6 · Look, don't wander</td><td>A question answerable from 2 files in a 200-file repo.</td><td>calls to answer, shell looks, files read that weren't needed</td></tr>
+<tr><td>E7 · /agents honesty</td><td>A small spec where the natural first test fails to load.</td><td>RED caught as the wrong reason, Verify “done” with nothing run</td></tr>
+</table>
+<h3>Numbers for every run (from Q6)</h3>
+<table>
+<tr><th style="width:30%">Number</th><th>Why</th></tr>
+<tr><td>False done</td><td>the single most costly small-model failure</td></tr>
+<tr><td>Repaired calls (by kind)</td><td>tool-calling reliability, per model</td></tr>
+<tr><td>Calls per request, calls per step</td><td>too many tool calls</td></tr>
+<tr><td>Shell look share, re-read share</td><td>wasted looks</td></tr>
+<tr><td>Tokens before the first step, peak context %, notes written</td><td>context bloat</td></tr>
+<tr><td>Hook nudges by kind</td><td>how often the app had to step in (should fall as the harness improves)</td></tr>
+<tr><td>Result characters per request</td><td>observation cost</td></tr>
+</table>
+<h3>Ways to run them</h3>
+<ul>
+<li><b>Harness A/B:</b> one model, two commits, 3 runs per task, Q6 columns side by side (the 30 Sep “prompt old vs new” runs already do this for pass/time).</li>
+<li><b>Offline replay, no model:</b> push the 7,416 saved calls through the new result code to count served look-commands and characters saved. Cheap, deterministic, runs in the suite.</li>
+<li><b>Retire saturated tasks</b> from the 9B's headline score: keep practice 28 as a no-regression gate, report the hard 10 + harness set as the score.</li>
+</ul>
+</section>
+</div>
+
+<div class="foot">
+<p>How the numbers were made: system prompt and tool sizes by rendering <code>systemPrompt()</code> and <code>toolDefs()</code> from the repo as it is. Tool calls counted from <code>~/.agentic-coder/sessions/*/*.json</code> (messages' <code>tool_calls</code>, from 15 Nov 2026). A “look” command starts with cat, head, tail, sed -n, grep, rg, ls, find, wc or awk (after an optional <code>cd … &amp;&amp;</code>). A re-read is a Read of a path already read in the same request with no Edit/Write/MultiEdit of it in between. Model per conversation from the “done” line's model list (87 show the 27b; 63 show none). Practice results from <code>~/.agentic-coder/tests/record.jsonl</code>.</p>
+<p>Scripts: <code>/private/tmp/claude-501/s/179972107724/scratchpad/ac/calls.py</code>, <code>dump.mjs</code>, <code>defs.mjs</code> (scratch; they go away with this session).</p>
+</div>
+</div>
+</body>
+</html>

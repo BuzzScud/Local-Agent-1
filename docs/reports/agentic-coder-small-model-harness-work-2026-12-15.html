@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small-model harness: what was done, what is left (15 Dec 2026)</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1c1c1c;--dim:#5d5d5d;--line:#e2e2de;--good:#1e7a3c;--warn:#a86400;--bad:#b3261e;--grey:#777;--code:#f0f0ec}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--card:#1e1e1e;--ink:#ececec;--dim:#a3a3a3;--line:#333;--good:#6cc88a;--warn:#e0a54a;--bad:#f08a82;--grey:#9a9a9a;--code:#262626}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:28px 20px 70px}
+h1{font-size:28px;line-height:1.25;margin:0 0 10px}
+h2{font-size:21px;margin:34px 0 10px}
+p{margin:8px 0}
+.lead{font-size:17.5px}
+code{font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card .n{font-size:26px;font-weight:650}
+.card .l{font-size:13px;color:var(--dim);line-height:1.35}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:15px;margin:10px 0}
+th,td{text-align:left;vertical-align:top;padding:9px 11px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--dim);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.k{width:200px;font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:650;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.done{color:var(--good)}.half{color:var(--warn)}.no{color:var(--grey)}.bad{color:var(--bad)}
+ol li,ul li{margin:6px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+.paths{font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dim);overflow-wrap:anywhere}
+@media (max-width:640px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}td.k{width:auto}tr.stack td{display:block;border-bottom:0}tr.stack td:last-child{border-bottom:1px solid var(--line)}table{font-size:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Making Agentic Coder work better with small models: what was done, what is left</h1>
+<p class="lead"><b>Where it stands:</b> every fix you picked is built and tested piece by piece, but it is <b>not proven on a real model</b> and <b>not pushed</b>. It lives on its own branch in a separate copy of the repo, as three work-in-progress saves. Your main folder and the installed <code>coding</code> app are unchanged. Two existing tests need updating to your new "done check" rule, and the full test run has to be repeated cleanly (the last one overlapped my edits). The before/after measurement was skipped, as you asked.</p>
+
+<div class="cards">
+<div class="card"><div class="n">10</div><div class="l">fixes built, from the 8 problems in the review</div></div>
+<div class="card"><div class="n">25</div><div class="l">code files changed (+877 lines), plus 5 new eval tasks</div></div>
+<div class="card"><div class="n">13 / 13</div><div class="l">new tests passing (plus the existing tests I touched)</div></div>
+<div class="card"><div class="n">0</div><div class="l">pushes: nothing on main, nothing live</div></div>
+</div>
+
+<h2>The day in order</h2>
+<table>
+<tr class="stack"><td class="k">1 · The review</td><td>Read Agentic Coder's tool results, instructions, tool-call repair, memory handling and checks, plus hearth's own agent loop. Wrote the review page with 6 tabs. <span class="tag done">Done</span></td></tr>
+<tr class="stack"><td class="k">2 · "Too many tool calls?"</td><td>Measured 150 saved conversations (15 Nov to 15 Dec): median 9 tool calls a request, 57 at the 90th percentile, 227 at most. 42% of shell commands only looked at files (50% on hearth), and 31% of Reads reopened a file with nothing changed. <span class="tag done">Done</span></td></tr>
+<tr class="stack"><td class="k">3 · Plan + your picks</td><td>Four approaches; you picked the most complete one, then answered how each behaviour should work (below). <span class="tag done">Done</span></td></tr>
+<tr class="stack"><td class="k">4 · The build</td><td>10 fixes, a switch that turns them all off for comparisons, 5 eval tasks, an A/B script. <span class="tag done">Built</span> <span class="tag half">Not measured</span></td></tr>
+<tr class="stack"><td class="k">5 · Stopped</td><td>At your word: no before/after runs. Work saved, test run stopped. <span class="tag half">Paused</span></td></tr>
+</table>
+
+<h2>Your picks</h2>
+<ul>
+<li><b>Scope:</b> A · Full: everything in the review.</li>
+<li><b>Shell commands that only look</b> (cat, grep, ls, sed): they <b>run as typed</b>, with no permission prompt, no refusal and no swap to Read. The model is steered by its instructions and by a nudge instead.</li>
+<li><b>Done check:</b> stays on for hearth and for every small model, <b>even in lean mode</b>. There's a switch for a pure Cline-like feel, but it can never turn the check off for a small model.</li>
+<li><b>hearth's own agent:</b> Agentic Coder first; hearth gets a factory PR later.</li>
+<li><b>Every model:</b> "agentic coder steers any model we use right? ensure its correct". Each fix switches on by the model's size, never by which server it runs on.</li>
+<li><b>Finish:</b> build all, show you, push only on your word.</li>
+</ul>
+
+<h2>What was built</h2>
+<table>
+<tr><th>Fix</th><th>What it does</th><th>Default</th></tr>
+<tr><td>Model size</td><td>Works out a model's size from its name (9B, 27B, 35B-A3B…), so the help depends on the model, not the server. A model with no size in its name counts as small on this Mac and on hearth.</td><td><span class="tag done">On</span></td></tr>
+<tr><td>Failing lines first</td><td>A long test or build output now starts with the lines that failed, then the end. Before, the first and last 40 lines were kept and the failure was often cut. Passing tests are folded into one line on every model, not only on servers.</td><td><span class="tag done">On</span></td></tr>
+<tr><td>Status line on results</td><td>A command that failed or printed a lot starts with one line, e.g. <code>[exit 1 · 4 s · 812 lines, failing lines first]</code>. A short command that worked looks as before.</td><td><span class="tag done">On</span></td></tr>
+<tr><td>"Where things stand"</td><td>Every 4 results, and after each change or test, a few lines go at the end of a result: the request, files changed, the last test and how it ended, the next plan step, looks since the last change. They go at the end, so hearth doesn't have to re-read the conversation.</td><td><span class="tag done">On: small models and hearth</span></td></tr>
+<tr><td>Looks nudge</td><td>After 8 looks with nothing changed: one line telling the model to make the change if it knows enough, or ask you. For a question, it says to answer.</td><td><span class="tag done">On: all but Claude</span></td></tr>
+<tr><td>Done check on lean</td><td>Tests run after a change when the model says it's done; an answer saying "all pass" when the last check failed is sent back; so is "done" with nothing changed.</td><td><span class="tag done">On: small models and hearth</span></td></tr>
+<tr><td>Fewer tools for small models</td><td>The 7 tools used 12 times in 294 conversations (Map, CodeSearch, Rename, TestFirst, LSP, NotebookEdit, Database) are left off a small model's list: 31% less tool text. A call to one still works.</td><td><span class="tag done">On</span></td></tr>
+<tr><td>Smaller results on small windows</td><td>At a 32k context or less, one result can take 10% of the memory instead of 15%. The whole output is still saved to a file.</td><td><span class="tag done">On</span></td></tr>
+<tr><td>Tidy earlier on this Mac</td><td>A small model on this Mac starts tidying its memory at 70% full instead of 95%. Servers and hearth keep their schedule, because there a tidy means re-reading everything.</td><td><span class="tag done">On</span></td></tr>
+<tr><td>Bad-call repair</td><td>From the second broken tool call in a row, the error includes a call of that tool to copy, with each field shown. No extra model call.</td><td><span class="tag done">On</span></td></tr>
+<tr><td><code>/agents</code> checks</td><td>A test that fails on a syntax error isn't accepted as the "failing test" step. Feedback shows the failing lines first. Verify's "run it" and "edge cases" count only if a command actually ran; a red suite in Verify goes back for a fix.</td><td><span class="tag done">On</span></td></tr>
+<tr><td>Run numbers</td><td>Each run records tool calls, steps, shell looks, re-reads, result size, repaired calls, nudges by kind, notes, peak memory, first request size, and <b>false done</b> (said done, check failed).</td><td><span class="tag done">On</span></td></tr>
+<tr><td>Short instructions</td><td>2.4k characters instead of 7.0k (this Mac) or 13.1k (servers): hard rules first, then a 5-step way of working. Your own edited instructions are kept.</td><td><span class="tag no">Off until an A/B</span></td></tr>
+<tr><td>Done tool</td><td>The model finishes with Done, naming the commands that show it works. The app refuses it if a named command never ran, last failed, or nothing passed after the last change.</td><td><span class="tag no">Off until an A/B</span></td></tr>
+<tr><td>Edits by line number</td><td>Read shows line numbers; Edit can replace lines 40–52. It's refused if the file changed since it was read.</td><td><span class="tag no">Off until an A/B</span></td></tr>
+<tr><td>Eval tools</td><td>5 tasks in a new "harness" set: a failure in the middle of 300 tests, a fix that breaks another test, text hard to quote, a 2,800-line file, and a question in a 120-file project. Each was checked to fail as given and pass with its answer. Plus <code>harness-ab.mjs</code> for old-vs-new runs.</td><td><span class="tag done">Built</span></td></tr>
+</table>
+
+<h2>Where I changed the plan</h2>
+<ul>
+<li><b>Status line:</b> only on failed or long output. On every result it broke tests that compare exact output, and added nothing to a short command that worked.</li>
+<li><b>Earlier tidy:</b> only on this Mac, and notes stay first there. An existing test records why: on this Mac, changing old messages makes the model re-read everything slowly.</li>
+<li><b>Result size:</b> 10% instead of the planned 8%, so a 200-line read still fits.</li>
+<li><b><code>/agents</code> "wrong reason" check:</b> only syntax errors. A test failing with "cannot import name" is the normal first step of test-first work; the pretend run caught this.</li>
+<li><b>Stricter repair:</b> built as the "call to copy" line, not as forcing the model's output into JSON. That would only have worked on this Mac's own server; the copy line works on every model.</li>
+</ul>
+
+<h2>Build plan: finishing the rest</h2>
+<div class="box" style="border-color:var(--good)"><b>To pick up:</b> say <b>"continue the small-model harness"</b>. The step-by-step instructions are in the README: <code>~/worktrees/small-results/docs/private/small-harness/README.md</code> (a copy is on your Desktop). Each step ends with its own tests passing. Nothing is pushed without your word.</div>
+<table>
+<tr><th style="width:5%">#</th><th>Step</th><th style="width:15%">Time</th><th style="width:18%">State</th></tr>
+<tr><td>1</td><td><b>Fix the 2 lean tests.</b> They check that lean runs no checks, but they use Qwen 9B, which now keeps its done check (your rule). Give them a big model and add one test for the small-model case.</td><td>15 min</td><td><span class="tag bad">Before push</span></td></tr>
+<tr><td>2</td><td><b>One clean full test run</b>, with nothing edited while it runs. Rerun each failure alone to tell a load flake from a real one; fix what's real.</td><td>30–45 min</td><td><span class="tag bad">Before push</span></td></tr>
+<tr><td>3</td><td><b>Write it down</b> in AGENTS-DETAILS.md (required for Arena changes) and refresh the rules map.</td><td>30 min</td><td><span class="tag half">To do</span></td></tr>
+<tr><td>4</td><td><b>"Harness old vs new"</b> in the Arena's checks list, so it can run from the hub.</td><td>20 min</td><td><span class="tag half">To do</span></td></tr>
+<tr><td>5</td><td><b>Offline replay:</b> push the saved conversations' calls through the new code, with no model, to see how many nudges and status lines would fire and what they add.</td><td>45 min</td><td><span class="tag half">To do</span></td></tr>
+<tr><td>6</td><td><b>Measure.</b> Your call how: hearth from your normal use, Bonsai 2.5 27B on this Mac, or a 9B on a service. Getting the 9B back is a 6 GB download, so I'll ask first.</td><td>1–2 h of model time</td><td><span class="tag no">Your call</span></td></tr>
+<tr><td>7</td><td><b>Set the defaults</b> for the three A/B options from step 6. Each goes on only if it passes as many tasks, has no more false "done"s, and makes fewer tool calls.</td><td>15 min</td><td><span class="tag no">After 6</span></td></tr>
+<tr><td>8</td><td><b>Ship:</b> turn the 3 work saves into real commits, run every check, push to main, sync the main folder, rebuild the app, remove the worktree.</td><td>45 min</td><td><span class="tag no">On your word</span></td></tr>
+<tr><td>9</td><td><b>hearth's own agent:</b> the same output fixes as a factory PR (failing lines first, the header, the looks nudge). Nothing live without your okay.</td><td>2–3 h</td><td><span class="tag no">After 8</span></td></tr>
+<tr><td></td><td><b>Total</b>, without the model time in step 6</td><td><b>about 5½–6½ h</b></td><td></td></tr>
+</table>
+
+<h2>Things to watch</h2>
+<ul>
+<li>Shell looks still run as typed (your pick), so that 42% falls only if the model follows its instructions and the nudge.</li>
+<li>The default test model is small, so the done check now fires in more existing tests; expect a few more like step 1.</li>
+<li>hearth keeps the top of its prompt fixed between steps: everything new goes at the end of results. Keep it that way.</li>
+<li>The status lines and the nudge add a little text to results; step 5 measures how much.</li>
+<li>No practice runs by hand on Poseidon (they reload the shared model).</li>
+</ul>
+
+<h2>What the numbers do and do not show</h2>
+<p>The measured problems (call volume, shell looks, re-reads, failures cut from output) are real and counted from your conversations. The fixes are tested to do what they say, one piece at a time. What isn't known yet is whether a real model makes fewer calls and fewer false "done"s with them. Shell looks still run as typed, so that number only drops if the model follows the instructions and the nudge.</p>
+
+<h2>Switches (to try or to turn off)</h2>
+<table>
+<tr><td class="k"><code>AGENTIC_HARNESS=old</code></td><td>All of this round off at once (the "before" side of a comparison).</td></tr>
+<tr><td class="k"><code>AGENTIC_DONE_CHECK</code></td><td>on / off / auto (off is ignored for small models).</td></tr>
+<tr><td class="k"><code>AGENTIC_STATUS</code>, <code>AGENTIC_LOOKS_NUDGE</code></td><td>The status lines and the looks nudge.</td></tr>
+<tr><td class="k"><code>AGENTIC_SMALL_RESULTS=off</code>, <code>AGENTIC_TOOLS_BY_SIZE=off</code></td><td>Results as before; every tool for small models.</td></tr>
+<tr><td class="k"><code>AGENTIC_PROMPT_PROFILE=small</code>, <code>AGENTIC_DONE_TOOL=on</code>, <code>AGENTIC_EDIT_FORMAT=lines</code></td><td>The three A/B options, off by default.</td></tr>
+</table>
+
+
+<p class="paths">README (the build plan, step by step): ~/worktrees/small-results/docs/private/small-harness/README.md · copy: ~/Desktop/agentic-coder-small-model-harness-README-2026-12-15.md<br>
+Helper scripts: ~/worktrees/small-results/docs/private/small-harness/ (make-tasks.mjs, calls.py)<br>
+Branch small-model-harness · ~/worktrees/small-results (commits 4c5a553, ae78dcd, 6a8ba90 on a56bfcf)<br>
+New: terminal/src/agent/agent-harness.mjs, terminal/src/agent/model-size.mjs, terminal/test/small-harness.test.mjs, models/evals/tools/harness-ab.mjs, models/evals/bench/tasks/41–45<br>
+Changed: agent.mjs, agent-step.mjs, agent-work.mjs, agent-room.mjs, agent-model.mjs, abilities.mjs, tools.mjs, tools-args.mjs, prompt.mjs, agents-run.mjs, agents-driver.mjs, tools/run.mjs, headless.mjs, cli.jsx, app-agent.mjs, env.mjs, bench/run.mjs, pick-tasks.mjs, battle/run-one.mjs, tests agent/cases<br>
+The review: ~/Desktop/agentic-coder-hearth-small-model-harness-review-2026-12-15.html</p>
+</div>
+</body>
+</html>

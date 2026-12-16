@@ -37,6 +37,7 @@ export const COMMANDS = [
   { name: 'start', desc: "Load the model (ctrl+t too): it takes the Mac's memory until /stop or you quit" },
   { name: 'stop', desc: 'Unload the model and give its memory back to the Mac (ctrl+t too); /start loads it again' },
   { name: 'subagents', desc: 'Sub agents on or off: /subagents on | off flips the switch (the pill beside the mode); alone it opens /profiles on its AIs group, the helper models one per job; /subagents <model> runs the helpers the Agent tool starts on that model', arg: '[on|off|model]' },
+  { name: 'alone', desc: 'Working alone on hearth in Bypass: the model answers its own questions and goes on (fast, no waiting). Off: every question comes to you, even in Bypass. /alone on | off flips it', arg: '[on|off]', picker: true },
   // On the Claude API only (8 Oct 2026): the month's dollars, today, and the limits each minute (no "left" since 19 Nov 2026).
   { name: 'usage', desc: 'What the Claude API has cost: this month, today’s dollars, the prompt cache, and the limits each minute (s types the Console’s figure, k an Admin key)' },
   // /key (19 Nov 2026): several Claude API keys by name; the window's account box runs it too.
@@ -83,6 +84,7 @@ export const SETTINGS = [
     { name: 'helpers', label: 'Helpers', note: 'what comes along with each request' },
     // The sub agents switch (4 Dec 2026): enter flips it (run), as the pill beside the mode in the window does.
     { name: 'subagents', label: 'Sub agents', note: 'searches handed to helpers on smaller models', run: '/subagents toggle' },
+    { name: 'alone', label: 'Working alone', note: 'in Bypass on hearth, answers its own questions; off: every question comes to you', run: '/alone toggle' },
     { name: 'hooks', label: 'Hooks', note: "the app's checks, while the model decides" },
     { name: 'rules', label: 'Rules', note: 'what the model reads at every start' },
     { name: 'instructions', label: 'Instructions', note: 'instructions and prompt files, in the browser' },
