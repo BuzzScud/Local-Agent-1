@@ -99,6 +99,9 @@ export function hearthModelsOf(ids = []) {
 }
 // A name with its server (hearth@poseidon-seats, the door's modelRef) keeps the server (21 Nov 2026, the hearth fit audit:
 // Connect gave back plain "hearth", so a run named for one server went wherever the door sent it).
+// The same model under another spelling (15 Dec 2026, the "update memory" 404 on arie 1.1): the window's "arie 1.1", the door's
+// "arie-1.1" and the file's qwen4:35b-a3b are one model. By its folded name, else by the name the screen gives it (SHOWN_NAMES).
+const sameModel = (a, b) => foldHearth(a) === foldHearth(b) || (shownName(a) !== a && shownName(a) === shownName(b));
 export function pickHearthModel(ids = [], preferred = '') {
   const agents = hearthModelsOf(ids);
   const asked = String(preferred ?? '').trim();
@@ -108,7 +111,10 @@ export function pickHearthModel(ids = [], preferred = '') {
   if (want) {
     const mapped = agents.find((id) => foldHearth(id) === foldHearth(want) || hearthAgentOf(id) === hearthAgentOf(want));
     if (mapped) return `${mapped}${server}`;
-    if (ids.includes(want)) return `${want}${server}`;
+    // Listed under another spelling (the door's "arie-1.1" for the window's "arie 1.1"): the door's own. Until then it fell
+    // through to hearth's 27b, or to whatever the list had first.
+    const same = ids.find((id) => sameModel(id, want));
+    if (same) return `${same}${server}`;
   }
   return agents.find((id) => hearthAgentOf(id)?.ask === HEARTH_MODEL) || agents[0] || pickRemoteModel(ids);
 }
@@ -141,10 +147,32 @@ export const HEARTH_BTW_CTX = 32_768;
 export const HEARTH_HELPERS = { general: 'worker', explore: 'helpers', lookup: 'lookup' };
 // A model as the door is asked for it: a size becomes its list (only the sizes this door has, and hearth's own name), any
 // other name stays as it is. sizes: the sizes the door listed (ep.hearthSizes).
-export function hearthList(model, sizes = HEARTH_SIZES) {
+// ids: every name the door listed for this key at Connect (ep.hearthIds). With them, a name the key can't use is left out of
+// the list, and when none is left the call goes to own, the conversation's own model (15 Dec 2026, the owner's "update memory"
+// on arie 1.1: the memory save, a side job, asked for hearth's 27b, and a key made for arie and the small models answered
+// 404 "This key is for arie 1.1 and hearth's small models" after every answer). A name with its server (hearth@poseidon)
+// counts by its name; arie 1.1's spellings count as one (sameModel).
+const onKey = (name, ids) => { const base = String(name).replace(/@[^@]*$/, ''); return ids.some((id) => sameModel(id, base)); };
+export function hearthList(model, sizes = HEARTH_SIZES, { ids = [], own = null } = {}) {
   const order = HEARTH_ORDER[String(model ?? '').toLowerCase()];
-  if (!order) return model;
-  return order.filter((n) => n === HEARTH_MODEL || sizes.includes(n)).join(',');
+  const asked = order ? order.filter((n) => n === HEARTH_MODEL || sizes.includes(n)) : null;
+  if (!ids?.length) return asked ? asked.join(',') : model;
+  const names = asked ?? String(model ?? '').split(',').map((n) => n.trim()).filter(Boolean);
+  if (!names.length) return model;
+  const ok = names.filter((n) => onKey(n, ids));
+  if (ok.length) return !asked && ok.length === names.length ? model : ok.join(',');
+  return own || (asked ? asked.join(',') : model);
+}
+// The door's 404 for a name its key doesn't cover, in plain words (the owner saw "remote model server … 404: {"error":"This key
+// is for …"}" after every answer): what was asked, what the key can use (the door's own "Ask for …" list), and where to change it.
+// null: any other 404.
+export function keyListRefusal(status, text, asked) {
+  if (status !== 404) return null;
+  let words = '';
+  try { const j = JSON.parse(text); words = String((typeof j?.error === 'string' ? j.error : j?.error?.message) ?? ''); } catch { words = String(text ?? ''); }
+  if (!/^This key is for /.test(words.trim())) return null;
+  const can = /Ask for (.+?)\.?\s*$/.exec(words.trim())?.[1] ?? '';
+  return `this key can't use ${String(asked ?? '').split(',').join(' or ')}${can ? `; it can use ${can}` : ''} · /remote changes the key`;
 }
 // What hearth's 27b does: thinks and uses tools. An older door said "completion" only, for every model.
 // hearth's levels (its door takes off, low, medium and high; its High is the model's xhigh), by the connection, not the
@@ -582,6 +610,8 @@ export async function probe({ url, kind = 'llama', key = null, model = '', numCt
       if (!r.ok || !Array.isArray(r.body?.data)) return fail(`the address answered ${r.status} to /v1/models: is it an OpenAI-compatible server? (with a path like /api/v1 when it has one)`);
       steps.push({ ok: true, text: `reached in ${out.ms} ms${key ? ' · the key was accepted' : ''}` });
       out.models = r.body.data.map((m) => m.id).filter(Boolean);
+      // Every name this key may ask for, as the door listed it (hearthList keeps a side job's list to these).
+      out.listed = [...out.models];
       out.modelRows = r.body.data.filter((m) => m?.id);
       const named = String(model ?? '').trim();
       if (hearth) {
@@ -874,7 +904,7 @@ export async function connectRemote(r, { signal, ssh = 'ssh', key = undefined, s
     const free = !price && (Boolean(o) || r.kind === 'llama' || isPrivateHost(parseAddress(r.address ?? '')?.host ?? ''));
     // OPEN_KEEP: the service keeps the model while the window is open (it asks again before that runs
     // out, and lets it go as it closes), not Ollama's 5 idle minutes (the user's pick, 2 Oct 2026).
-    setEndpoint(url, { remote: true, kind: r.kind, key: secret, model: info.model ?? 'coding', label: remoteLabel(r), price, free, ...(o ? { ollama: true, numCtx, thinks: o.thinking, tools: o.tools, family: o.family, keepAlive: OPEN_KEEP } : {}), ...(hearth ? { hearth: true, hearthSizes: hearthSizes ?? [], hearthWindow } : {}) });
+    setEndpoint(url, { remote: true, kind: r.kind, key: secret, model: info.model ?? 'coding', label: remoteLabel(r), price, free, ...(o ? { ollama: true, numCtx, thinks: o.thinking, tools: o.tools, family: o.family, keepAlive: OPEN_KEEP } : {}), ...(hearth ? { hearth: true, hearthSizes: hearthSizes ?? [], hearthIds: info.listed ?? [], hearthWindow } : {}) });
     return {
       // vision: it can take a picture (a llama.cpp server says so; OpenAI-compatible and Claude: yes)
       url, ctx, numCtx, slots: r.kind === 'llama' ? info.slots : 1, model, info, tunnel, vision: info.vision !== false, hearth,

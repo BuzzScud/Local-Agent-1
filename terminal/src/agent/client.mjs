@@ -10,7 +10,7 @@
 // timed out.", before the first word or mid-reply); a busy service or a long conversation
 // read again takes longer, so the model's requests turn that off (timeout: false). Esc
 // still stops them (signal).
-import { thinkingKwargs, thinkingLevel, endpointOf, authHeaders, isOutOfMemory, hearthList, refusalOf } from '../../../models/index.mjs';
+import { thinkingKwargs, thinkingLevel, endpointOf, authHeaders, isOutOfMemory, hearthList, keyListRefusal, refusalOf } from '../../../models/index.mjs';
 import { streamClaude } from './claude.mjs';
 import { openAIMessages, ollamaMessages } from './images.mjs';
 import { splitThink } from './think-tags.mjs';
@@ -439,7 +439,8 @@ async function* streamOllama({ url, ep, side = false, subagents, messages, tools
   if (extra?.stop) options.stop = extra.stop;
   const body = {
     // hearth: a size goes as its list, first choice first, and the door gives the request whichever is free.
-    model: ep.hearth ? hearthList(ep.model, ep.hearthSizes ?? []) : ep.model, messages: ollamaMessages(messages), stream: true, options,
+    // Only names its key lists (ep.hearthIds); none left, the conversation's own model takes the job.
+    model: ep.hearth ? hearthList(ep.model, ep.hearthSizes ?? [], { ids: ep.hearthIds ?? [], own: endpointOf(url)?.model }) : ep.model, messages: ollamaMessages(messages), stream: true, options,
     // How long the service keeps it loaded after this request (connectRemote: the main model for
     // as long as the window is open; a helper half an hour). Ollama's own is 5 minutes. hearth's door keeps its own.
     ...(ep.keepAlive !== undefined && !ep.hearth ? { keep_alive: ep.keepAlive } : {}),
@@ -460,6 +461,8 @@ async function* streamOllama({ url, ep, side = false, subagents, messages, tools
     if (field) { refused.set(k, new Set([...(refused.get(k) ?? []), field])); drop(); continue; }
     if (isOutOfMemory(text)) throw roomError(ep, res.status);
     if (res.status === 401 || res.status === 403) throw refusedError(ep, url, res.status, text);
+    const notOnKey = ep.hearth ? keyListRefusal(res.status, text, body.model) : null;
+    if (notOnKey) throw serverError(notOnKey, res.status, res);
     throw serverError(`remote model server (${ep.label ?? url}) ${res.status}: ${text.slice(0, 300)}`, res.status, res);
   }
   // hearth's door says which model answered and on which server (a size goes as a list, and the door takes the first
