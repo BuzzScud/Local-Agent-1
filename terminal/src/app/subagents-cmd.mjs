@@ -18,7 +18,7 @@ export async function useHelperModel(self, model) {
       return false;
     }
   }
-  if (model === self.agent?.modelName?.()) { say(`${model} is the conversation's own model: helpers on it change nothing. Pick a smaller one, such as bonsai-2:4b.`, 'warn'); return false; }
+  if (model === self.agent?.modelName?.()) { say(`${model} is the conversation's own model: helpers on it change nothing. Pick a smaller one, such as bonsai-2:9b.`, 'warn'); return false; }
   const data = readProfiles(self.settings);
   const server = data.profiles[data.uses['ai:main']]?.server ?? serverOf(self.settings?.remote);
   const r = helpersTo(data, model, server);

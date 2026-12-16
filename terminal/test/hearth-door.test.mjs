@@ -63,7 +63,7 @@ test('a size asks the door for the 9b, then the conversation\'s own model; never
   expect(hearthList('hearth')).toBe('hearth');
   expect(hearthList('bonsai-2:27b@poseidon')).toBe('bonsai-2:27b@poseidon');
   // worker and lookup (22 Nov 2026): hearth 3.0's helpers, the 9b for a change with its tests, the 2b for one thing looked up.
-  expect(HEARTH_JOBS).toEqual({ side: 'hearth-4b', btw: 'hearth-4b', review: 'hearth-9b', helpers: 'hearth-4b', worker: 'hearth-9b', lookup: 'hearth-4b' }); // no 2b (16 Dec 2026)
+  expect(HEARTH_JOBS).toEqual({ side: 'hearth-9b', btw: 'hearth-9b', review: 'hearth-9b', helpers: 'hearth-9b', worker: 'hearth-9b', lookup: 'hearth-9b' }); // no 2b, no 4b (16 Dec 2026)
 });
 
 test('on the door as it is: hearth thinks and takes tools whatever it says, works in 64k, and takes one call at a time', async () => {
@@ -119,14 +119,14 @@ test('on the door with sizes: side jobs and helpers go to their size with the si
     // Which size does which job (the owner's picks), as the agent asks for it.
     const me = { url: c.url, isHelper: false, router: null, helperJobs: {}, subagents: true, conversation: 'c1' };
     for (const k of ['hearthUse', 'onHearth', 'helperUse', 'btwUse', 'sideUse', 'profileUse']) me[k] = Agent.prototype[k].bind(me);
-    expect([me.sideUse()?.model, me.btwUse()?.model, me.helperUse('review')?.model, me.hearthUse('helpers')?.model, me.helperUse('pictures')]).toEqual(['hearth-4b', 'hearth-4b', 'hearth-9b', 'hearth-4b', undefined]); // no 2b (16 Dec 2026)
+    expect([me.sideUse()?.model, me.btwUse()?.model, me.helperUse('review')?.model, me.hearthUse('helpers')?.model, me.helperUse('pictures')]).toEqual(['hearth-9b', 'hearth-9b', 'hearth-9b', 'hearth-9b', undefined]); // no 2b, no 4b (16 Dec 2026)
     // A question handed to a helper first goes to the explore helper's size, with no profiles and with profiles that give
     // the job nothing of its own (22 Nov 2026: it asked the profiles alone, so on hearth it never ran).
     me.firstHelperUse = Agent.prototype.firstHelperUse.bind(me);
     me.modelName = () => 'hearth';
-    expect(me.firstHelperUse()?.model).toBe('hearth-4b');
+    expect(me.firstHelperUse()?.model).toBe('hearth-9b');
     me.router = { active: () => true, helper: () => undefined };
-    expect(me.firstHelperUse()?.model).toBe('hearth-4b');
+    expect(me.firstHelperUse()?.model).toBe('hearth-9b');
     me.router = null;
     // Held on one server (hearth@poseidon-seats), every job is on that model: no search is handed to a helper first.
     const held = { ...me, url: c.url, modelName: () => 'hearth', isHelper: false, helpersElsewhere: () => true, router: null };
@@ -136,7 +136,7 @@ test('on the door with sizes: side jobs and helpers go to their size with the si
     // A profile that sends side jobs elsewhere is left aside on hearth; one on hearth itself is kept.
     me.router = { active: () => true, helper: () => undefined };
     me.profileUse = () => ({ url: 'http://127.0.0.1:9/elsewhere', model: 'bonsai-2:9b' });
-    expect(me.helperUse('side').model).toBe('hearth-4b');
+    expect(me.helperUse('side').model).toBe('hearth-9b');
     me.profileUse = () => ({ url: c.url, model: 'hearth-9b' });
     expect(me.helperUse('side').model).toBe('hearth-9b');
     me.router = null;

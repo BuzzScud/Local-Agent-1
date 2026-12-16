@@ -47,8 +47,8 @@ test('on hearth: one call, a side job, to the 4b else the 9b (16 Dec 2026: never
   expect(r).toMatchObject({ text: 'I am running the tests.', who: "hearth's 4b" });
   expect(d.seen).toHaveLength(1);
   const [{ body, job }] = d.seen;
-  expect(body.model).toBe(HEARTH_BTW);
-  expect(HEARTH_BTW).toBe('hearth-4b,hearth-9b');
+  expect(body.model).toBe(`${HEARTH_BTW},hearth`); // the 9b, else the conversation's own model (16 Dec 2026: the 4b is gone)
+  expect(HEARTH_BTW).toBe('hearth-9b');
   expect(job).toBe('side');
   expect(body.think).toBe(false);
   expect(body.options.num_ctx).toBe(HEARTH_BTW_CTX);

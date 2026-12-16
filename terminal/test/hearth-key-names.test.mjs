@@ -106,7 +106,7 @@ test('"update memory" on arie 1.1 with a key for arie and the small models: the 
     expect(ep.model).toBe('arie-1.1');
     expect(ep.hearthIds).toEqual(['arie-1.1', 'hearth-4b']);
     const me = sideOf(c.url);
-    expect(me.sideUse()?.model).toBe('hearth-4b');
+    expect(me.sideUse()?.model).toBe('hearth-9b'); // the 4b is gone (16 Dec 2026); this key lists no 9b, so the save goes on the conversation's own model (below)
     const home = mkdtempSync(join(tmpdir(), 'agentic-keynames-'));
     const repo = join(home, 'work', 'repo');
     mkdirSync(join(repo, '.git'), { recursive: true });

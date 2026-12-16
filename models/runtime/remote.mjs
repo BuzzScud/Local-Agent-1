@@ -141,15 +141,18 @@ export const HEARTH_ORDER = {
 // windows the 9b and the 4b were never asked once. The second opinion stays on the 9b and the summaries on the 2b.
 // 16 Dec 2026 (the to-do's #5, the owner: "tidy the leftovers"): no job names the 2b, gone from hearth since 10 Dec; the
 // small ones on the 4b. Each size's list is the 9b, then the conversation's own model (HEARTH_ORDER, hearthList).
-export const HEARTH_JOBS = { side: 'hearth-4b', btw: 'hearth-4b', review: 'hearth-9b', helpers: 'hearth-4b', worker: 'hearth-9b', lookup: 'hearth-4b' };
+// 16 Dec 2026 (the owner: "i want to remove the 4b and just use the 9b instead, in its place"): the 4b is gone from hearth; every job
+// names the 9b. hearth-4b stays in HEARTH_SIZES and HEARTH_ORDER only so an older door's list still reads.
+export const HEARTH_JOBS = { side: 'hearth-9b', btw: 'hearth-9b', review: 'hearth-9b', helpers: 'hearth-9b', worker: 'hearth-9b', lookup: 'hearth-9b' };
 // /btw on hearth (13 Dec 2026, the owner: "Bonsai 2 4b" for side questions, "add it to posidean too, as seats"): the one job
 // that may leave hearth 3.0. Poseidon runs bonsai-2:4b in 2 seats of 32,768 for it, and the door is asked for this list, first
 // choice first: the 4b, else (both seats busy, or the 4b gone) hearth's own 27b. As a list it passes hearthList untouched, so
 // HEARTH_ORDER keeps every other job on hearth 3.0. Measured that day on the live door, a 3,157-token side question: first word
 // 0.9-5.7 s, whole answer 3-8 s on the 4b; the 27b, asked the old way, first tried a 2b that was gone for 8 s and asked again.
-// 16 Dec 2026: then the 9b, never the 27b (the conversation's own model is added after them, hearthList).
-export const HEARTH_BTW = 'hearth-4b,hearth-9b';
-// The window /btw's call names on hearth: the 4b's seats hold 32,768 each.
+// 16 Dec 2026: then the 9b, never the 27b (the conversation's own model is added after them, hearthList). Later that day the 4b
+// left hearth (the owner: "remove the 4b and just use the 9b instead, in its place"): the 9b alone, 6 seats on Poseidon.
+export const HEARTH_BTW = 'hearth-9b';
+// The window /btw's call names on hearth: the 9b's seats hold 32,768 each.
 export const HEARTH_BTW_CTX = 32_768;
 // The job of each kind of helper the Agent tool starts on hearth (agent.mjs runHelper): general → the 9b, explore → the
 // 4b, lookup → the 2b. Each goes to the door as hearth 3.0 alone (HEARTH_ORDER, since 11 Dec 2026).
