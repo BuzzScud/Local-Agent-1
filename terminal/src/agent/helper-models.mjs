@@ -54,8 +54,17 @@ export async function describePictures({ url, use, images, question = '', signal
     { role: 'system', content: 'You describe pictures for a coding assistant that cannot see them. Be exact and complete: every piece of text you can read (word for word), the layout, any error message, and anything that looks broken or out of place. No guesses about what you cannot see.' },
     { role: 'user', content: `${question ? `The user's message with ${images.length === 1 ? 'this picture' : 'these pictures'}: "${question.slice(0, 600)}"\n\n` : ''}Describe ${images.length === 1 ? 'the picture' : 'each picture in turn'}.`, images },
   ];
-  return helperText({ url, use, messages: ask, maxTokens: 700, signal });
+  // At most PICTURE_SECS (16 Dec 2026: a helper that never answered held the message on "looks at the picture
+  // first…" for good). Past it, the message goes on with a line saying a picture was attached (agent-start.mjs).
+  const limit = AbortSignal.timeout(PICTURE_SECS * 1000);
+  try {
+    return await helperText({ url, use, messages: ask, maxTokens: 700, signal: signal ? AbortSignal.any([signal, limit]) : limit });
+  } catch (e) {
+    if (limit.aborted && !signal?.aborted) throw new Error(`no answer in ${PICTURE_SECS} s`);
+    throw e;
+  }
 }
+export const PICTURE_SECS = Number(process.env.AGENTIC_PICTURE_SECS) || 90;
 
 // The words a description goes into the message as.
 export const describedNote = (images, model, text) => `(The user attached ${images.length === 1 ? 'a picture' : `${images.length} pictures`} (${images.map((i) => i.path).join(', ')}). You cannot see ${images.length === 1 ? 'it' : 'them'}; ${model}, which can, describes ${images.length === 1 ? 'it' : 'them'}:\n${text})`;

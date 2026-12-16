@@ -26,11 +26,19 @@ export class WorkPart {
     this.busy = true;
     const started = Date.now();
     const turnStart = this.messages.length;
-    ({ text, images } = await this.picturesFirst(text, images, signal));
-    this.messages.push({ role: 'user', content: text, ...(images?.length ? { images } : {}) });
-    if (images?.length) ledgerOf(this).add(images.length * IMAGE_TOKENS);
-    if (this.happened) this.happened.message = this.messages.at(-1);
+    // The message goes in and the turn starts before a helper looks at its pictures (16 Dec 2026: the look came
+    // first, so the window showed no spinner or timer while it waited, and looked frozen). Its words replace it after.
+    const asked = this.messages.push({ role: 'user', content: text, ...(images?.length ? { images } : {}) }) - 1;
     this.emit('turn-start', { started });
+    // The words a helper wrote about the pictures go to the model only: the request is sorted on the user's own words
+    // (16 Dec 2026: "what is this?" with a screenshot whose description named hearth, a pull request and a page was
+    // taken as a request for the hearth MCP server and for a page, and the answer was sent back twice to do neither).
+    const own = text;
+    let seen;
+    ({ text: seen, images } = await this.picturesFirst(text, images, signal));
+    this.messages[asked] = { role: 'user', content: seen, ...(images?.length ? { images } : {}) };
+    if (images?.length) ledgerOf(this).add(images.length * IMAGE_TOKENS);
+    if (this.happened) this.happened.message = this.messages[asked];
     // The model decides (way.mjs): no word rules pick a path for it, not even for a greeting.
     // Only the loop below runs.
     // The small-model pack (small-pack.mjs) runs only when the app decides; the loop below is every model's.
@@ -128,7 +136,7 @@ export class WorkPart {
       // From the home folder, the folder the request names (offerProject): look-first, real-files and did-you-mean use it.
       workFolder: isHomeFolder(this.cwd, this.home) ? this.namedFolder ?? null : null,
       // The request's words steer which lines of a long file a Read shows first.
-      request: typeof request?.content === 'string' ? request.content : '',
+      request: request === this.messages[asked] ? own : typeof request?.content === 'string' ? request.content : '',
       requestMsg: request,
       task: this.task ?? null,
       // The request (and a question and answer before it): kept word for word when the conversation is summarized.
