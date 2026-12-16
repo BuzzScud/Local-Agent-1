@@ -2995,35 +2995,3 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
   (window/bridge.mjs `feed`, attached in app-agent.mjs; `{ t: 'feed', e }`), and its page keeps the newest 2,000
   (`S.feed`): the page still draws from the screen's state; drawing it from the feed is the next step. `--loop-events`
   is unchanged. `terminal/test/feed.test.mjs` fails for an event the agent emits that the feed does not list.
-
-## Small models on any server (15 Dec 2026)
-
-- **What and why.** The small-model review of 15 Dec 2026 (`docs/reports/agentic-coder-hearth-small-model-harness-review-2026-12-15.html`)
-  measured 150 saved sessions (15 Nov–15 Dec): 7,416 tool calls, a median of 9 and a p90 of 57 a request; 42% of Bash
-  calls were looks (cat, grep, ls, sed -n; 50% on hearth's 27b) and 31% of Reads reopened a file with no edit between.
-  The owner picked the full set (A · Full). Every piece switches on by the **model's size**, never by the server's kind
-  (`terminal/src/agent/model-size.mjs`, `abilities.mjs sizeAbilitiesOf`, `doneCheckOf`), so the same model gets the same
-  help on this Mac, a service or hearth. `terminal/test/small-harness.test.mjs` runs every kind.
-- **On by default:** failing lines first and passing tests folded, on every model (`tools/run.mjs failuresFirst`); a
-  header only on failed or long command output (`tools.mjs bashHead`); "where things stand" lines, a looks nudge after 8
-  looks and a run tally (`agent-harness.mjs`, from `agent-step.mjs runTool`; small models and hearth, the nudge on all
-  but Claude); the **done check stays on lean** for small models and hearth (`agent.mjs hook`, `DONE_HOOKS`); 7 of the
-  least-used tools off for small models (`SMALL_TOOLS_OFF`); 10% of the window for a result at 32k or less
-  (`maxResultChars`); an earlier tidy (0.7) on this Mac only (`agent-room.mjs earlyTidy`); a "call to copy" line after a
-  bad tool call (`badCallShape`); /agents counts only a syntax error as a wrong-reason red and needs a real run to verify.
-- **Off until measured:** short instructions (`AGENTIC_PROMPT_PROFILE=small`), a Done tool (`AGENTIC_DONE_TOOL=on`),
-  edits by line number (`AGENTIC_EDIT_FORMAT=lines`). `AGENTIC_HARNESS=old` turns every piece off at once.
-- **Shell looks run as typed** (the owner's pick): no prompt, no refusal, no swap; only the instructions and the nudge
-  steer them.
-- **Numbers kept:** each headless run's results carry `harness` (looks, re-reads, nudges, false "done"s);
-  `models/evals/tools/harness-ab.mjs` runs the same tasks old against new (eval set `harness`, tasks 41–45), and the
-  rule written before any run is: the new side holds when it passes at least as many tasks, has no more false "done"s
-  and makes fewer tool calls.
-- **Departures from the review** (told to the owner): the command header only on failed or long output (on every result
-  it broke exact-output tests); the earlier tidy on this Mac only (a rewrite of old messages is a full re-read on a
-  shared server); 10% result room, not 8%, so a 200-line read still fits; a wrong-reason red is a syntax error only
-  ("cannot import name" is the normal first red of test-first work); the stricter repair is the call-to-copy line, not
-  JSON-schema decoding.
-- **Keep:** hearth holds the top of its prompt, so everything new goes at the **end** of results, never into the
-  instructions mid-conversation. `DEFAULT_MODEL` is small, so a test about what lean takes away needs a big stand-in
-  model (`lean.test.mjs`, `cases.test.mjs`).

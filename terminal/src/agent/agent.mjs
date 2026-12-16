@@ -57,10 +57,7 @@ import { AnswerPart } from './agent-answer.mjs';
 import { NotesPart } from './agent-notes.mjs';
 import { StartPart } from './agent-start.mjs';
 import { SmallPackPart } from './small-pack.mjs';
-import { HarnessPart } from './agent-harness.mjs';
-import { abilitiesOf, canOf, sizeAbilitiesOf, doneCheckOf } from './abilities.mjs';
-import { smallResultsOn, harnessOld, editByLines, EDIT_LINES_NOTE } from './tools.mjs';
-import { SMALL_WINDOW, DONE_HOOKS, SMALL_TOOLS_OFF, DONE_TOOL_DEF } from './agent-harness.mjs';
+import { abilitiesOf, canOf } from './abilities.mjs';
 
 // Where the cleanup starts on hearth's API (cleanCap): its window (HEARTH_CTX: 65,536 from 7 Dec 2026, 131,072 again from
 // 12 Dec; 102,400 here before 7 Dec). 45,056 for one evening (the window less a whole reply of 16,384 and the door's reply room of 4,096).
@@ -88,7 +85,7 @@ export class Agent extends EventEmitter {
   get tokPer() { return this.ledger.per; }
   tok(s) { return this.ledger.tok(s); }
   // What this conversation's server can do and needs (abilities.mjs): the core asks this, never which server it is.
-  can() { const ep = endpointOf(this.url); return { ...abilitiesOf(ep), ...sizeAbilitiesOf(this.model, ep) }; }
+  can() { return abilitiesOf(endpointOf(this.url)); }
   // A reply's own count of what it was sent: chars sent ÷ prompt tokens, blended with what was known (half and half), only
   // for a request big enough to say (2,000 tokens) and within reason (a server that counts only the part it had not cached
   // would say too few tokens; past TOK_PER_MAX that is what it is, and nothing is learnt).
@@ -112,7 +109,7 @@ export class Agent extends EventEmitter {
   // rewarm: puts the saved reading of the instructions back in the model's
   // memory (the app and `coding -p` pass it), so a conversation that starts
   // over from its notes does not read the instructions again.
-  constructor({ url, model, cwd, system, thinking = true, effort, ctx = 32768, mode = 'ask', ask, waitForServer, verify = true, flows = true, maxTries = 8, testTimeoutMs = 120_000, checkIns = CHECK_INS, confirmPlan = true, slots, trimAt = TRIM_AT, fullAt = FULL, maxSteps = MAX_STEPS, bash = null, whenFull = process.env.AGENTIC_WHEN_FULL === 'trim' ? 'trim' : 'notes', rewarm, memory = null, ranker = null, helpers = null, embedder = null, indexDir, search = null, reranker = null, permissions = null, rewind = null, design, thinkBudgetSecs = budgetFromEnv(), way = 'app', hooks = null, web = null, subagents = true, home = homedir(), openPage = null, pageAsk = false, instructions = null, keepProgress = false, testsFirst = true, mcp = null, userHooks = null, steering = null, waiting = null, doneCheck, lean = false }) {
+  constructor({ url, model, cwd, system, thinking = true, effort, ctx = 32768, mode = 'ask', ask, waitForServer, verify = true, flows = true, maxTries = 8, testTimeoutMs = 120_000, checkIns = CHECK_INS, confirmPlan = true, slots, trimAt = TRIM_AT, fullAt = FULL, maxSteps = MAX_STEPS, bash = null, whenFull = process.env.AGENTIC_WHEN_FULL === 'trim' ? 'trim' : 'notes', rewarm, memory = null, ranker = null, helpers = null, embedder = null, indexDir, search = null, reranker = null, permissions = null, rewind = null, design, thinkBudgetSecs = budgetFromEnv(), way = 'app', hooks = null, web = null, subagents = true, home = homedir(), openPage = null, pageAsk = false, instructions = null, keepProgress = false, testsFirst = true, mcp = null, userHooks = null, steering = null, waiting = null, lean = false }) {
     super();
     // Who decides (way.mjs): 'app' as before, or 'model'; and the app's checks switched on as
     // hooks for when the model decides (on App they all run, as they always have).
@@ -120,8 +117,6 @@ export class Agent extends EventEmitter {
     // for a Claude model, off for any other, looked at again at each message (leanNow). wayChosen: /effort's
     // Who decides, which comes back when lean goes off.
     this.leanAuto = lean === LEAN_AUTO;
-    // The done check (abilities.mjs doneCheckOf): settings.json "doneCheck", on | off | auto.
-    this.doneCheckSetting = doneCheck;
     this.lean = this.leanAuto ? leanForModel(model) : Boolean(lean);
     this.wayChosen = wayOf(way);
     this.way = this.lean ? 'model' : this.wayChosen;
@@ -323,19 +318,12 @@ export class Agent extends EventEmitter {
       ...(this.memory ? [] : ['Remember']),
       // The ones switched off for this model (its own settings: the hub's Bonsai tab).
       ...(this.model?.toolsOff ?? []),
-      // A small model's list by use (15 Dec 2026, the small-model harness review): over 294 saved conversations these seven
-      // were called 12 times in all (Map 6, CodeSearch 6, the rest never), and their definitions are a third of the list
-      // when the model decides. Left off for a small model on any server; a call to one still runs.
-      ...(this.smallToolsOff() ? SMALL_TOOLS_OFF : []),
     ]);
     const can = (t) => !off.has(t.function.name);
-    const list = [...(this.toolFilter ? all.filter((t) => this.toolFilter.has(t.function.name)) : all).filter(can), ...(this.doneToolOn() ? [{ type: 'function', function: DONE_TOOL_DEF }] : [])];
+    const list = (this.toolFilter ? all.filter((t) => this.toolFilter.has(t.function.name)) : all).filter(can);
     // On hearth, Write adds a big file in parts (tools-defs.mjs HEARTH_WRITE_DEF); every other service's list is as it was.
-    // Edits by line numbers (AGENTIC_EDIT_FORMAT=lines, tools.mjs byLines): Edit says how, and takes the two numbers.
-    const lined = editByLines() ? list.map((t) => (t.function.name === 'Edit' ? { type: 'function', function: { ...t.function, description: `${t.function.description}${EDIT_LINES_NOTE}`, parameters: { ...t.function.parameters, properties: { ...t.function.parameters.properties, from_line: { type: 'integer', description: 'The first line to replace, as Read numbers it' }, to_line: { type: 'integer', description: 'The last line to replace' } } } } } : t)) : list;
-    return canOf(this).writesInParts ? lined.map((t) => (t.function.name === 'Write' ? { type: 'function', function: HEARTH_WRITE_DEF } : t)) : lined;
+    return canOf(this).writesInParts ? list.map((t) => (t.function.name === 'Write' ? { type: 'function', function: HEARTH_WRITE_DEF } : t)) : list;
   }
-  smallToolsOff() { return !this.isHelper && process.env.AGENTIC_TOOLS_BY_SIZE !== 'off' && !harnessOld() && Boolean(canOf(this).small); }
   // ---- Tools on demand (tool-groups.mjs) ----
   // "toolsOnDemand" (settings.json, set by the app): "auto", "on" or "off"; null (a test, a practice
   // run, a helper's own list) is off. Looked at each request, so a change counts at the next step.
@@ -442,15 +430,7 @@ export class Agent extends EventEmitter {
   }
   // Whether one of the app's checks runs (way.mjs HOOKS): always on App, when switched on on Model.
   // On the lean harness (way.mjs) none runs.
-  // The done check (15 Dec 2026, the owner's pick: "keep a done check on both hearth's 27b and on small models, even in a
-  // no app checks, like Cline mode"): the three checks that hold a "done" to what happened (tests after a change, an
-  // answer that says all passed when its last check failed, done with nothing changed) run on lean too, for every model
-  // doneCheckOf says so for, on whichever server.
-  hook(id) {
-    if (DONE_HOOKS.has(id) && this.doneCheckOn()) return true;
-    return this.lean ? false : OPT_IN_HOOKS.has(id) ? this.hooks.has(id) : this.way !== 'model' || this.hooks.has(id);
-  }
-  doneCheckOn() { return !this.isHelper && doneCheckOf(this.can(), this.doneCheckSetting); }
+  hook(id) { return this.lean ? false : OPT_IN_HOOKS.has(id) ? this.hooks.has(id) : this.way !== 'model' || this.hooks.has(id); }
   // /subagents (helper-models.mjs): the helper model for a job on an Ollama service, as
   // the endpoint override a call takes, or undefined (the job is off, its model is the
   // main one, or this is not an Ollama service). helperJobs is set by the app.
@@ -640,9 +620,7 @@ export class Agent extends EventEmitter {
 
   // A tool result's room: 15% of the context, at most RESULT_MAX characters. At a service's 262k
   // context one Read of a report page brought 142,000 characters (4 Oct 2026), and every step after was slow.
-  // A window of 32k or less (15 Dec 2026, the small-model harness review): 10%, so two or three results and the
-  // instructions stay well under the line where the cleanup starts; the whole output is still saved (SCRIPTS/out-N.txt).
-  get maxResultChars() { return Math.min(RESULT_MAX, Math.max(4000, Math.floor(this.ctx * (smallResultsOn() && this.ctx <= SMALL_WINDOW ? 0.1 : 0.15) * 3.6))); }
+  get maxResultChars() { return Math.min(RESULT_MAX, Math.max(4000, Math.floor(this.ctx * 0.15 * 3.6))); }
 
   // What the focused paths (src/flows) need from the agent.
   flowContext(signal) {
@@ -847,7 +825,7 @@ export class Agent extends EventEmitter {
 // The Agent's other methods are in the agent-*.mjs files beside this one, a part each (7 Oct 2026: this file
 // had grown to 5,221 lines, more than a model can read at once). They are put on Agent.prototype here, as
 // they were written (getters stay getters), so every this.x() and every test works as before.
-for (const part of [McpPart, MemoryPart, ReadPart, PagesPart, ChecksPart, RoomPart, StepPart, LostWritesPart, EditsPart, UndoPart, ModelPart, WorkPart, AnswerPart, NotesPart, StartPart, HelpersPart, SmallPackPart, HarnessPart]) {
+for (const part of [McpPart, MemoryPart, ReadPart, PagesPart, ChecksPart, RoomPart, StepPart, LostWritesPart, EditsPart, UndoPart, ModelPart, WorkPart, AnswerPart, NotesPart, StartPart, HelpersPart, SmallPackPart]) {
   for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part.prototype))) {
     if (name === 'constructor') continue;
     if (Object.hasOwn(Agent.prototype, name)) throw new Error(`Agent.${name} is in two places`);

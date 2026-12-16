@@ -12,17 +12,10 @@ import { replyTiming, keptOf } from './timing.mjs';
 import { AUTO, CALL_STOPS, CUT_MARK, DOOR_MARGIN, DOOR_PER, DOOR_PER_MIN, DOOR_REPLY, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, ROUTINE_THINK, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokFor } from './agent-said.mjs';
 import { canOf } from './abilities.mjs';
 import { ledgerOf } from './ledger.mjs';
-import { SMALL_WINDOW, EARLY_AT } from './agent-harness.mjs';
-import { smallResultsOn } from './tools.mjs';
 
 export class RoomPart {
   // How full a request may get before it tidies (agent-said.mjs LATE_AT): Trim at, or later.
-  get roomAt() { return this.earlyTidy() ? EARLY_AT : Math.max(this.trimAt, LATE_AT); }
-  // A small model in a small window (15 Dec 2026, the small-model harness review): it works worse long before the window
-  // is full, so its memory is tidied from EARLY_AT, the same way as later (on this Mac the notes first: a changed old message is read again
-  // slowly here, memory-copies.test.mjs). Only on this Mac: on a service or behind hearth's door every change to old text is a
-  // whole read on a shared server (no-rereads.test.mjs).
-  earlyTidy() { return !this.model?.remote && !this.lateTidy() && this.ctx <= SMALL_WINDOW && Boolean(this.can().small) && smallResultsOn(); }
+  get roomAt() { return Math.max(this.trimAt, LATE_AT); }
 
   // Between messages (agent-work.mjs, before the read-ahead): what tidying it needs, now, while you read; no
   // notes and no summary here (they cost a model call and start the conversation over).
@@ -200,7 +193,7 @@ export class RoomPart {
     }
     est -= freed;
     ledgerOf(this).free(freed);
-    if (freed) { this.count('trims'); this.changedOld = 'old tool output was trimmed'; this.emit('note', { text: `Trimmed old tool output to save memory (about ${freed.toLocaleString()} tokens${between ? ', between messages' : ''}).`, tone: 'dim' }); }
+    if (freed) { this.changedOld = 'old tool output was trimmed'; this.emit('note', { text: `Trimmed old tool output to save memory (about ${freed.toLocaleString()} tokens${between ? ', between messages' : ''}).`, tone: 'dim' }); }
     // hearth: what the copies and the trim could not free, the notes do.
     if (onHearth && est + room >= cap * at && notesFit() && await this.notesInPlace(signal)) return;
     if (!between && restartFits && est + room >= cap * this.fullAt) await this.compact(signal);
@@ -401,7 +394,6 @@ export class RoomPart {
     if (!this.restartFrom(summary, held)) return false;
     // The instructions are read from their saved state, not again from the start.
     try { await this.rewarm?.(signal); } catch (e) { if (signal?.aborted) throw e; }
-    this.count('notes');
     this.emit('compacted', { summary, inPlace: true, n: this.turn?.fulls ?? 1, secs: (Date.now() - t0) / 1000, freed: Math.max(0, before - this.ctxUsed) });
     return true;
   }
@@ -489,7 +481,6 @@ export class RoomPart {
   said() { return this.messages.filter((m) => !m.opening && !m.maps && !(m.tool_calls ?? []).some((c) => /^(opening|maps)_/.test(String(c.id)))).length; }
 
   async compact(signal, { instructions } = {}) {
-    this.count('summaries');
     if (this.said() <= 3) return;
     this.emit('note', { text: 'Summarizing the conversation to free memory…', tone: 'dim' });
     this.emit('busy', { task: 'summarizing' });

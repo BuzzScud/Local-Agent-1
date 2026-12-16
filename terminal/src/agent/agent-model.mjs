@@ -491,7 +491,6 @@ export class ModelPart {
       // twice at most a message. Before, the message ended there as an error.
       } else if (CALL_UNREADABLE.test(e.message) && this.turn && (this.turn.unreadable ?? 0) < 2) {
         this.turn.unreadable = (this.turn.unreadable ?? 0) + 1;
-        this.count('repairs', 'unreadable');
         this.emit('note', { text: `The service could not read the tool call it wrote (${String(e.message).replace(/^model server:\s*/, '').slice(0, 120)}); asked it to send the call again.`, tone: 'warn' });
         this.messages.push({ role: 'user', content: auto('The service could not read the tool call in your last reply: its arguments were cut off or not valid. Send the call again, complete and valid.') });
         return this.generate(signal, { retry, textOnly, maxTokens: cap, focus });

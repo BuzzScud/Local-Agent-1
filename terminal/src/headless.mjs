@@ -29,7 +29,7 @@ import { attachFeed } from './agent/feed.mjs';
 // images: pictures to send with the prompt; canSee: the server can look at them (its vision add-on).
 // way: who decides ('app' or 'model', agent/way.mjs); given (or AGENTIC_WAY), it wins over the
 // limits' Who decides row. hooks: the app's checks on while the model decides (AGENTIC_HOOKS wins).
-export async function runHeadless({ images = [], canSee = false, visionOn = null, prompt, cwd, url, model, thinking, effort, ctx, autoApprove = false, approve, answers, signal, onEvent = () => {}, flows = true, slots, warm = false, memory = false, limits = null, rank = true, helpers, embedder = null, prewarm = false, permissions = null, design, thinkBudgetSecs, way, hooks, web = null, subagents = false, agents = false, mode = null, askUser = null, more = null, keepProgress = false, testsFirst = true, mcp = null, userHooks = false, workRoom = 0, steering = null, maxSteps = null, rewind = null, doneCheck, lean = false, resume = null, helperJobs = null, feed = null }) {
+export async function runHeadless({ images = [], canSee = false, visionOn = null, prompt, cwd, url, model, thinking, effort, ctx, autoApprove = false, approve, answers, signal, onEvent = () => {}, flows = true, slots, warm = false, memory = false, limits = null, rank = true, helpers, embedder = null, prewarm = false, permissions = null, design, thinkBudgetSecs, way, hooks, web = null, subagents = false, agents = false, mode = null, askUser = null, more = null, keepProgress = false, testsFirst = true, mcp = null, userHooks = false, workRoom = 0, steering = null, maxSteps = null, rewind = null, lean = false, resume = null, helperJobs = null, feed = null }) {
   // memory.claude: true (or a folder) also brings Claude's notes that fit a request.
   const mem = memory ? { embedder: embedder ?? (embedderReady() ? new Embedder() : null), save: true, ...(memory === true ? {} : memory) } : null;
   if (mem) { try { if (!mem.home) repairMemory(); openMemory(cwd, { home: mem.home }); } catch { /* the run goes on without it */ } }
@@ -61,7 +61,6 @@ export async function runHeadless({ images = [], canSee = false, visionOn = null
     way: wayOf(way ?? wayEnv() ?? 'app'), hooks: hooksEnv() !== undefined ? hooksOn(hooksEnv()) : hooksOn(hooks ?? []),
     // The lean harness (way.mjs): --lean or settings.json, AGENTIC_LEAN over both; LEAN_AUTO (nothing chosen):
     // on for a Claude model only.
-    doneCheck,
     lean: leanEnv() !== undefined ? leanFrom() : lean === LEAN_AUTO ? LEAN_AUTO : Boolean(lean),
     // The web tools (/web) and helpers (the Agent tool): coding -p passes them; the benches pass
     // none, so their runs measure the same every time. mcp: the hub of the user's MCP servers
@@ -226,8 +225,6 @@ export async function runHeadless({ images = [], canSee = false, visionOn = null
     replies: counts.steps ?? 0, reads: counts.reads ?? 0, readFirst: counts.readFirst ?? 0, thinkTokens: counts.thinkTokens ?? 0, stuckAsks: counts.stuckAsks ?? 0,
     // Past half its time for thinking, it thought only briefly (agent.mjs steppedDown).
     steppedDown: agent.steppedAt != null,
-    // The harness's own record (agent-harness.mjs): false done is worked out by whoever checks the result.
-    harness: agent.tallyNow(), small: Boolean(agent.can().small), doneCheck: agent.doneCheckOn(),
     // Each reply, side call and tool run from the start (at: seconds), and the sums.
     timeline: timelineFrom(timeline.filter((e) => e.start >= t0), t0), time: timeOf(timeline.filter((e) => e.start >= t0), secs),
   };

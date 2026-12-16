@@ -1,7 +1,6 @@
 // Who decides: the app (as before) or the model (agent/way.mjs), on the walkthrough's own
 // example, the tax question, and the pieces each way changes.
 import { test, expect } from 'bun:test';
-process.env.AGENTIC_HARNESS ??= 'old'; // these checks are of the app before the small-model round (16 Dec 2026); small-harness.test.mjs checks the round itself
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

@@ -47,7 +47,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { MODELS, DEFAULT_MODEL, ModelServer, modelFolder, Embedder, embedderReady, connectRemote } from '../../index.mjs';
-import { runHeadless, openMemory, CLAUDE_RULES, helpersOn, CODENAMES, codenameOf, testSettings, readLimits, MODEL_HOOKS, timeLine, slowReads, loadSettings, windowSpend, LEAN_AUTO, claimsDone, claimsAllGood } from '../../../terminal/index.mjs';
+import { runHeadless, openMemory, CLAUDE_RULES, helpersOn, CODENAMES, codenameOf, testSettings, readLimits, MODEL_HOOKS, timeLine, slowReads, loadSettings, windowSpend, LEAN_AUTO } from '../../../terminal/index.mjs';
 // A run from the Tests page's control panel: its Context and Thinking cap (the rest reaches runHeadless).
 const panel = testSettings();
 import { recordTest, codeLabel } from '../record.mjs';
@@ -207,8 +207,6 @@ try {
         flows: flowsOn, way: run.way ?? wayUsed, helpers: run.helpers ?? [...helpers], ownSteps: run.ownSteps ?? null, modelCalls: run.modelCalls ?? null, helperItems: run.helperItems ?? 0, helperTokens: run.helperTokens ?? 0, indexed: run.indexed ?? null,
         // Past half its time it thought only briefly (the step-down, agent.mjs).
         steppedDown: Boolean(run.steppedDown),
-        // The harness's record (terminal/src/agent/agent-harness.mjs) and a false done: it said done or all passed, the check failed.
-        harness: run.harness ?? null, small: run.small ?? null, falseDone: !pass && !String(run.reason ?? '').startsWith('crash') && (claimsDone(run.finalText ?? '') || claimsAllGood(run.finalText ?? '')),
         // Where its time went: writing, reading, tools, the app (terminal/src/agent/timing.mjs).
         time: run.time ?? null,
         // The lean harness (on Claude by itself unless --lean or a choice says otherwise: way.mjs LEAN_AUTO).

@@ -1,1 +1,0 @@
-cart.test.mjs fails: withTax gives 10.82 for a $10 cart, and it should be 10.83 (the nearest cent). Fix it, and make sure all the tests pass.

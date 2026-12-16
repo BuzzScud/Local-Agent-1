@@ -3,7 +3,6 @@
 // file it has read, thinking that leaks into the answer, the turn's notes kept in its request for the
 // service's prompt cache, gpt-oss's thinking level held, and a test run's passing tests folded.
 import { test, expect, beforeEach } from 'bun:test';
-process.env.AGENTIC_HARNESS ??= 'old'; // these checks are of the app before the small-model round (16 Dec 2026); small-harness.test.mjs checks the round itself
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

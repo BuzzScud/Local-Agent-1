@@ -18,7 +18,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { MODELS, ModelServer, Embedder, embedderReady } from '../../index.mjs';
-import { runHeadless, helpersOn, testSettings, modelWithLimits, readLimits, layoutCheck, MODEL_HOOKS, ownOf, cleanNotes, claimsDone, claimsAllGood } from '../../../terminal/index.mjs';
+import { runHeadless, helpersOn, testSettings, modelWithLimits, readLimits, layoutCheck, MODEL_HOOKS, ownOf, cleanNotes } from '../../../terminal/index.mjs';
 // A run from the Tests page's control panel: its Context and Thinking cap (the rest reaches runHeadless).
 const panel = testSettings();
 import { runChecksWith, snapshot } from './checks.mjs';
@@ -129,10 +129,6 @@ const result = {
   secs: Math.round((run.secs ?? 0) * 10) / 10, steps, stepCount: run.steps ?? steps.length, errors: run.toolErrors ?? steps.filter((s) => s.kind === 'error').length,
   tps: run.tps ? Math.round(run.tps * 10) / 10 : null, outTokens: run.outTokens ?? null, answer, diffs, pages, asked: (run.asked ?? []).map((a) => a.question),
   changed: checked.files,
-  // The harness's record (15 Dec 2026, terminal/src/agent/agent-harness.mjs): what pass/fail cannot show. falseDone: the
-  // answer says it is done or that all passed, and the test's checks say otherwise.
-  harness: run.harness ?? null, small: run.small ?? null, doneCheck: run.doneCheck ?? null,
-  falseDone: !checked.pass && !run.reason?.startsWith?.('crash') && !(why === 'stopped') && (claimsDone(answer) || claimsAllGood(answer)),
 };
 writeFileSync(join(out, 'result.json'), JSON.stringify(result, null, 1));
 emit({ type: 'done' });

@@ -4,7 +4,6 @@
 // in node -e code and the project itself under /private/var; node errors left the model to guess; four
 // tools were never called where they could not run anyway.
 import { test, expect, beforeEach } from 'bun:test';
-process.env.AGENTIC_HARNESS ??= 'old'; // these checks are of the app before the small-model round (16 Dec 2026); small-harness.test.mjs checks the round itself
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, realpathSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
