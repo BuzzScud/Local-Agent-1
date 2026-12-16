@@ -67,8 +67,8 @@ const HEARTH_MAIN_SIZE = '27b';
 export const sizeOf = (name) => {
   const s = String(name ?? '').toLowerCase().replace(/:latest$/, '');
   if (/^hearth(@[\w.-]+)?$/.test(s)) return HEARTH_MAIN_SIZE;
-  // arie 1.1 counts as arie, never by its file's size (35b)
-  if (shownName(s) === 'arie 1.1') return 'arie';
+  // hearth 4.0 (arie 1.1 until 16 Dec 2026) counts as hearth 4.0, never by its file's size (35b)
+  if (shownName(s) === 'hearth 4.0') return 'hearth 4.0';
   return /(?:^|[-:_/])(\d+(?:\.\d+)?b)(?![a-z0-9])/.exec(s)?.[1] ?? s;
 };
 // "27b 12 · 9b 3 · 4b 1 · 2b 2": how many requests each model answered, the biggest model first. '' with none.

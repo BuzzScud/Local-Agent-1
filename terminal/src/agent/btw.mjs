@@ -234,7 +234,7 @@ async function stream({ agent, messages, use, signal, onText, onQueued, onServed
 // Who answered on hearth, by the model its door names ("bonsai-2:4b" → "hearth's 4b"); hearth's 27b, or a name it does not
 // give, is "hearth".
 export function hearthWho(model) {
-  if (shownName(model) === 'arie 1.1') return 'arie 1.1';
+  if (shownName(model) === 'hearth 4.0') return 'hearth 4.0';
   const m = /bonsai-2:(2b|4b|9b)/i.exec(String(model ?? ''));
   return m ? `hearth's ${m[1].toLowerCase()}` : 'hearth';
 }
@@ -256,7 +256,8 @@ export async function askAside({ agent, question, live, signal, onText, onNote, 
     return { ...r, sent: messages };
   }
   // hearth (13 Dec 2026, the owner: "it spins, never answers"; picks: the Bonsai 2 4b, in seats on hearth): one call, a side
-  // job beside the conversation's step, to the 4b, else hearth's 27b (HEARTH_BTW: the door gives it whichever is free). No
+  // job beside the conversation's step, to the 4b, else the 9b, else the conversation's own model (HEARTH_BTW, since 16 Dec 2026;
+  // before, hearth's 27b: the door gives it whichever is free). No
   // lowest model is tried first: the Ollama way below tried hearth-2b, gone since 10 Dec, for 8 s (in fact the 27b, as
   // every size went since 11 Dec), threw it away and asked again, and the panel never said hearth's line was full.
   if (canOf(agent).btwBeside) {

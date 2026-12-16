@@ -125,7 +125,7 @@ test('on hearth, mid-reply: what it is doing shows at once, then one side call a
   expect(r.snapshots.status).toContain('Working on: "tell me a story"');
   expect(r.snapshots.status).not.toContain('not ready on the service');
   expect(r.snapshots.answered).toMatch(/answered by hearth's 4b · c to copy · f to send to main · Esc to close/);
-  // one side call, the 4b first, as a side job; never the old try of hearth-2b
-  expect(d.seen.filter((x) => x.side)).toEqual([{ model: 'hearth-4b,hearth', side: true, job: 'side' }]);
+  // one side call, the 4b first, then the 9b, then the conversation's own model (16 Dec 2026), as a side job; never the old try of hearth-2b
+  expect(d.seen.filter((x) => x.side)).toEqual([{ model: 'hearth-4b,hearth-9b,hearth', side: true, job: 'side' }]);
   expect(r.code).toBe(0);
 }, 100_000);

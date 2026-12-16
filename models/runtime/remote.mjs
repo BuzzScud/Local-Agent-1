@@ -64,9 +64,10 @@ export const HEARTH_SIZES = ['hearth-2b', 'hearth-4b', 'hearth-9b'];
 // file (8 Dec 2026), arie 1.1 for Qwen 4 and the door's arie names (15 Dec 2026, the owner: "ensure arie 1.1 has all of
 // the same labels that hearth 3.0 has … and it doesnt show qwen"). The window's page keeps the same list (ui.html
 // shownModel); shown-names.test.mjs holds the two together. Any other name stays as it is.
+// hearth 4.0 (16 Dec 2026): the door renamed arie 1.1 to hearth-4.0 in 0.8.693; every old spelling is the same model and is shown so.
 export const SHOWN_NAMES = [
   [/^bonsai-2\.5:27b\b/i, 'hearth 3.0'],
-  [/^(?:qwen4:35b-a3b\b|arie(?:[-\s]?1\.1)?$)/i, 'arie 1.1'],
+  [/^(?:qwen4:35b-a3b\b|arie(?:[-\s]?1\.1)?$|hearth[-\s]?4(?:\.0)?$)/i, 'hearth 4.0'],
 ];
 export const shownName = (m) => { const s = String(m ?? '').trim(); for (const [re, n] of SHOWN_NAMES) if (re.test(s)) return n; return m; };
 export const HEARTH_AGENTS = [
@@ -102,30 +103,35 @@ export function hearthModelsOf(ids = []) {
 // The same model under another spelling (15 Dec 2026, the "update memory" 404 on arie 1.1): the window's "arie 1.1", the door's
 // "arie-1.1" and the file's qwen4:35b-a3b are one model. By its folded name, else by the name the screen gives it (SHOWN_NAMES).
 const sameModel = (a, b) => foldHearth(a) === foldHearth(b) || (shownName(a) !== a && shownName(a) === shownName(b));
-export function pickHearthModel(ids = [], preferred = '') {
+// The door's own name for the model asked (with its server, when one was named), or null when this list doesn't have it.
+export function findHearthModel(ids = [], preferred = '') {
   const agents = hearthModelsOf(ids);
   const asked = String(preferred ?? '').trim();
   const at = asked.lastIndexOf('@');
   const want = at > 0 ? asked.slice(0, at) : asked;
   const server = at > 0 && at < asked.length - 1 ? asked.slice(at) : '';
-  if (want) {
-    const mapped = agents.find((id) => foldHearth(id) === foldHearth(want) || hearthAgentOf(id) === hearthAgentOf(want));
-    if (mapped) return `${mapped}${server}`;
-    // Listed under another spelling (the door's "arie-1.1" for the window's "arie 1.1"): the door's own. Until then it fell
-    // through to hearth's 27b, or to whatever the list had first.
-    const same = ids.find((id) => sameModel(id, want));
-    if (same) return `${same}${server}`;
-  }
-  return agents.find((id) => hearthAgentOf(id)?.ask === HEARTH_MODEL) || agents[0] || pickRemoteModel(ids);
+  if (!want) return null;
+  const mapped = agents.find((id) => foldHearth(id) === foldHearth(want) || (hearthAgentOf(want) && hearthAgentOf(id) === hearthAgentOf(want)));
+  if (mapped) return `${mapped}${server}`;
+  // Listed under another spelling (the door's "hearth-4.0" for the window's "arie 1.1"): the door's own.
+  const same = ids.find((id) => sameModel(id, want));
+  return same ? `${same}${server}` : null;
+}
+export function pickHearthModel(ids = [], preferred = '') {
+  const agents = hearthModelsOf(ids);
+  return findHearthModel(ids, preferred) || agents.find((id) => hearthAgentOf(id)?.ask === HEARTH_MODEL) || agents[0] || pickRemoteModel(ids);
 }
 // What the door is asked for a size's job. Only hearth 3.0 (11 Dec 2026, the owner: "agentic coder should only be using hearth
 // 3.0 // ensure the m2 and m4 agentic coder only use hearth 3.0"): hearth's 2b, 4b and 9b were removed on 10 Dec, so a size's job
 // asks for hearth's own name and nothing else. It still goes as a side job (client.mjs: its name is not the conversation's), so it
 // runs beside the conversation's step, as before. Until then each size asked for itself, then the other sizes, then hearth.
+// Then the 9b (16 Dec 2026, the owner: side jobs to the 9b, never hearth 3.0): every size's job asks for hearth's 9b, then the
+// conversation's own model (hearthList): when the 9b's seats are busy, too small for the job (32,768 each) or not on the key,
+// the door gives it to hearth 4.0. Until then each went to hearth's 27b, which waited minutes in line behind other tools on Oceanus.
 export const HEARTH_ORDER = {
-  'hearth-2b': [HEARTH_MODEL],
-  'hearth-4b': [HEARTH_MODEL],
-  'hearth-9b': [HEARTH_MODEL],
+  'hearth-2b': ['hearth-9b'],
+  'hearth-4b': ['hearth-9b'],
+  'hearth-9b': ['hearth-9b'],
 };
 // Which size does each helper job on hearth (client.mjs `use`), when no profile sends the job to hearth by name.
 // worker and lookup (22 Nov 2026, the owner: "ensure the same process and everything, is inside of the agentic coder … make
@@ -139,7 +145,8 @@ export const HEARTH_JOBS = { side: 'hearth-2b', btw: 'hearth-2b', review: 'heart
 // choice first: the 4b, else (both seats busy, or the 4b gone) hearth's own 27b. As a list it passes hearthList untouched, so
 // HEARTH_ORDER keeps every other job on hearth 3.0. Measured that day on the live door, a 3,157-token side question: first word
 // 0.9-5.7 s, whole answer 3-8 s on the 4b; the 27b, asked the old way, first tried a 2b that was gone for 8 s and asked again.
-export const HEARTH_BTW = 'hearth-4b,hearth';
+// 16 Dec 2026: then the 9b, never the 27b (the conversation's own model is added after them, hearthList).
+export const HEARTH_BTW = 'hearth-4b,hearth-9b';
 // The window /btw's call names on hearth: the 4b's seats hold 32,768 each.
 export const HEARTH_BTW_CTX = 32_768;
 // The job of each kind of helper the Agent tool starts on hearth (agent.mjs runHelper): general → the 9b, explore → the
@@ -155,13 +162,21 @@ export const HEARTH_HELPERS = { general: 'worker', explore: 'helpers', lookup: '
 const onKey = (name, ids) => { const base = String(name).replace(/@[^@]*$/, ''); return ids.some((id) => sameModel(id, base)); };
 export function hearthList(model, sizes = HEARTH_SIZES, { ids = [], own = null } = {}) {
   const order = HEARTH_ORDER[String(model ?? '').toLowerCase()];
-  const asked = order ? order.filter((n) => n === HEARTH_MODEL || sizes.includes(n)) : null;
-  if (!ids?.length) return asked ? asked.join(',') : model;
-  const names = asked ?? String(model ?? '').split(',').map((n) => n.trim()).filter(Boolean);
+  const ownName = own && !HEARTH_SIZES.includes(foldHearth(own)) ? own : null;
+  if (order) {
+    // A size's job: the sizes the door has and the key lists, then the conversation's own model.
+    const first = order.filter((n) => sizes.includes(n) && (!ids?.length || onKey(n, ids)));
+    const list = [...new Set([...first, ...(ownName ? [ownName] : [])])];
+    return list.length ? list.join(',') : (own || model);
+  }
+  if (!ids?.length) return model;
+  const names = String(model ?? '').split(',').map((n) => n.trim()).filter(Boolean);
   if (!names.length) return model;
   const ok = names.filter((n) => onKey(n, ids));
-  if (ok.length) return !asked && ok.length === names.length ? model : ok.join(',');
-  return own || (asked ? asked.join(',') : model);
+  // A list (/btw's) ends with the conversation's own model, so a busy small one never leaves it waiting.
+  if (names.length > 1) return [...new Set([...ok, ...(ownName ? [ownName] : [])])].join(',') || model;
+  if (ok.length) return model;
+  return own || model;
 }
 // The door's 404 for a name its key doesn't cover, in plain words (the owner saw "remote model server … 404: {"error":"This key
 // is for …"}" after every answer): what was asked, what the key can use (the door's own "Ask for …" list), and where to change it.
@@ -620,7 +635,14 @@ export async function probe({ url, kind = 'llama', key = null, model = '', numCt
         out.hearthAgents = agents;
         out.hearthSizes = HEARTH_SIZES.filter((s) => folded.includes(s));
         const pool = agents.length ? agents : out.models;
-        const mapped = named ? pickHearthModel(out.models, named) : null;
+        const mapped = named ? findHearthModel(out.models, named) : null;
+        // hearth 4.0 only (16 Dec 2026, the owner): a model named and not on this key is said in plain words, never swapped for
+        // another (the window asked "arie 1.1" after the door renamed it, and ran on hearth 3.0 without a word).
+        if (named && !mapped && agents.length) {
+          out.models = pool;
+          out.model = null;
+          return fail(`this key has no ${shownName(named)}: it lists ${out.listed.slice(0, 6).map(shownName).join(', ')} · /remote picks another model`);
+        }
         const listed = Boolean(mapped && out.models.includes(mapped.replace(/@[^@]*$/, '')));
         // Connect lists the agents when none is named (the form sends none while its row is the default it never picked), or
         // the named one is not on this door.

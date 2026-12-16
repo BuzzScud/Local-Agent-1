@@ -52,12 +52,14 @@ const open = [];
 afterAll(async () => { for (const d of open) await d.close(); });
 const hearthRemote = (base) => ({ ...DEFAULT_REMOTE, source: 'hearth', kind: 'openai', connect: 'http', address: `${base}/v1`, model: 'hearth', key: true, keyEnd: 'cdef', keyId: 'hearth' });
 
-test('a size asks the door for hearth 3.0 only (11 Dec 2026: the small sizes are gone)', () => {
-  expect(hearthList('hearth-2b')).toBe('hearth');
-  expect(hearthList('hearth-4b')).toBe('hearth');
-  expect(hearthList('hearth-9b')).toBe('hearth');
-  expect(hearthList('hearth-2b', ['hearth-9b'])).toBe('hearth');
-  expect(hearthList('hearth-4b', ['hearth-2b', 'hearth-4b', 'hearth-9b'])).toBe('hearth');
+test('a size asks the door for the 9b, then the conversation\'s own model; never hearth 3.0 (16 Dec 2026)', () => {
+  expect(hearthList('hearth-2b', ['hearth-4b', 'hearth-9b'], { own: 'hearth-4.0' })).toBe('hearth-9b,hearth-4.0');
+  expect(hearthList('hearth-4b', ['hearth-4b', 'hearth-9b'], { own: 'hearth-4.0' })).toBe('hearth-9b,hearth-4.0');
+  expect(hearthList('hearth-9b', ['hearth-9b'], { own: 'hearth-4.0' })).toBe('hearth-9b,hearth-4.0');
+  // no 9b on this door: the conversation's own model
+  expect(hearthList('hearth-2b', ['hearth-4b'], { own: 'hearth-4.0' })).toBe('hearth-4.0');
+  // a conversation on hearth 3.0 keeps its side jobs off the 27b while the 9b is free
+  expect(hearthList('hearth-2b', ['hearth-9b'], { own: 'hearth' })).toBe('hearth-9b,hearth');
   expect(hearthList('hearth')).toBe('hearth');
   expect(hearthList('bonsai-2:27b@poseidon')).toBe('bonsai-2:27b@poseidon');
   // worker and lookup (22 Nov 2026): hearth 3.0's helpers, the 9b for a change with its tests, the 2b for one thing looked up.
@@ -146,9 +148,9 @@ test('on the door with sizes: side jobs and helpers go to their size with the si
     ]);
     expect(Math.abs(d.seen[1].at - d.seen[0].at)).toBeLessThan(250);
     expect(Date.now() - t0).toBeLessThan(550);
-    // Both ask for hearth 3.0 alone (11 Dec 2026); the side job still says so with its header.
+    // The step on the conversation's model; the side job asks for the 9b, then the conversation's own (16 Dec 2026), with its header.
     const sent = d.seen.map((r) => [r.body.model, r.body.think, r.side]).sort((a, b) => String(a[2]).localeCompare(String(b[2])));
-    expect(sent).toEqual([['hearth', 'high', null], ['hearth', false, 'side']]);
+    expect(sent).toEqual([['hearth', 'high', null], ['hearth-9b,hearth', false, 'side']]);
     // While it waited, the door said why, once, before the answer.
     expect(stepEvs.filter((e) => e.type === 'queued')).toEqual([{ type: 'queued', why: 'Poseidon is busy with a staff chat', ahead: 1 }]);
     expect(stepEvs.findIndex((e) => e.type === 'queued')).toBeLessThan(stepEvs.findIndex((e) => e.type === 'text'));

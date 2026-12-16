@@ -40,7 +40,7 @@ const agentOn = (url, more = {}) => ({
 });
 const remote = { kind: 'openai', ollama: true, main: 'hearth', mainName: 'hearth', models: [], picked: null, memo: {} };
 
-test('on hearth: one call, a side job, to the 4b else the 27b, no thinking, at the 4b seat\'s window, a short copy; who answered named', async () => {
+test('on hearth: one call, a side job, to the 4b else the 9b (16 Dec 2026: never the 27b), no thinking, at the 4b seat\'s window, a short copy; who answered named', async () => {
   const d = await door(); open.push(d); onHearth(d.url);
   const notes = [];
   const r = await askAside({ agent: agentOn(d.url), question: 'what are you doing?', remote, onNote: (t) => notes.push(t) });
@@ -48,7 +48,7 @@ test('on hearth: one call, a side job, to the 4b else the 27b, no thinking, at t
   expect(d.seen).toHaveLength(1);
   const [{ body, job }] = d.seen;
   expect(body.model).toBe(HEARTH_BTW);
-  expect(HEARTH_BTW).toBe('hearth-4b,hearth');
+  expect(HEARTH_BTW).toBe('hearth-4b,hearth-9b');
   expect(job).toBe('side');
   expect(body.think).toBe(false);
   expect(body.options.num_ctx).toBe(HEARTH_BTW_CTX);

@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { connectRemote, endpointOf, dropEndpoint, hearthList, keyListRefusal, pickHearthModel, remoteModel, DEFAULT_REMOTE } from '../../models/index.mjs';
+import { connectRemote, endpointOf, dropEndpoint, hearthList, keyListRefusal, pickHearthModel, findHearthModel, remoteModel, DEFAULT_REMOTE } from '../../models/index.mjs';
 import { streamChat } from '../src/agent/client.mjs';
 import { Agent } from '../src/agent/agent.mjs';
 import { saveLessons } from '../src/agent/lessons.mjs';
@@ -57,31 +57,44 @@ const sideOf = (url) => {
   return me;
 };
 
-test("arie 1.1's spellings are one model: the window's name finds the door's", () => {
+test("hearth 4.0's spellings are one model: the window's name finds the door's, old or new", () => {
   expect(pickHearthModel(['hearth', 'arie-1.1', 'hearth-4b'], 'arie 1.1')).toBe('arie-1.1');
   expect(pickHearthModel(['arie-1.1', 'hearth-4b'], 'qwen4:35b-a3b')).toBe('arie-1.1');
-  expect(pickHearthModel(['hearth', 'arie-1.1'], 'arie')).toBe('arie-1.1');
-  expect(pickHearthModel(['hearth', 'arie-1.1'], 'arie 1.1@poseidon-seats')).toBe('arie-1.1@poseidon-seats');
+  // 16 Dec 2026: the door says hearth-4.0 now, and a window still set to "arie 1.1" finds it (it fell back to hearth's 27b)
+  const live = ['hearth', 'hearth-4.0', 'hearth-4b', 'hearth-9b'];
+  for (const n of ['arie 1.1', 'arie', 'qwen4:35b-a3b', 'hearth 4.0', 'hearth-4.0']) expect(pickHearthModel(live, n)).toBe('hearth-4.0');
+  expect(pickHearthModel(live, 'arie 1.1@poseidon-seats')).toBe('hearth-4.0@poseidon-seats');
   // hearth's own names as before
-  expect(pickHearthModel(['hearth', 'arie-1.1'], 'hearth')).toBe('hearth');
-  expect(pickHearthModel(['hearth', 'arie-1.1'], '')).toBe('hearth');
+  expect(pickHearthModel(live, 'hearth')).toBe('hearth');
+  expect(pickHearthModel(live, '')).toBe('hearth');
+  // not on the list: nothing found (Connect says so instead of switching)
+  expect(findHearthModel(['hearth', 'hearth-9b'], 'hearth 4.0')).toBe(null);
 });
 
-test("a side job asks only for names the key lists; none left, the conversation's own model", () => {
-  const arieKey = ['arie-1.1', 'hearth-4b'];
-  // the memory save, a summary, a second opinion: a size, which asks for hearth's 27b, not on this key
-  expect(hearthList('hearth-2b', [], { ids: arieKey, own: 'arie-1.1' })).toBe('arie-1.1');
-  expect(hearthList('hearth-9b', ['hearth-4b'], { ids: arieKey, own: 'arie-1.1' })).toBe('arie-1.1');
-  // /btw's list keeps what the key has
-  expect(hearthList('hearth-4b,hearth', [], { ids: arieKey, own: 'arie-1.1' })).toBe('hearth-4b');
-  // a key that has hearth too: unchanged
-  expect(hearthList('hearth-2b', [], { ids: ['hearth', 'arie-1.1'], own: 'arie-1.1' })).toBe('hearth');
+test("a side job asks for the 9b when the key lists it, then the conversation's own model; never a name the key lacks", () => {
+  const key = ['hearth', 'hearth-4.0', 'hearth-4b', 'hearth-9b'];
+  // the memory save, a summary, a second opinion
+  expect(hearthList('hearth-2b', ['hearth-4b', 'hearth-9b'], { ids: key, own: 'hearth-4.0' })).toBe('hearth-9b,hearth-4.0');
+  // a key without the 9b: the conversation's own model only
+  expect(hearthList('hearth-9b', ['hearth-4b'], { ids: ['hearth-4.0', 'hearth-4b'], own: 'hearth-4.0' })).toBe('hearth-4.0');
+  // the door has the 9b but this key doesn't list it
+  expect(hearthList('hearth-2b', ['hearth-9b'], { ids: ['hearth-4.0'], own: 'hearth-4.0' })).toBe('hearth-4.0');
+  // /btw's list keeps what the key has, then the conversation's own model
+  expect(hearthList('hearth-4b,hearth-9b', [], { ids: key, own: 'hearth-4.0' })).toBe('hearth-4b,hearth-9b,hearth-4.0');
+  expect(hearthList('hearth-4b,hearth-9b', [], { ids: ['hearth-4.0', 'hearth-4b'], own: 'hearth-4.0' })).toBe('hearth-4b,hearth-4.0');
   expect(hearthList('hearth@poseidon-seats', [], { ids: ['hearth'], own: 'hearth' })).toBe('hearth@poseidon-seats');
   // the conversation's own name under another spelling is on the key
-  expect(hearthList('arie 1.1', [], { ids: arieKey, own: 'arie 1.1' })).toBe('arie 1.1');
-  // no list from Connect (a door from before, a test): as before
-  expect(hearthList('hearth-2b')).toBe('hearth');
-  expect(hearthList('hearth-4b,hearth', [])).toBe('hearth-4b,hearth');
+  expect(hearthList('arie 1.1', [], { ids: key, own: 'arie 1.1' })).toBe('arie 1.1');
+  // no list from Connect (a door from before, a test)
+  expect(hearthList('hearth-4b,hearth-9b', [])).toBe('hearth-4b,hearth-9b');
+});
+
+test('Connect says a model the key lacks in plain words, never runs another one in its place', async () => {
+  const d = await door({ listed: ['hearth', 'hearth-4b', 'hearth-9b'] });
+  open.push(d);
+  await expect(connectRemote(arieRemote(d.base, 'hearth 4.0'), { key: KEY })).rejects.toThrow(/this key has no hearth 4\.0: it lists hearth, hearth-4b, hearth-9b/);
+  // nothing was asked of the door's models in its place
+  expect(d.seen).toEqual([]);
 });
 
 test('"update memory" on arie 1.1 with a key for arie and the small models: the save goes through, on a model the key has', async () => {

@@ -870,11 +870,11 @@ function modelNow(st) {
 // too) while it is still the one in use, else the one asked for.
 // hearth's door names the model under hearth 3.0 by its file name (bonsai-2.5:27b); the window calls it hearth 3.0 (8 Dec
 // 2026, the owner: "change the name to hearth 3.0 here"). Any other model keeps its own name.
-// The same list as models/runtime/remote.mjs SHOWN_NAMES (15 Dec 2026: arie 1.1 for Qwen 4 and the door's arie names, so
-// the window never shows "qwen"); shown-names.test.mjs holds the two together.
+// The same list as models/runtime/remote.mjs SHOWN_NAMES (15 Dec 2026: Qwen 4 and the door's names for it, so the window never
+// shows "qwen"; 16 Dec 2026: arie 1.1 is hearth 4.0); shown-names.test.mjs holds the two together.
 const SHOWN_NAMES = [
   [/^bonsai-2\.5:27b\b/i, 'hearth 3.0'],
-  [/^(?:qwen4:35b-a3b\b|arie(?:[-\s]?1\.1)?$)/i, 'arie 1.1'],
+  [/^(?:qwen4:35b-a3b\b|arie(?:[-\s]?1\.1)?$|hearth[-\s]?4(?:\.0)?$)/i, 'hearth 4.0'],
 ];
 const shownModel = (m) => { const s = String(m ?? '').trim(); for (const [re, n] of SHOWN_NAMES) if (re.test(s)) return n; return m; };
 function connectedName(st, none = 'Agentic Coder') { return shownModel(st?.served?.model) || shownModel(st?.modelName) || none; }
