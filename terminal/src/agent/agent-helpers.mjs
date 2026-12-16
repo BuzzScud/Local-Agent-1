@@ -48,9 +48,9 @@ export class HelpersPart {
   // only for a question while the app decides, and hearth starts on Model. So before the first step of a request for work
   // or about the code, the app sends explore helpers side by side, as if the model had called Agent that many times in one
   // reply: where the request's code is, the tests that cover it (work only), and what else depends on it. Each takes the
-  // first free copy of its size list on the door (4b, 9b, 2b, then the 27b), beside the conversation (X-Hearth-Job: side);
+  // first free copy of its list on the door (the 9b, then the conversation's own model, since 16 Dec 2026), beside the conversation (X-Hearth-Job: side);
   // past the door's side jobs a key (client.mjs HEARTH_SIDE_JOBS) they wait their turn here. Their reports go in as the
-  // Agent results and the 27b goes on from them. Not on a run held on one server (hearth@<server>: one model there).
+  // Agent results and the conversation's model goes on from them. Not on a run held on one server (hearth@<server>: one model there).
   // 'interrupted', true when sent, else false.
   async sendHelpersFirst(text, kind, signal) {
     const t = String(text ?? '').trim();

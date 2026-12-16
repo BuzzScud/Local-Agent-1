@@ -63,7 +63,7 @@ test('a size asks the door for the 9b, then the conversation\'s own model; never
   expect(hearthList('hearth')).toBe('hearth');
   expect(hearthList('bonsai-2:27b@poseidon')).toBe('bonsai-2:27b@poseidon');
   // worker and lookup (22 Nov 2026): hearth 3.0's helpers, the 9b for a change with its tests, the 2b for one thing looked up.
-  expect(HEARTH_JOBS).toEqual({ side: 'hearth-2b', btw: 'hearth-2b', review: 'hearth-9b', helpers: 'hearth-4b', worker: 'hearth-9b', lookup: 'hearth-2b' });
+  expect(HEARTH_JOBS).toEqual({ side: 'hearth-4b', btw: 'hearth-4b', review: 'hearth-9b', helpers: 'hearth-4b', worker: 'hearth-9b', lookup: 'hearth-4b' }); // no 2b (16 Dec 2026)
 });
 
 test('on the door as it is: hearth thinks and takes tools whatever it says, works in 64k, and takes one call at a time', async () => {
@@ -119,7 +119,7 @@ test('on the door with sizes: side jobs and helpers go to their size with the si
     // Which size does which job (the owner's picks), as the agent asks for it.
     const me = { url: c.url, isHelper: false, router: null, helperJobs: {}, subagents: true, conversation: 'c1' };
     for (const k of ['hearthUse', 'onHearth', 'helperUse', 'btwUse', 'sideUse', 'profileUse']) me[k] = Agent.prototype[k].bind(me);
-    expect([me.sideUse()?.model, me.btwUse()?.model, me.helperUse('review')?.model, me.hearthUse('helpers')?.model, me.helperUse('pictures')]).toEqual(['hearth-2b', 'hearth-2b', 'hearth-9b', 'hearth-4b', undefined]);
+    expect([me.sideUse()?.model, me.btwUse()?.model, me.helperUse('review')?.model, me.hearthUse('helpers')?.model, me.helperUse('pictures')]).toEqual(['hearth-4b', 'hearth-4b', 'hearth-9b', 'hearth-4b', undefined]); // no 2b (16 Dec 2026)
     // A question handed to a helper first goes to the explore helper's size, with no profiles and with profiles that give
     // the job nothing of its own (22 Nov 2026: it asked the profiles alone, so on hearth it never ran).
     me.firstHelperUse = Agent.prototype.firstHelperUse.bind(me);
@@ -136,7 +136,7 @@ test('on the door with sizes: side jobs and helpers go to their size with the si
     // A profile that sends side jobs elsewhere is left aside on hearth; one on hearth itself is kept.
     me.router = { active: () => true, helper: () => undefined };
     me.profileUse = () => ({ url: 'http://127.0.0.1:9/elsewhere', model: 'bonsai-2:9b' });
-    expect(me.helperUse('side').model).toBe('hearth-2b');
+    expect(me.helperUse('side').model).toBe('hearth-4b');
     me.profileUse = () => ({ url: c.url, model: 'hearth-9b' });
     expect(me.helperUse('side').model).toBe('hearth-9b');
     me.router = null;

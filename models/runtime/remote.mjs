@@ -139,7 +139,9 @@ export const HEARTH_ORDER = {
 // hearth 3.0 gives an answer one helper for each small size, the 9b may change files and run the tests, the 4b searches and
 // reads, the 2b looks one thing up. Until then every helper here went to the 4b's list and in two days of the owner's
 // windows the 9b and the 4b were never asked once. The second opinion stays on the 9b and the summaries on the 2b.
-export const HEARTH_JOBS = { side: 'hearth-2b', btw: 'hearth-2b', review: 'hearth-9b', helpers: 'hearth-4b', worker: 'hearth-9b', lookup: 'hearth-2b' };
+// 16 Dec 2026 (the to-do's #5, the owner: "tidy the leftovers"): no job names the 2b, gone from hearth since 10 Dec; the
+// small ones on the 4b. Each size's list is the 9b, then the conversation's own model (HEARTH_ORDER, hearthList).
+export const HEARTH_JOBS = { side: 'hearth-4b', btw: 'hearth-4b', review: 'hearth-9b', helpers: 'hearth-4b', worker: 'hearth-9b', lookup: 'hearth-4b' };
 // /btw on hearth (13 Dec 2026, the owner: "Bonsai 2 4b" for side questions, "add it to posidean too, as seats"): the one job
 // that may leave hearth 3.0. Poseidon runs bonsai-2:4b in 2 seats of 32,768 for it, and the door is asked for this list, first
 // choice first: the 4b, else (both seats busy, or the 4b gone) hearth's own 27b. As a list it passes hearthList untouched, so

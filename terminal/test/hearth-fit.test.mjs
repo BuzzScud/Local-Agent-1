@@ -117,7 +117,7 @@ test('a run held on one server (hearth@poseidon) keeps every helper job on that 
   expect(me.hearthUse('pictures')).toBeUndefined();
   // not held: the sizes, as before
   setEndpoint(url, { kind: 'openai', ollama: true, hearth: true, hearthSizes: ['hearth-2b', 'hearth-4b', 'hearth-9b'], model: 'hearth' });
-  expect(['side', 'review', 'helpers'].map((j) => [me.hearthUse(j)?.model, me.hearthUse(j)?.side])).toEqual([['hearth-2b', undefined], ['hearth-9b', undefined], ['hearth-4b', undefined]]);
+  expect(['side', 'review', 'helpers'].map((j) => [me.hearthUse(j)?.model, me.hearthUse(j)?.side])).toEqual([['hearth-4b', undefined], ['hearth-9b', undefined], ['hearth-4b', undefined]]); // no 2b (16 Dec 2026)
   dropEndpoint(url);
 });
 

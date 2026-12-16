@@ -62,8 +62,8 @@ export const ranMark = () => ranN;
 export const ranSince = (mark = 0) => ran.filter((r) => r.n > mark);
 const noteRan = (r) => { ran.push({ n: ++ranN, ...r }); if (ran.length > RAN_KEEP) ran.splice(0, ran.length - RAN_KEEP); };
 // A model's short name for that line: its size when its name says one ("bonsai-2:9b-q2_0" → "9b", "hearth-2b" → "2b"),
-// hearth's own name as "27b" (HEARTH_MAIN_SIZE: what "hearth" is), else the name.
-const HEARTH_MAIN_SIZE = '27b';
+// hearth's own name as "hearth 3.0" (HEARTH_MAIN_SIZE: what "hearth" is, its 27b; 16 Dec 2026, beside hearth 4.0), else the name.
+const HEARTH_MAIN_SIZE = 'hearth 3.0';
 export const sizeOf = (name) => {
   const s = String(name ?? '').toLowerCase().replace(/:latest$/, '');
   if (/^hearth(@[\w.-]+)?$/.test(s)) return HEARTH_MAIN_SIZE;
@@ -76,7 +76,8 @@ export const sizeOf = (name) => {
 export function modelsWords(list = []) {
   const by = new Map();
   for (const r of list) { const k = sizeOf(r.served ?? String(r.asked ?? '').split(',')[0]); if (k) by.set(k, (by.get(k) ?? 0) + 1); }
-  const num = (k) => { const m = /^(\d+(?:\.\d+)?)b$/.exec(k); return m ? Number(m[1]) : -1; };
+  // hearth's main models first (4.0, then 3.0), then the sizes, the biggest first
+  const num = (k) => { if (k === 'hearth 4.0') return 1e4; if (k === 'hearth 3.0') return 1e3; const m = /^(\d+(?:\.\d+)?)b$/.exec(k); return m ? Number(m[1]) : -1; };
   return [...by].sort((a, b) => num(b[0]) - num(a[0]) || (a[0] < b[0] ? -1 : 1)).map(([k, n]) => `${k} ${n}`).join(' · ');
 }
 
