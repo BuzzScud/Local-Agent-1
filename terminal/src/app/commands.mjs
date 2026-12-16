@@ -24,6 +24,9 @@ export const COMMANDS = [
   { name: 'hooks', desc: "The app's checks (empty reply, tests after a change, done check…) as hooks: which run while the model decides (/effort's Who decides); switch one on or off; lean switches them all off (the model checks its own work, like Claude Code), full brings them back", arg: '[on|off] [number|name|all] | lean | full' },
   { name: 'rewind', desc: 'Put the files and the conversation back to before one of your messages (esc twice)' },
   { name: 'resume', desc: 'Pick up an earlier conversation in this folder; a number opens the one the start page numbers so', arg: '[n]', picker: true },
+  { name: 'archive', desc: 'Archive a conversation: it goes into an archive/ folder, off the start page; /archived brings it back', picker: true },
+  { name: 'delete', desc: 'Delete a conversation: its file is gone, for good; /archived keeps the ones only put away', picker: true },
+  { name: 'archived', desc: 'The archived conversations in this folder: pick one and enter brings it back', picker: true },
   { name: 'model', desc: 'Pick the model and its effort; /model <name> goes straight to one on this Mac' },
   // /tune (27 Oct 2026): the model in use in one panel; on a model of an Ollama service its own rows (app/limits.mjs TUNE_ROWS).
   { name: 'tune', desc: 'Tune the model in use: a preset, temperature and sampling, thinking time, steps and its own instructions; t tests them on 3 short Arena tasks', arg: '[notes <text>|notes off|test]', picker: true },
@@ -110,7 +113,7 @@ const SERVICE_ONLY = new Set([]);
 // /subagents went to /settings (4 Dec 2026): its row there is the sub agents switch; typed alone it still opens /profiles
 // on its AIs group (8 Oct 2026), /subagents on | off flips the switch.
 // /home too (8 Oct 2026): the Menu or the Launcher as the start page.
-export const TYPED_ONLY = new Set(['morning', 'home']);
+export const TYPED_ONLY = new Set(['morning', 'home', 'archive', 'delete', 'archived']);
 // On a remote only (8 Oct 2026): profiles are servers and models on /remote, so on this Mac's own model
 // /profiles is not in the menu (typed in full it says so).
 const REMOTE_MENU = new Set(['profiles']);

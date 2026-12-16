@@ -18,7 +18,8 @@ import { WEB_ROWS } from './web-form.mjs';
 import { withUndo, insertText, promptTextWidth, cursorCell, posAt, wordAt, moveBy, cursorLine, selectedText, undoEdit, redoEdit, editInput } from './edit-input.mjs';
 import { DOUBLE_CLICK_MS, parseCursorReply, parseMouse, REST_MS, ASK_CURSOR } from './mouse.mjs';
 import { fromScreen } from './screen-copy.mjs';
-import { addHistory } from './store.mjs';
+import { addHistory, restoreSession } from './store.mjs';
+import { reshowStart } from './panels-settings.mjs';
 import { formRows as mcpFormRows, startMcpEdit } from './mcp-form.mjs';
 import { isQuit } from '../flows/words.mjs';
 import { pick, PLACEHOLDERS, IDLE, steerable } from './app-common.mjs';
@@ -165,7 +166,7 @@ export function keysPart(self) {
     if (it.id === 'new') { self.flash('Type what you want in the box below, then press enter', 2500); return; }
     if (it.id === 'start') { self.toggleFnRef.current('home'); return; }
     if (it.id === 'mode') { self.setMode(nextMode(self.S.current.mode)); return; }
-    const slash = { model: '/model', resume: '/resume', init: '/init', settings: '/settings', look: '/home', helpers: '/profiles', memory: '/memory' }[it.id];
+    const slash = { model: '/model', resume: '/resume', init: '/init', settings: '/settings', look: '/home', helpers: '/profiles', memory: '/memory', archive: '/archive', delete: '/delete', archived: '/archived' }[it.id];
     if (slash) self.runSlash(slash);
   };
   // The start page's items from the keyboard, while it is up in a look that has them: tab from an empty
@@ -429,6 +430,31 @@ export function keysPart(self) {
       else if (key.downArrow) self.setPicker({ ...pk, index: (pk.index + 1) % n });
       else if (key.return) { self.setPicker(null); self.toggleGroup(pk.items[pk.index].key); }
       else if (key.escape || (key.ctrl && ch === 'c')) self.setPicker(null);
+      return;
+    }
+    // The conv-action picker (the home page's archive / delete / archived): ↑↓ a conversation, esc closes,
+    // enter asks (archive, delete) or brings one back (archived).
+    if (cur.picker?.kind === 'conv-action') {
+      const pk = cur.picker;
+      const n = pk.items.length;
+      if (key.upArrow) self.setPicker({ ...pk, index: (pk.index + n - 1) % n });
+      else if (key.downArrow) self.setPicker({ ...pk, index: (pk.index + 1) % n });
+      else if (key.escape || (key.ctrl && ch === 'c')) self.setPicker(null);
+      else if (key.return) {
+        const item = pk.items[pk.index];
+        if (!item) return;
+        self.setPicker(null);
+        if (pk.id === 'restore') {
+          try {
+            restoreSession(self.cwd, item.key);
+            reshowStart(self);
+            self.push({ type: 'note', text: `Brought back “${item.label}” from the archive.`, tone: 'dim' });
+          } catch (e) { self.push({ type: 'note', text: `Could not restore: ${e.message}`, tone: 'error' }); }
+          return;
+        }
+        self.convActionRef.current = { id: item.key, label: item.label, action: pk.id };
+        self.openChoice(pk.id === 'archive' ? 'archive-conv' : 'delete-conv');
+      }
       return;
     }
     // Resume picker: ↑↓ round from the last to the first, as the / menu and /settings

@@ -48,7 +48,7 @@ test('the / menu holds 18 commands and /settings the other 19; every one is stil
   expect(COMMANDS.some((c) => c.name === 'subagents')).toBe(true);
   // /agents took /morning's row (2 Oct 2026): /morning is typed only, and still a command on /help
   // /subagents too (8 Oct 2026): typed, it opens /profiles on its AIs group; and /home (8 Oct 2026), the start page's look
-  expect([...TYPED_ONLY]).toEqual(['morning', 'home']); // /subagents went to /settings (4 Dec 2026): the Sub agents row
+  expect([...TYPED_ONLY]).toEqual(['morning', 'home', 'archive', 'delete', 'archived']); // /subagents went to /settings (4 Dec 2026): the Sub agents row
   // /jumptomac (3 Oct 2026): in the whole menu where a 19th row fits (a window taller than 80 × 24),
   // and in any window once its name is typed; typed only, nobody saw it.
   // /loop (3 Oct 2026; /loops had a row after it until 9 Oct 2026, when /loop became the one command) follows it, then /mcp

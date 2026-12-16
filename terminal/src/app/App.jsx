@@ -92,7 +92,7 @@ export function App({ opts, win, onRestart }) {
     pickLevel: () => pickLevel, pickLevels: () => pickLevels, pre: () => pre, preloadRemote: () => preloadRemote,
     psConn: () => psConn, psRef: () => psRef, push: () => push, queuedRef: () => queuedRef, quit: () => quit, quittingRef: () => quittingRef,
     busyNote: () => busyNote, canStartTurn: () => canStartTurn, tasksRef: () => tasksRef,
-    railOn: () => railOn, ramGb: () => ramGb, recentRef: () => recentRef, redrawMac: () => redrawMac,
+    railOn: () => railOn, ramGb: () => ramGb, recentRef: () => recentRef, convActionRef: () => convActionRef, redrawMac: () => redrawMac,
     redrawPs: () => redrawPs, refreshCatalog: () => refreshCatalog, relimit: () => relimit,
     remoteAtStart: () => remoteAtStart, remoteFnRef: () => remoteFnRef, remoteRef: () => remoteRef,
     remoteTo: () => remoteTo, remoteWord: () => remoteWord, renewRef: () => renewRef, restartRef: () => restartRef,
@@ -273,6 +273,9 @@ export function App({ opts, win, onRestart }) {
   // walk, 7 Oct 2026, a start on a remote is held too). With --url it is printed at once.
   const [tip, setTip] = useState(() => startTip(opts.start));
   const recentRef = useRef(opts.start?.recent ?? []);
+  // The conversation being archived or deleted (the home page's rows, app-keys.mjs): its id and label, kept
+  // until the yes-or-no choice is applied (applyChoice, panels-settings.mjs).
+  const convActionRef = useRef(null);
   const holdRef = useRef(!opts.url);
   // The start page's room as it was last shown held ({ room, rows }), kept for its printed copy.
   const pageRoomRef = useRef(null);

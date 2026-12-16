@@ -12,7 +12,18 @@ import { listDocs, findDocsDir } from './weights.mjs';
 import { VERSION, MODE_OPTIONS } from './help.mjs';
 import { memoryDirs, readFacts } from '../agent/facts.mjs';
 import { rulesList } from './rules.mjs';
-import { saveSettings } from './store.mjs';
+import { saveSettings, archiveSession, deleteSession, listSessions } from './store.mjs';
+
+// After an archive, delete or restore: the list read again, and the start page, while it is the screen,
+// drawn again under a new key (its rows were printed already; as /clear does) with the notes below kept.
+export function reshowStart(self) {
+  self.recentRef.current = listSessions(self.cwd);
+  const items = self.itemsRef.current ?? [];
+  if (items[0]?.type !== 'welcome' || items.some((it) => it.type === 'user')) return;
+  self.itemsRef.current = [{ key: `welcome${++self.seq}`, type: 'welcome' }, ...items.slice(1)];
+  self.setItems(self.itemsRef.current);
+  self.win?.clear();
+}
 import { windowRemote } from './app-common.mjs';
 import { settingsValue, changePermissions } from './perms.mjs';
 import { readInstructions } from '../agent/instructions.mjs';
@@ -203,6 +214,26 @@ export function panelsSettings(self, own) {
       const r = changePermissions(self.agent.cwd, `mode ${value}`, { mode: self.agent.mode, session: self.agent.allowedPrefixes });
       if (r.mode) self.setMode(r.mode);
       self.push({ type: 'note', text: r.text, tone: r.tone ?? 'dim' });
+    } else if (id === 'archive-conv') {
+      const t = self.convActionRef.current;
+      self.convActionRef.current = null;
+      if (value !== 'yes' || !t) { self.push({ type: 'note', text: 'Left in the list. /archive asks again any time.', tone: 'dim' }); return; }
+      try {
+        archiveSession(self.cwd, t.id);
+        reshowStart(self);
+        self.push({ type: 'note', text: `Archived “${t.label}”: it is in archive/, and /archived brings it back.`, tone: 'dim' });
+      } catch (e) { self.push({ type: 'note', text: `Could not archive: ${e.message}`, tone: 'error' }); }
+      return;
+    } else if (id === 'delete-conv') {
+      const t = self.convActionRef.current;
+      self.convActionRef.current = null;
+      if (value !== 'yes' || !t) { self.push({ type: 'note', text: 'Left as it is. /delete asks again any time.', tone: 'dim' }); return; }
+      try {
+        deleteSession(self.cwd, t.id);
+        reshowStart(self);
+        self.push({ type: 'note', text: `Deleted “${t.label}”. Gone for good.`, tone: 'dim' });
+      } catch (e) { self.push({ type: 'note', text: `Could not delete: ${e.message}`, tone: 'error' }); }
+      return;
     }
   };
   return { openSettings, applyChoice };

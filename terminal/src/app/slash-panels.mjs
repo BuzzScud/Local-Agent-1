@@ -5,12 +5,15 @@ import { screenAccess, terminalApp, askScreenAccess } from '../tools/screen.mjs'
 import { remoteLabel, DEFAULT_REMOTE, sourceOf } from '../../../models/index.mjs';
 import { othersIn, projectOf } from './copies.mjs';
 import { readyRemote, remotesOf } from './remote-form.mjs';
-import { listSessions, saveUse } from './store.mjs';
+import { listSessions, saveUse, listArchivedSessions } from './store.mjs';
 import { savedMacs, macConvs } from './door.mjs';
 import { resumeRows } from './conv-move.mjs';
 import { changePermissions } from './perms.mjs';
 
-export const PANELS_COMMANDS = ['settings', 'permissions', 'copy', 'rewind', 'resume', 'web', 'mcp', 'screen', 'remote', 'connections', 'context'];
+// A conversation's "when" and "how many prompts", the way the /resume picker shows them (conv-move.mjs).
+const convWhen = (u) => { const d = new Date(u); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(); };
+const convCount = (t) => `${t} prompt${t === 1 ? '' : 's'}`;
+export const PANELS_COMMANDS = ['settings', 'permissions', 'copy', 'rewind', 'resume', 'archive', 'delete', 'archived', 'web', 'mcp', 'screen', 'remote', 'connections', 'context'];
 
 export function slashPanels(self) {
   return async (cmd, arg, busy, line) => {
@@ -68,6 +71,22 @@ export function slashPanels(self) {
           if (!items.length) { self.setPicker((cur) => (cur?.kind === 'resume' ? null : cur)); self.push({ type: 'note', text: `No earlier conversations in this folder, here or on ${macs.join(', ')}.`, tone: 'dim' }); return; }
           self.setPicker((cur) => (cur?.kind === 'resume' ? { ...cur, items, index: Math.min(cur.index, items.length - 1) } : cur));
         }).catch(() => {});
+        break;
+      }
+      // Archive or delete a conversation (the home page's "Archive a conversation" and "Delete a
+      // conversation"): a picker of this folder's conversations; enter asks, the answer confirms.
+      case 'archive':
+      case 'delete': {
+        const list = listSessions(self.cwd);
+        if (!list.length) { self.push({ type: 'note', text: `No conversations in this folder to ${cmd === 'archive' ? 'archive' : 'delete'}.`, tone: 'dim' }); break; }
+        self.setPicker({ kind: 'conv-action', id: cmd, title: cmd === 'archive' ? 'Archive a conversation' : 'Delete a conversation', index: 0, items: list.map((s) => ({ key: s.id, label: s.title, desc: `${convWhen(s.updated)} · ${convCount(s.turns)}` })) });
+        break;
+      }
+      // The archived conversations (the home page's "Archived conversations"): a picker, enter brings one back.
+      case 'archived': {
+        const list = listArchivedSessions(self.cwd);
+        if (!list.length) { self.push({ type: 'note', text: 'No archived conversations in this folder.', tone: 'dim' }); break; }
+        self.setPicker({ kind: 'conv-action', id: 'restore', title: 'Archived conversations', index: 0, items: list.map((s) => ({ key: s.id, label: s.title, desc: `${convWhen(s.updated)} · ${convCount(s.turns)} · enter brings it back` })) });
         break;
       }
       case 'web': self.openWebPicker(); break;

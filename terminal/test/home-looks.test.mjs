@@ -5,7 +5,7 @@
 import { test, expect } from 'bun:test';
 import React from 'react';
 import { renderToString } from 'ink';
-import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HomePage, homeItems, homeNav, itemAt, actionsOf, HOME_LOOKS, lookOf, nextLook } from '../src/app/home-looks.jsx';
 import { StartPage, recentRows } from '../src/app/start.jsx';
@@ -51,13 +51,13 @@ test('the Launcher is the page as it was, letter for letter, and its conversatio
   expect(items.every((it) => it.kind === 'conv')).toBe(true);
 });
 
-test('what the page offers: a new conversation, the model on this Mac (start, starting, stop), the model list, the mode, all conversations, /init without AGENTS.md, settings, the Launcher', () => {
-  expect(actionsOf({ ...START, off: true }).map((a) => a.id)).toEqual(['new', 'start', 'model', 'mode', 'resume', 'settings', 'look']);
+test('what the page offers: a new conversation, the model on this Mac (start, starting, stop), the model list, the mode, all conversations, archive and delete, the archived ones, /init without AGENTS.md, settings, the Launcher', () => {
+  expect(actionsOf({ ...START, off: true }).map((a) => a.id)).toEqual(['new', 'start', 'model', 'mode', 'resume', 'archive', 'delete', 'archived', 'settings', 'look']);
   expect(actionsOf({ ...START, off: true }).find((a) => a.id === 'start').label).toBe('Start the model');
   expect(actionsOf(START, LOADING, 0).find((a) => a.id === 'start').label).toBe('Starting ◐ 12s');
   expect(actionsOf(START).find((a) => a.id === 'start').label).toBe('Stop the model');
   expect(actionsOf({ ...START, local: false }).map((a) => a.id)).not.toContain('start'); // a remote or --url: nothing to load here
-  expect(actionsOf({ ...START, recent: [], notes: ['memory'] }).map((a) => a.id)).toEqual(['new', 'start', 'model', 'mode', 'init', 'settings', 'look']);
+  expect(actionsOf({ ...START, recent: [], notes: ['memory'] }).map((a) => a.id)).toEqual(['new', 'start', 'model', 'mode', 'archived', 'init', 'settings', 'look']);
   expect(actionsOf({ ...START, mode: 'plan' }).find((a) => a.id === 'mode').label).toBe('Mode · plan');
 });
 
@@ -124,7 +124,7 @@ test('with no conversations the Menu says so, and its actions are still there', 
   expect(draw({ start: s, width: 120 }, 120).join('\n')).toContain('No conversations here yet.');
   const items = homeItems(s, 120);
   expect(items.some((it) => it.kind === 'conv')).toBe(false);
-  expect(items.map((it) => it.id)).toEqual(['new', 'start', 'model', 'mode', 'settings', 'look']);
+  expect(items.map((it) => it.id)).toEqual(['new', 'start', 'model', 'mode', 'archived', 'settings', 'look']);
 });
 
 test('the real window opens on the Menu: tab picks, the arrows move, enter does it, esc gives the keys back; /home switches to the Launcher and back, and is kept', async () => {
@@ -165,6 +165,57 @@ test('the real window opens on the Menu: tab picks, the arrows move, enter does 
 }, 120_000);
 
 // 12 Dec 2026 (shared conversations, conv-sync.mjs): your other Mac's conversations sit among this Mac's, its name before
+
+// The home page's archive and delete: /archive moves a conversation into archive/, /delete removes it,
+// and /archived brings an archived one back (store.mjs).
+test('the Menu: /archive moves a conversation into archive/, /delete removes it, and /archived brings it back', async () => {
+  const { ENGINE, MODELS, DEFAULT_MODEL } = await import('../../models/index.mjs');
+  const D = MODELS[DEFAULT_MODEL];
+  const { cwd, env, base } = setup();
+  const home = join(base, 'home');
+  mkdirSync(join(home, 'engine', ENGINE.tag), { recursive: true });
+  mkdirSync(join(home, 'models'), { recursive: true });
+  symlinkSync(join(import.meta.dir, 'fake-llama-server.mjs'), join(home, 'engine', ENGINE.tag, 'llama-server'));
+  writeFileSync(join(home, 'models', D.file), 'stand-in');
+  const sessions = join(home, 'sessions', realpathSync(cwd).replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(-100));
+  mkdirSync(sessions, { recursive: true });
+  for (const [id, title, hours] of [['s1', 'Add a --since flag to export.mjs', 1], ['s2', 'Why does toCsv drop the header?', 5]]) {
+    writeFileSync(join(sessions, `${id}.json`), JSON.stringify({ id, title, updated: new Date(Date.now() - hours * 3600e3).toISOString(), messages: [{ role: 'user', content: title }, { role: 'assistant', content: `Answer to ${id}.` }] }));
+  }
+  const r = await runInPty({ cwd, env: { ...env, FAKE_LLAMA_LOAD_MS: '500', AGENTIC_HOME_LOOK: '' }, cols: 120, rows: 36, args: ['--no-flows'], timeoutMs: 90_000, steps: [
+    { wait: 'tab to pick from this page', ms: 30_000 }, { waitGone: 'loading · ctrl+t stop', ms: 30_000 }, { sleep: 300 },
+    // /archive: the picker (s1 first), enter picks it, the confirmation has yes already picked, enter archives it.
+    { type: '/archive' }, { sleep: 150 }, { key: 'enter' },
+    { wait: 'Archive a conversation', ms: 5_000 }, { sleep: 150 },
+    { key: 'enter' },
+    { wait: 'moved to archive/', ms: 5_000 }, { sleep: 150 },
+    { key: 'enter' },
+    { wait: 'it is in archive/', ms: 5_000 }, { sleep: 300 },
+    // /delete: the picker (s2 is the only one left), enter picks it, the confirmation has no already picked, up to yes, enter deletes it.
+    { type: '/delete' }, { sleep: 150 }, { key: 'enter' },
+    { wait: 'Delete a conversation', ms: 5_000 }, { sleep: 150 },
+    { key: 'enter' },
+    { wait: 'stays in the list', ms: 5_000 }, { sleep: 150 },
+    { key: 'up' },
+    { wait: 'gone for good', ms: 5_000 }, { sleep: 150 },
+    { key: 'enter' },
+    { wait: 'Gone for good', ms: 5_000 }, { sleep: 300 },
+    { snapshot: 'both' },
+    // /archived: the picker (s1 is the only one archived), enter brings it back (no confirmation).
+    { type: '/archived' }, { sleep: 150 }, { key: 'enter' },
+    { wait: 'Add a --since flag', ms: 5_000 }, { sleep: 150 },
+    { key: 'enter' },
+    { sleep: 300 }, { snapshot: 'restored' },
+    ...quit,
+  ] });
+  expect(r.snapshots.both).toContain('No conversations here yet.');
+  expect(r.snapshots.restored).toContain('Add a --since flag');
+  expect(existsSync(join(sessions, 's1.json'))).toBe(true); // brought back from the archive
+  expect(existsSync(join(sessions, 'archive', 's1.json'))).toBe(false); // not left in the archive
+  expect(existsSync(join(sessions, 's2.json'))).toBe(false); // deleted
+}, 120_000);
+
+
 // the time, and one open in a window there says so in amber.
 test("the Menu tags your other Mac's conversations, and one open there", () => {
   const s = { ...START, room: 24, recent: [{ ...START.recent[0], openOn: { mac: 'M2', host: 'server-1' }, mac: 'M2' }, { ...START.recent[1], mac: 'M2' }, ...START.recent.slice(2)] };

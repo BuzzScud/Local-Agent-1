@@ -329,6 +329,57 @@ export function listSessions(cwd) {
   }).filter(Boolean).sort((a, b) => b.updated.localeCompare(a.updated));
 }
 
+// The archived conversations' folder, inside the folder's session dir (listSessions only reads .json
+// files from that dir, so an archive/ folder is never in the active list).
+export const archiveDirOf = (cwd) => join(SESSIONS, slug(cwd), 'archive');
+
+// Archive a conversation: its file moves into archive/, so it leaves the active list but is kept for
+// /archived to bring it back. Returns true when it moved, false when there was nothing to archive.
+export function archiveSession(cwd, id) {
+  try {
+    const file = join(SESSIONS, slug(cwd), `${id}.json`);
+    if (!existsSync(file)) return false;
+    mkdirSync(archiveDirOf(cwd), { recursive: true });
+    renameSync(file, join(archiveDirOf(cwd), `${id}.json`));
+    return true;
+  } catch { return false; }
+}
+
+// Restore an archived conversation: its file moves back into the active list. True when it did.
+export function restoreSession(cwd, id) {
+  try {
+    const file = join(archiveDirOf(cwd), `${id}.json`);
+    if (!existsSync(file)) return false;
+    renameSync(file, join(SESSIONS, slug(cwd), `${id}.json`));
+    return true;
+  } catch { return false; }
+}
+
+// Delete a conversation: its file is removed, whether it is in the active list or archived. True when it was there.
+export function deleteSession(cwd, id) {
+  try {
+    const file = join(SESSIONS, slug(cwd), `${id}.json`);
+    if (existsSync(file)) { unlinkSync(file); return true; }
+    const archived = join(archiveDirOf(cwd), `${id}.json`);
+    if (existsSync(archived)) { unlinkSync(archived); return true; }
+    return false;
+  } catch { return false; }
+}
+
+// The archived conversations of a folder, the newest first (the same rows as listSessions).
+export function listArchivedSessions(cwd) {
+  const dir = archiveDirOf(cwd);
+  if (!existsSync(dir)) return [];
+  let names = null;
+  try { names = readSettingsFile().data?.macNames ?? null; } catch {}
+  return readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => {
+    try {
+      const s = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      return { id: s.id, title: s.title ?? '(untitled)', updated: s.updated, turns: (s.messages ?? []).filter((m) => m.role === 'user').length, ...(s.mac ? { mac: macName(s.mac, names) } : {}) };
+    } catch { return null; }
+  }).filter(Boolean).sort((a, b) => b.updated.localeCompare(a.updated));
+}
+
 // The folders conversations were had in, the latest first: [{ folder, title, updated, convs }],
 // for another Mac's "New session in" rows (door.mjs). A throwaway folder (a test's project under
 // the temp folders) is left out, and so is one that is gone.

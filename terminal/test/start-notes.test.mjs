@@ -44,7 +44,7 @@ test('the Menu says it in its own rows: the model and how fast it answered, the 
   expect(rows.find((a) => a.id === 'model').does).toContain('your prompts and files go to the Claude API');
   expect(rows.find((a) => a.id === 'mode')).toMatchObject({ label: 'Mode · bypass permissions', after: ' · kept from the last window', key: 'shift+tab', tone: 203 });
   expect(rows.find((a) => a.id === 'helpers')).toMatchObject({ label: 'Helpers · 5 models on the service', key: '/profiles' });
-  expect(rows.map((a) => a.id)).toEqual(['new', 'model', 'mode', 'helpers', 'resume', 'settings', 'look']);
+  expect(rows.map((a) => a.id)).toEqual(['new', 'model', 'mode', 'helpers', 'resume', 'archive', 'delete', 'archived', 'settings', 'look']);
   // nothing said yet (or a start on this Mac): the rows as they were
   const plain = actionsOf({ ...START, said: null, modeId: 'ask', mode: 'manual' });
   expect(plain.find((a) => a.id === 'model').label).toBe('Switch model');

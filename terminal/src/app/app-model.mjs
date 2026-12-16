@@ -156,6 +156,22 @@ export function modelPart(self) {
       const again = self.pendingSaveRef.current?.again;
       return { title: 'Remember for next time?', blurb: again ? 'What the last window found when it read the conversation again is listed above. /memory undo takes a save back.' : 'What Agentic Coder learned in that task is listed above. /memory undo takes a save back.', what: 'memory', current: 'save', options: [{ id: 'save', label: 'Save', note: 'read at every start from now on' }, { id: 'skip', label: 'Skip', note: 'not saved, and not offered again; /update memory still saves it if you ask' }] };
     }
+    // Archive or delete a conversation (the home page's rows): yes or no, the one picked from the
+    // conv-action picker (its id and label kept in convActionRef).
+    if (id === 'archive-conv') {
+      const t = self.convActionRef.current;
+      return { ask: true, title: `Archive “${t?.label ?? 'the conversation'}”?`, blurb: '', what: 'the conversation', current: 'yes', options: [
+        { id: 'yes', label: 'Archive it', recommended: true, note: 'moved to archive/; /archived brings it back' },
+        { id: 'no', label: 'No, leave it', note: 'stays in the list' },
+      ] };
+    }
+    if (id === 'delete-conv') {
+      const t = self.convActionRef.current;
+      return { ask: true, title: `Delete “${t?.label ?? 'the conversation'}”?`, blurb: '', what: 'the conversation', current: 'no', options: [
+        { id: 'yes', label: 'Delete it', note: 'gone for good' },
+        { id: 'no', label: 'No, leave it', recommended: true, note: 'stays in the list' },
+      ] };
+    }
     if (id === 'startmode') {
       const st = startModeFor(self.agent.cwd);
       const now = st && !st.here ? ` Now it starts in ${modeWord(st.mode)}, saved ${st.where === 'everywhere' ? 'for every folder' : `for ${st.key.replace(homedir(), '~')}`}.` : '';

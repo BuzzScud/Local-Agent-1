@@ -106,7 +106,12 @@ export function actionsOf(s, loading = null, k = 0) {
     modeRow(s),
     ...helpersRow(s),
     ...memoryRow(s),
-    ...(all.length ? [{ id: 'resume', label: `All conversations · ${all.length}`, key: '/resume', does: 'lists every conversation in this folder' }] : []),
+    ...(all.length ? [
+      { id: 'resume', label: `All conversations · ${all.length}`, key: '/resume', does: 'lists every conversation in this folder' },
+      { id: 'archive', label: 'Archive a conversation', key: '/archive', does: 'move one out of the list, to bring it back later' },
+      { id: 'delete', label: 'Delete a conversation', key: '/delete', does: 'remove one for good' },
+    ] : []),
+    { id: 'archived', label: 'Archived conversations', key: '/archived', does: 'the ones moved aside; enter brings one back' },
     ...(s.notes?.includes('AGENTS.md') ? [] : [{ id: 'init', label: 'Write AGENTS.md', key: '/init', does: 'writes notes about this project for the model to read' }]),
     { id: 'settings', label: 'Settings', key: '/settings', does: 'opens every setting in one menu' },
     { id: 'look', label: 'The Launcher', key: '/home', does: 'shows this page as it was before: the bot and one column' },

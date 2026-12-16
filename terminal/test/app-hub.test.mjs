@@ -118,7 +118,7 @@ test('/help: a box in the middle says the Help page opened in the browser; the p
   const { COMMANDS } = await import('../src/app/commands.mjs');
   expect(served.data.commands.map((c) => c.name)).toEqual(COMMANDS.map((c) => c.name)); // every command, from the same list
   // (/tune, 27 Oct 2026: alone it opens its panel, as /effort does)
-  expect(served.data.commands.filter((c) => c.menu).map((c) => c.name)).toEqual(['effort', 'mode', 'resume', 'tune', 'remote', 'jumptomac', 'web', 'meters', 'autostart', 'mouse']);
+  expect(served.data.commands.filter((c) => c.menu).map((c) => c.name)).toEqual(['effort', 'mode', 'resume', 'archive', 'delete', 'archived', 'tune', 'remote', 'jumptomac', 'web', 'meters', 'autostart', 'mouse']);
   expect(served.data.keys.flatMap((g) => g.rows.map(([k]) => k))).toContain('shift + ← →');
   expect(served.data.modes.map((m) => m.id)).toEqual(['auto', 'ask', 'edits', 'plan', 'bypass']); // the five modes, Auto first as in /mode
   expect(served.data.effort.map((l) => l.id)).toEqual(['low', 'high']); // the default model: no Medium
