@@ -114,9 +114,13 @@
 
   // The chat's column: all of the window until a file or the panel is open, then a column on the right you can drag.
   let chatW = null;
+  // The editor's least width (16 Dec 2026, the owner's pick "the code area itself"): 420 px of code, plus the
+  // workbench's icon bar and its Explorer while that is open, so the chat stops before the code becomes a sliver.
+  const edMin = () => { const a = el.querySelector('.wbx-act'), s = el.querySelector('.wbx-side'); return 420 + (a?.offsetWidth ?? 0) + (s && !s.hidden ? s.offsetWidth : 0); };
   const place = ({ main }) => {
     const was = rowEl.classList.contains('ed');
     rowEl.classList.toggle('ed', Boolean(main));
+    rowEl.style.setProperty('--edmin', `${edMin()}px`);
     if (chatW) rowEl.style.setProperty('--chatw', `${chatW}px`);
     if (was !== Boolean(main)) { fit(); fitModes?.(); }
     window.railPane?.(); // the rail lights one row: the pane, else its place (places.js)
@@ -124,7 +128,7 @@
   gripEl?.addEventListener('pointerdown', (e) => {
     e.preventDefault(); gripEl.setPointerCapture(e.pointerId);
     const x0 = e.clientX, from = document.getElementById('body').getBoundingClientRect().width;
-    const move = (ev) => { chatW = Math.max(360, Math.min(innerWidth - 420, from - (ev.clientX - x0))); rowEl.style.setProperty('--chatw', `${chatW}px`); };
+    const move = (ev) => { chatW = Math.max(360, Math.min(rowEl.clientWidth - edMin(), from - (ev.clientX - x0))); rowEl.style.setProperty('--chatw', `${chatW}px`); };
     const up = () => { gripEl.removeEventListener('pointermove', move); gripEl.removeEventListener('pointerup', up); host.store.set('chatW', chatW); fit(); };
     gripEl.addEventListener('pointermove', move); gripEl.addEventListener('pointerup', up);
   });

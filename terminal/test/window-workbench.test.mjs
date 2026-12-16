@@ -404,3 +404,42 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a path still being 
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 90_000);
+
+// 16 Dec 2026, the owner's screenshots of a wide window and the window plan's audit: in a wide window the conversation, the
+// chat box and the status line share one centred column; under 1000 px the chat no longer takes the rail's 52 px from
+// the editor; an open Explorer keeps the code itself 420 px; a dragged width comes back once there is room again.
+test.skipIf(needs('chrome', findChrome))('in a real browser: one centred column in a wide window, and the editor keeps 420 px of code at every width', async () => {
+  const p = await openWorkbench();
+  const size = (width) => p.on('Emulation.setDeviceMetricsOverride', { width, height: 860, deviceScaleFactor: 1, mobile: false });
+  const edges = `(() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(), b = r('#body'), i = r('#items'), f = r('#pframe'), m = r('#modes .modes');
+    return { items: Math.round(i.width), frame: Math.round(f.width), left: Math.round(i.left - f.left), right: Math.round(i.right - f.right), modes: Math.round(m.left - f.left), even: Math.round((i.left - b.left) - (b.right - 8 - i.right)) }; })()`;
+  try {
+    expect(await p.until(`Boolean(document.getElementById('pframe')) && !document.getElementById('body').classList.contains('homepage')`)).toBe(true);
+    // a wide window: the same 1060 px column for the conversation and the chat box, both edges, the spare room on both sides
+    await size(2400);
+    expect(await p.until(`document.getElementById('items').getBoundingClientRect().width === 1060`)).toBe(true);
+    expect(await p.js(edges)).toEqual({ items: 1060, frame: 1060, left: 0, right: 0, modes: 0, even: 0 });
+    // a window narrower than the column: the whole width, as before
+    await size(1100);
+    expect(await p.until(`document.getElementById('items').getBoundingClientRect().width < 1060`)).toBe(true);
+    expect(await p.js(`(() => { const e = ${edges}; return { left: e.left, right: e.right, same: e.items === e.frame }; })()`)).toEqual({ left: 0, right: 0, same: true });
+    // a file open in a 900 px window (the smallest the window goes) with a wide chat saved: the editor keeps 420 px
+    await size(900);
+    await p.js(`window.WB.openFile('src/price.mjs')`);
+    expect(await p.until(`document.getElementById('wbrow').classList.contains('ed')`)).toBe(true);
+    await p.js(`document.getElementById('wbrow').style.setProperty('--chatw', '1400px')`);
+    const at900 = await p.js(`({ chat: Math.round(document.getElementById('body').getBoundingClientRect().width), editor: Math.round(document.getElementById('wb').getBoundingClientRect().width) })`);
+    expect(at900.editor).toBeGreaterThanOrEqual(420);
+    expect(at900.chat).toBeGreaterThanOrEqual(360);
+    // the Explorer open beside it in a wider window: the code itself keeps 420 px, the Explorer is not counted in them
+    await size(1500);
+    await p.js(`window.WB.setView('files')`);
+    expect(await p.until(`!document.querySelector('#wb .wbx-side').hidden`)).toBe(true);
+    expect(await p.js(`Math.round(document.querySelector('#wb .wbx-main').getBoundingClientRect().width)`)).toBeGreaterThanOrEqual(420);
+    // a width that fits again is the width as dragged
+    await p.js(`window.WB.setView(null)`);
+    await p.js(`document.getElementById('wbrow').style.setProperty('--chatw', '600px')`);
+    expect(await p.until(`Math.round(document.getElementById('body').getBoundingClientRect().width) === 600`)).toBe(true);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);

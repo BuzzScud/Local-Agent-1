@@ -168,7 +168,12 @@ button { font: inherit; color: inherit; }
    width saved in a wider window left the editor a 100 px sliver, its file name and notice spilling over the chat). The
    editor keeps at least 420 px, and what does not fit in it is cut at its edge, never drawn over the conversation. */
 .wbrow.ed > #wb { flex: 1 1 0; overflow: hidden; }
-.wbrow.ed > .body { flex: 0 0 clamp(360px, var(--chatw, clamp(420px, 38vw, 700px)), calc(100vw - 420px)); border-left: 1px solid var(--hair); padding: 0 16px; }
+.wbrow.ed > .body { flex: 0 0 clamp(360px, var(--chatw, clamp(420px, 38vw, 700px)), calc(100vw - var(--railw, 0px) - var(--edmin, 420px))); border-left: 1px solid var(--hair); padding: 0 16px; }
+/* 16 Dec 2026 (the owner's screenshots, the window plan's audit): one rule at every width. The row is the window less the
+   rail (rail + row are the whole shell), so the rail is counted under 1000 px too: there the chat could take the rail's
+   52 px from the editor. --edmin (workbench-host.js) is 420 px of code plus the workbench's own icon bar and Explorer,
+   so an open Explorer never leaves the code a sliver. A dragged width is kept as dragged; the clamp only squeezes it
+   while the window is too narrow, and it comes back when there is room. */
 #chatgrip { display: none; flex: 0 0 0; position: relative; z-index: 4; }
 .wbrow.ed > #chatgrip { display: block; }
 #chatgrip::after { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; width: 7px; cursor: col-resize; }
@@ -184,7 +189,6 @@ button { font: inherit; color: inherit; }
 .bot { image-rendering: pixelated; flex-shrink: 0; }
 /* The rail (places.css, 11 Dec 2026) stands in for the side bar of 5-6 Dec 2026; with a file open beside the chat the
    chat keeps its column, the editor at least 420 px (the rail's width is counted in the window's). */
-@media (min-width: 1000px) { .wbrow.ed > .body { flex-basis: clamp(360px, var(--chatw, clamp(420px, 38vw, 700px)), calc(100vw - 420px - var(--railw, 0px))); } }
 /* Your message in a box of its own on the right, the model's answer in one on the left (5 Dec 2026, the owner's pick) */
 .you { margin: 18px 0 10px auto; width: fit-content; max-width: min(760px, 88%); padding: 9px 14px; background: var(--raise2); border-radius: 14px 14px 4px 14px; font: 14px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; display: flex; gap: 10px; }
 .you .m { display: none; }
@@ -283,6 +287,12 @@ button { font: inherit; color: inherit; }
 /* the scroll bar's room (8 px, ::-webkit-scrollbar) is kept beside the conversation, so the chat box ends where its boxes do */
 .modes, .tray, .menu { max-width: var(--colw, 1060px); }
 #pframe, .modes, .tray, .menu { margin-right: 8px; }
+/* One centred column (16 Dec 2026, the owner's pick "1 · Centred column", their screenshots of a wide window: the step
+   cards, the chat box and the status line stopped at 1060 px on the left while their own messages ran to the right
+   edge). The conversation and everything under it share the same two edges, the spare room split evenly on both sides;
+   the chat box keeps the scroll bar's 8 px on its right, as the conversation does. Narrower than the column: as before. */
+.body:not(.homepage) #top, .body:not(.homepage) #items, .body:not(.homepage) #live { max-width: var(--colw, 1060px); margin-left: auto; margin-right: auto; }
+.body:not(.homepage) #pframe, .body:not(.homepage) .modes, .body:not(.homepage) .tray, .body:not(.homepage) .menu { margin-left: max(0px, calc((100% - 8px - var(--colw, 1060px)) / 2)); margin-right: calc(max(0px, calc((100% - 8px - var(--colw, 1060px)) / 2)) + 8px); }
 .pframe.on { border: 1px solid var(--hair2); border-radius: 10px; overflow: hidden; }
 .pframe.on .prompt { border: 0; border-radius: 0; margin-top: 0; }
 .pframe.on .status { flex-direction: column; align-items: stretch; gap: 2px; padding: 7px 14px; min-height: 0; border-bottom: 1px solid var(--hair); background: #1b1b1e; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
