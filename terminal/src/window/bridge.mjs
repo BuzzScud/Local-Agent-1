@@ -20,7 +20,7 @@ import { askState } from '../app/app-ask.mjs';
 import { shortName, sizeLine } from '../app/attach.mjs';
 import { wbTurn, wbAct } from './bridge-wb.mjs';
 import { callWords } from './call-words.mjs';
-import { menuModels, menuEfforts, menuLocal } from '../app/model-menu.mjs';
+import { menuModels, menuEfforts, menuLocal, menuHealth } from '../app/model-menu.mjs';
 import { sharedLine, takeOverId } from '../app/app-shared.mjs';
 import { attachFeed, readFeedLine } from '../agent/feed.mjs';
 
@@ -270,7 +270,7 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
       menu: app.menu ? { kind: app.menu.kind, index: app.menu.index ?? 0, items: (app.menu.items ?? []).slice(0, 60).map((x) => ({ label: x.label, desc: x.desc ?? '' })) } : null,
       perm, panel, full,
       // the model button's menu (model-menu.mjs) and the Chats list's "Shared with M2" line (app-shared.mjs)
-      models: menuModels(self?.settings, self?.model), local: menuLocal(self?.model), ...menuEfforts(self?.model, self?.agent?.thinking, self?.agent?.effort), shared: sharedLine(self?.settings),
+      models: menuHealth(menuModels(self?.settings, self?.model), { state: app.modelState?.state, ctx: app.ctx, firstWordMs: live.firstTokenAt && live.stepStart ? live.firstTokenAt - live.stepStart : null }), local: menuLocal(self?.model), ...menuEfforts(self?.model, self?.agent?.thinking, self?.agent?.effort), shared: sharedLine(self?.settings),
       mode: app.mode, subagents: app.subagents !== false, modelName: app.modelName, modelOff: Boolean(app.modelOff), starting: Boolean(app.starting), cwd: app.cwd, cwdShort: app.cwdShort,
       model: modelNowOf(app.modelState),
       hold: Boolean(app.hold), start: app.hold ? { model: app.start?.model, effort: effortWords(knownOf(app.start).effort), cwd: app.start?.cwd, git: app.start?.git ?? null, recent: (app.start?.recent ?? []).slice(0, 12).map((r) => ({ id: r.id, title: String(r.title ?? '').replace(/\s+/g, ' ').slice(0, 140), updated: r.updated ?? null, turns: r.turns ?? 0, ...(r.mac ? { mac: r.mac } : {}), ...(r.openOn ? { openOn: r.openOn } : {}) })), convs: (app.start?.recent ?? []).length, theirs: (app.start?.recent ?? []).filter((r) => r.mac).length, memory: app.start?.memory ?? null } : null,

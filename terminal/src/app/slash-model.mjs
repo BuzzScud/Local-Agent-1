@@ -5,10 +5,14 @@ import { kindWord } from './remote-form.mjs';
 import { showLimit } from './limits.mjs';
 import { openTune, saveTuneNotes, startTuneTest } from './tune-cmd.mjs';
 import { useHelperModel } from './subagents-cmd.mjs';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, closeSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { modelPath, serverBinOf, engineOf, MODELS } from '../../../models/index.mjs';
 import { saveSettings } from './store.mjs';
-import { localByWord } from './model-menu.mjs';
+import { localByWord, GETTING } from './model-menu.mjs';
+import { selfCommand } from './sessions.mjs';
 
 // /model <name>: straight to a model on this Mac (the window's model menu sends it; 14 Dec 2026). From a remote it
 // comes back to this Mac with that model (pickHere: the remote stays saved, off); here a different model restarts
@@ -22,6 +26,34 @@ export function useLocalModel(self, word) {
   if (picked.id === self.model.id) { self.push({ type: 'note', text: `Already on ${picked.name}, on this Mac.`, tone: 'dim' }); return true; }
   saveSettings({ model: picked.id });
   self.switchModel(picked);
+  return true;
+}
+
+// /model <name> get: the menu's Get (16 Dec 2026, the owner's pick "Dimmed, with a Get button"). It runs
+// `coding setup --model <id>` behind the conversation (a download of gigabytes outlasts a typed !command's 2 minutes),
+// its output in ~/.agentic-coder/logs/setup-<id>.log, and says when it is done. The menu's row says "getting…" while it
+// runs (model-menu.mjs GETTING). It stops with the app, as every program the app starts does.
+export function getLocalModel(self, word, { run = spawn, command = selfCommand(), here = existsSync } = {}) {
+  const picked = localByWord(word);
+  if (!picked) { self.push({ type: 'note', text: `/model: no model "${word}" on this Mac's list.`, tone: 'warn' }); return false; }
+  if (GETTING.has(picked.id)) { self.push({ type: 'note', text: `${picked.name} is still being set up: its log is ${GETTING.get(picked.id).replace(homedir(), '~')}.`, tone: 'dim' }); return true; }
+  const ready = here(modelPath(picked)) && (!picked.engine || here(serverBinOf(picked)));
+  if (ready) { self.push({ type: 'note', text: `${picked.name} is already on this Mac: pick it to use it.`, tone: 'dim' }); return true; }
+  const logs = join(process.env.AGENTIC_HOME ?? join(homedir(), '.agentic-coder'), 'logs');
+  mkdirSync(logs, { recursive: true });
+  const log = join(logs, `setup-${picked.id}.log`), out = openSync(log, 'w');
+  let child;
+  try { child = run(command[0], [...command.slice(1), 'setup', '--model', picked.id], { stdio: ['ignore', out, out], env: process.env }); }
+  catch (e) { closeSync(out); self.push({ type: 'note', text: `Could not start the setup of ${picked.name}: ${e?.message ?? e}`, tone: 'warn' }); return false; }
+  closeSync(out);
+  GETTING.set(picked.id, log);
+  self.push({ type: 'note', text: `Getting ${picked.name} (${(picked.bytes / 1e9).toFixed(1)} GB) in the background: coding setup --model ${picked.id}. Its log: ${log.replace(homedir(), '~')}.`, tone: 'dim' });
+  child.on('exit', (code) => {
+    GETTING.delete(picked.id);
+    self.push(code === 0 ? { type: 'note', text: `${picked.name} is ready on this Mac: pick it in the model menu, or /model ${picked.id}.`, tone: 'ok' }
+      : { type: 'note', text: `The setup of ${picked.name} stopped (exit ${code}): ${log.replace(homedir(), '~')} says why.`, tone: 'warn' });
+  });
+  child.on('error', () => {});
   return true;
 }
 
@@ -42,6 +74,8 @@ export function slashModel(self) {
         break;
       }
       case 'model': {
+        const get = /^(.+?)\s+get$/i.exec(arg.trim());
+        if (get) { getLocalModel(self, get[1]); break; }
         if (arg.trim()) { useLocalModel(self, arg.trim()); break; }
         self.openModelPicker();
         break;

@@ -4,6 +4,7 @@
 // `/effort <id>` for a pick, so a pick goes the way the typed command does (its questions and notes too).
 import { existsSync } from 'node:fs';
 import { sourceOf, thinkingLevel, MODELS, modelPath, serverBinOf, engineOf } from '../../../models/index.mjs';
+import { ctxWord } from './remote-models.mjs';
 
 const WORD = { hearth: 'hearth', claude: 'claude', openai: 'service', machine: 'computer' };
 const hostOf = (a) => { try { return new URL(String(a)).hostname; } catch { return String(a ?? '').split(/[/:]/)[0]; } };
@@ -18,6 +19,23 @@ export function menuModels(settings, model) {
       const where = r.kind === 'claude' ? 'Claude API' : local(h) ? `this Mac · ${h}` : h;
       return { id: k, word: WORD[k], name: String(r.model || (k === 'hearth' ? 'hearth' : WORD[k])), where, on: k === inUse };
     });
+}
+
+// How each service is doing, for the menu's rows (16 Dec 2026, the owner's pick "1 · Full redesign": each row says if
+// it is online and how fast). Only from what this window has seen, never a ping of its own (traffic to a service is
+// real AI calls only): the one in use is online, connecting or not answering as its connection says, with its context
+// and how long its last reply took to start (the first word's wait). A service used earlier in this run keeps the
+// context and wait it had then, without a dot: nobody has asked it since. `seen` remembers them by service.
+const SEEN = new Map();
+const STATE = { on: 'online', connecting: 'busy', reconnecting: 'busy', loading: 'busy', down: 'offline' };
+export function menuHealth(models, { state, ctx, firstWordMs } = {}, seen = SEEN) {
+  return models.map((m) => {
+    const was = seen.get(m.id) ?? {};
+    if (!m.on) return { ...m, ...(was.ctx ? { ctx: ctxWord(was.ctx) } : {}), ...(was.ms != null ? { ms: was.ms } : {}) };
+    const now = { ctx: ctx || was.ctx || null, ms: firstWordMs != null && firstWordMs >= 0 ? Math.round(firstWordMs) : was.ms ?? null };
+    seen.set(m.id, now);
+    return { ...m, st: STATE[state] ?? null, ...(now.ctx ? { ctx: ctxWord(now.ctx) } : {}), ...(now.ms != null ? { ms: now.ms } : {}) };
+  });
 }
 
 // The efforts the model in use has ({ id, label }) and the one it runs at.
@@ -42,9 +60,12 @@ export function menuLocal(model, { here = existsSync } = {}) {
     const gb = m.bytes ? `${(m.bytes / 1e9).toFixed(1)} GB` : '';
     return { id: m.id, name: m.name, by: m.by ?? '', gb, ready: file && engine, file, engine,
       write: m.measured?.write ?? null, read: m.measured?.read ?? null, on: m.id === local,
-      setup: file && engine ? null : `coding setup --model ${m.id}` };
+      setup: file && engine ? null : `coding setup --model ${m.id}`, ...(GETTING.has(m.id) ? { getting: true } : {}) };
   }).sort((x, y) => rank(x) - rank(y));
 }
+
+// The models being set up by the menu's Get (slash-model.mjs getLocalModel): id → its log.
+export const GETTING = new Map();
 
 // A name typed after /model: a model's id, or its name or the start of it, spaces and case aside
 // ("bonsai25", "Bonsai 2.5 27B", "bonsai"); null when none or more than one fits.

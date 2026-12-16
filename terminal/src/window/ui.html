@@ -350,32 +350,51 @@ button { font: inherit; color: inherit; }
 /* The model button's menu (12 Dec 2026, the owner: "when i click on the middle button, i want it to bring up a dropdown
    menu too"): the models saved on this Mac with where each runs, the effort, and /model and /connections a row away. */
 .pill .car { font-size: 10px; opacity: .8; margin-left: 1px; } .pill.open { background: rgba(95,175,255,.2); border-color: var(--accent); }
-#mdrop { width: 384px; }
+/* The menu as a quick switcher (16 Dec 2026, the owner's pick "B", then "ensure everything is aligned, centred"): one
+   list, Services then This Mac, a filter typed on top, the effort and the two links in one strip at the bottom. One
+   inset for every part (14 px from the edge), one row height, the icon, the text and the right column all centred on
+   the row's middle, the speeds in one column with the ✓ in its own slot after it. */
+#mdrop { width: 400px; padding: 0; overflow: hidden; --in: 14px; }
+#mdrop .mq { display: flex; align-items: center; gap: 10px; height: 45px; padding: 0 var(--in); border-bottom: 1px solid var(--hair); }
+#mdrop .mq svg { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--faint); stroke-width: 1.6; stroke-linecap: round; }
+#mdrop .mq .qt { flex: 1; min-width: 0; font: 14px/20px var(--sans); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mdrop .mq .qt.ph { color: #6d6d74; }
+#mdrop .mq .qt i { display: inline-block; width: 1.5px; height: 16px; margin-left: 1px; vertical-align: -3px; background: var(--accent); animation: mqblink 1.1s steps(1) infinite; }
+@keyframes mqblink { 50% { opacity: 0; } }
+#mdrop kbd { flex: none; font: 10.5px/16px var(--mono); color: var(--faint); border: 1px solid var(--hair2); border-radius: 4px; padding: 0 5px; }
+#mdrop .ml { padding: 2px 6px 6px; max-height: min(360px, 52vh); overflow-y: auto; }
+#mdrop .grp { display: flex; align-items: center; height: 30px; padding: 4px 8px 0; font: 600 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--label); }
+#mdrop .grp span { margin-left: auto; font-weight: 400; letter-spacing: 0; text-transform: none; color: #6d6d74; }
+#mdrop .it { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 16px; column-gap: 10px; align-items: center; min-height: 48px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+#mdrop .it:hover, #mdrop .it.cur { background: rgba(255,255,255,.06); }
+#mdrop .it .ic { width: 26px; height: 26px; border-radius: 7px; background: var(--raise2); display: grid; place-items: center; }
+#mdrop .it .ic svg { width: 14px; height: 14px; fill: none; stroke: var(--dim); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#mdrop .it .tx { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+#mdrop .it .l { color: var(--text); font-size: 13px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mdrop .it .d { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--faint); font-size: 11.5px; line-height: 16px; white-space: nowrap; }
+#mdrop .it .d .dot { width: 6px; height: 6px; } #mdrop .it .d .s { overflow: hidden; text-overflow: ellipsis; }
+#mdrop .it .w { justify-self: end; color: #6d6d74; font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#mdrop .it .c { grid-row: auto; grid-column: 4; width: 16px; height: 16px; display: grid; place-items: center; }
+#mdrop .it .mk { width: 16px; height: 16px; fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#mdrop .it.off .l { color: var(--dim); } #mdrop .it.off .ic { background: rgba(255,255,255,.035); }
+#mdrop .get { justify-self: end; border: 1px solid var(--hair2); background: none; color: var(--text); font: 500 11.5px var(--sans); height: 24px; padding: 0 11px; border-radius: 6px; cursor: pointer; }
+#mdrop .get:hover { background: var(--raise2); }
+#mdrop .none { padding: 16px 8px; color: var(--faint); font-size: 12.5px; text-align: center; }
+#mdrop .none a { color: var(--text); cursor: pointer; }
+#mdrop .dock { display: flex; align-items: center; gap: 10px; height: 47px; padding: 0 var(--in); border-top: 1px solid var(--hair); }
+#mdrop .dock .k { flex: none; width: 46px; color: var(--dim); font-size: 12px; }
+#mdrop .seg { flex: 1; display: flex; align-items: center; gap: 2px; height: 28px; padding: 2px; border: 1px solid var(--hair2); border-radius: 7px; background: none; }
+#mdrop .seg button { flex: 1; justify-content: center; height: 22px; border: 0; border-radius: 5px; background: none; color: var(--dim); font: 12px var(--sans); padding: 0 10px; cursor: pointer; }
+#mdrop .seg button:hover { color: var(--text); } #mdrop .seg button.on { background: var(--text); color: #111; font-weight: 600; cursor: default; }
+#mdrop .ft a { color: var(--faint); font-size: 12px; cursor: pointer; } #mdrop .ft a:hover { color: var(--text); } #mdrop .ft .keys { margin-left: auto; }
+#mdrop .ft { display: flex; align-items: center; gap: 14px; height: 35px; padding: 0 var(--in); border-top: 1px solid var(--hair); color: #6d6d74; font-size: 11px; }
+/* the panel of /model or /connections inside the pop-up (9334a99): the app's whole panel, the pop-up's own padding */
+#mdrop.mpanel { padding: 6px; }
 #mdrop.mpanel { width: min(760px, calc(100vw - 40px)); max-height: calc(100vh - 90px); display: flex; flex-direction: column; }
 #mdrop.mpanel .mpbody { overflow: auto; min-height: 0; }
 #mdrop.mpanel .mpbody .panel { margin: 4px 0 2px; max-height: none; border: 0; }
 .mpop .mback { font: 600 12px var(--sans); color: var(--text); background: rgba(255,255,255,.06); border: 1px solid var(--hair2); border-radius: 7px; padding: 2px 9px; margin-right: 10px; cursor: pointer; }
-#mdrop .side2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 2px 4px 6px; background: rgba(255,255,255,.035); border: 1px solid var(--hair); border-radius: 9px; }
-#mdrop .side2 button { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 6px; background: none; color: var(--dim); font: 500 12.5px var(--sans); padding: 7px 8px; cursor: pointer; }
-#mdrop .side2 button:hover { color: var(--text); }
-#mdrop .side2 button.on { background: #2e2e34; color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 1px 3px rgba(0,0,0,.45); }
-#mdrop .side2 svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-#mdrop .side2 .dot { position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-#mdrop .it { grid-template-columns: 18px 1fr auto; } #mdrop .it .c { grid-column: 3; justify-self: end; }
-#mdrop .tag { font: 600 10.5px var(--sans); letter-spacing: .02em; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
-#mdrop .tag.use { color: var(--accent); background: var(--accent-bg); }
-#mdrop .tag.ok { color: var(--dim); border: 1px solid var(--hair2); }
-#mdrop .tag.no { color: var(--faint); border: 1px dashed var(--hair2); }
-#mdrop .it.off .l { color: var(--dim); } #mdrop .it.off .d { font-family: var(--mono); font-size: 11px; }
-#mdrop .it .c { color: var(--accent); }
-#mdrop .it.more .l { color: var(--dim); } #mdrop .it.more .c { color: var(--faint); font: 11px var(--mono); grid-column: 3 / span 1; white-space: nowrap; justify-self: end; }
-#mdrop .it.more { grid-template-columns: 18px 1fr auto; }
-#mdrop .eff { display: flex; align-items: center; gap: 12px; padding: 7px 10px; }
-#mdrop .eff .k { color: var(--faint); font-size: 11.5px; width: 46px; }
-#mdrop .seg { display: inline-flex; border: 1px solid var(--hair2); border-radius: 7px; overflow: hidden; }
-#mdrop .seg button { border: 0; border-left: 1px solid var(--hair2); background: none; color: var(--dim); font: 12px var(--sans); padding: 3px 12px; cursor: pointer; }
-#mdrop .seg button:first-child { border-left: 0; } #mdrop .seg button:hover { color: var(--text); }
-#mdrop .seg button.on { background: var(--accent-bg); color: var(--accent); }
+.pill .eff { color: var(--dim); font-weight: 400; } .pill .eff:empty { display: none; }
 /* the keys under the account box (the mode menu's look): one row a key, its account and month; ✓ the one in use */
 .kpop { width: 380px; max-width: calc(100vw - 28px); }
 .kpop .it { grid-template-columns: 16px minmax(0, 1fr) auto; }
@@ -560,7 +579,7 @@ button:focus-visible, .row:focus-visible, .card:focus-visible { outline: 2px sol
 <body>
 <div class="tb" id="tb" data-tauri-drag-region>
   <div class="l" data-tauri-drag-region><span class="lsp"></span></div>
-  <div class="c" data-tauri-drag-region><span id="aslot"></span><span class="pill" id="pill" data-act="modelmenu" role="button" aria-haspopup="menu" aria-expanded="false" title="Model, where it runs, effort"><span class="dot" id="pilldot"></span><span id="pillname">Agentic Coder</span><span class="car">▾</span></span><span id="uslot"></span></div>
+  <div class="c" data-tauri-drag-region><span id="aslot"></span><span class="pill" id="pill" data-act="modelmenu" role="button" aria-haspopup="menu" aria-expanded="false" title="Model, where it runs, effort"><span class="dot" id="pilldot"></span><span id="pillname">Agentic Coder</span><span class="eff" id="pilleff"></span><span class="car">▾</span></span><span id="uslot"></span></div>
   <div class="r" data-tauri-drag-region>
     <button class="kbtn" data-act="find" title="Search chats, commands, places and files ⌘K">ICON_SEARCH<span class="tx">Search or run a command</span><kbd>⌘K</kbd></button>
   </div>
@@ -1065,13 +1084,6 @@ function placeModeMenu() {
   pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px';
   pop.style.bottom = (innerHeight - r.top + 6) + 'px';
 }
-// The model button's menu (12 Dec 2026), and since 14 Dec 2026 two sides (the owner: "so i can choose between api or a
-// local model on the mac? make it look nice"): API & services, the set-ups saved on this Mac (settings.json remotes,
-// each { id, word, name, where, on }: a pick runs /remote <word>), and This Mac, its own models (model-menu.mjs
-// menuLocal, each { id, name, by, gb, ready, write, on, setup }: a pick runs /model <id>). It opens on the side the
-// model in use runs on; ←→ or a click on the switch changes side. The efforts of the model in use under both.
-function menuSide() { return S.modelTab ?? ((S.last?.local ?? []).some((m) => m.on) ? 'mac' : 'api'); }
-function menuRows() { return menuSide() === 'mac' ? (S.last?.local ?? []).map((m) => ({ ...m, side: 'mac' })) : (S.last?.models ?? []).map((m) => ({ ...m, side: 'api' })); }
 // /model and /connections inside the pop-up (16 Dec 2026, the to-do's #3, the owner: "the whole /model and /connections pages
 // inside the top pop-up, with a ← back"): the app's own panel, drawn here instead of in the prompt's place, taller, and ← Back
 // (or esc) closes it in the app and shows the menu again.
@@ -1083,31 +1095,58 @@ function menuPanelHtml() {
     + '<div class="mpbody">' + (p.board ? boardHtml(p.board) : panelHtml(p.rows)) + '</div></div>';
 }
 function menuBack() { if (menuPanelOn()) keys('\x1b'); S.menuPanel = null; S.menuPanelSeen = false; renderDrops(); }
+// The model button's menu (12 Dec 2026; two sides 14 Dec 2026), since 16 Dec 2026 one quick switcher (the owner's
+// picks: "1 · Full redesign", one list in two groups, Get for a model not here, then design "B"): the set-ups saved on
+// this Mac first (settings.json remotes, each { id, word, name, where, on } and, when known, { st, ms, ctx }: a pick
+// runs /remote <word>), then this Mac's own models (model-menu.mjs menuLocal: a pick runs /model <id>; one not here
+// has Get, which runs /model <id> too and the app says how to get it). Typing filters (S.modelQ, no field to focus:
+// the keys come here as the menu's other keys do), ↑↓ and enter pick, ←→ change the effort, esc clears then closes.
+const MM_ICON = {
+  srv: '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="4.5" rx="1"/><rect x="2.5" y="9" width="11" height="4.5" rx="1"/><path d="M5 4.75h.01M5 11.25h.01"/></svg>',
+  cloud: '<svg viewBox="0 0 16 16"><path d="M4.5 12.5h7.2a3 3 0 0 0 .4-6 4 4 0 0 0-7.7-1A3.5 3.5 0 0 0 4.5 12.5Z"/></svg>',
+  mac: '<svg viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="8" rx="1.5"/><path d="M6 13.5h4M8 11v2.5"/></svg>',
+};
+const MM_TICK = '<svg class="mk" viewBox="0 0 16 16" aria-label="in use"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+function menuRows() {
+  const q = String(S.modelQ ?? '').toLowerCase().trim();
+  const hit = (m) => !q || [m.name, m.where, m.id].some((x) => String(x ?? '').toLowerCase().includes(q));
+  return [...(S.last?.models ?? []).map((m) => ({ ...m, side: 'api' })), ...(S.last?.local ?? []).map((m) => ({ ...m, side: 'mac' }))].filter(hit);
+}
+function menuRowHtml(m, i) {
+  const mac = m.side === 'mac', here = !mac || m.ready;
+  const icon = mac ? MM_ICON.mac : m.where === 'Claude API' ? MM_ICON.cloud : MM_ICON.srv;
+  const dot = mac ? (m.ready ? 'dot' : m.getting ? 'dot busy' : 'dot off') : m.st === 'online' ? 'dot' : m.st === 'busy' ? 'dot busy' : m.st === 'offline' ? 'dot off' : '';
+  const sub = mac ? (m.ready ? [m.gb, 'ready'] : m.getting ? ['setting up on this Mac…', m.gb] : ['not on this Mac', m.gb])
+    : [m.where, m.ctx ? m.ctx + ' context' : '', m.st === 'busy' ? 'connecting…' : m.st === 'offline' ? 'not answering' : ''];
+  // the speed: a Mac model's measured writing; a service's last reply's wait for its first word
+  const w = mac ? (m.ready && m.write ? m.write + ' tok/s' : '') : m.ms != null && m.st !== 'offline' ? (m.ms < 1000 ? m.ms + ' ms' : (m.ms / 1000).toFixed(1) + ' s') : '';
+  const right = here ? '<span class="w"' + (!mac && w ? ' title="its last reply’s first word came after this"' : '') + '>' + esc(w) + '</span>'
+    : m.getting ? '<span class="w">getting…</span>' : '<button class="get" data-get="' + esc(m.id) + '">Get</button>';
+  return '<div class="it' + (i === S.modelCur ? ' cur' : '') + (here ? '' : ' off') + '" role="menuitemradio" aria-checked="' + Boolean(m.on) + '" ' + (mac ? 'data-local' : 'data-model') + '="' + esc(m.id) + '">'
+    + '<span class="ic">' + icon + '</span><span class="tx"><span class="l">' + esc(m.name) + '</span><span class="d">' + (dot ? '<i class="' + dot + '"></i>' : '') + '<span class="s">' + esc(sub.filter(Boolean).join(' · ')) + '</span></span></span>'
+    + right + '<span class="c">' + (m.on ? MM_TICK : '') + '</span></div>';
+}
 function modelMenuHtml() {
   if (menuPanelOn()) { S.menuPanelSeen = true; return menuPanelHtml(); }
   // Its panel closed in the app (a model picked, or esc there): the pop-up closes with it.
   if (S.menuPanel && S.menuPanelSeen) { S.menuPanel = null; S.menuPanelSeen = false; setTimeout(() => openModelMenu(false)); }
-  const api = S.last?.models ?? [], mac = S.last?.local ?? [], efs = S.last?.efforts ?? [], lv = S.effortNow ?? S.last?.effortLevel ?? null;
-  const side = menuSide(), rows = menuRows(), runsMac = mac.some((m) => m.on), runsApi = api.some((m) => m.on);
-  let h = '<div class="mpop" id="mdrop" role="menu"><div class="hd">Model<span>runs on ' + (runsMac ? 'this Mac' : runsApi ? 'an API' : '…') + '</span></div>';
-  h += '<div class="side2" role="tablist">'
-    + '<button role="tab" data-mtab="api" aria-selected="' + (side === 'api') + '" class="' + (side === 'api' ? 'on' : '') + '"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 12.5h7.2a3 3 0 0 0 .4-6 4 4 0 0 0-7.7-1A3.5 3.5 0 0 0 4.5 12.5Z"/></svg>API &amp; services' + (runsApi ? '<i class="dot" title="in use"></i>' : '') + '</button>'
-    + '<button role="tab" data-mtab="mac" aria-selected="' + (side === 'mac') + '" class="' + (side === 'mac' ? 'on' : '') + '"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 13.5h4M8 11v2.5"/></svg>This Mac' + (runsMac ? '<i class="dot" title="in use"></i>' : '') + '</button></div>';
-  if (side === 'api') {
-    h += api.length ? api.map((m, i) => '<div class="it' + (i === S.modelCur ? ' cur' : '') + '" role="menuitemradio" aria-checked="' + Boolean(m.on) + '" data-model="' + esc(m.id) + '"><span class="n">' + (i + 1) + '</span><span class="l">' + esc(m.name) + '</span><span class="c">' + (m.on ? '<b class="tag use">in use</b>' : '') + '</span><span class="d">' + esc(m.where) + '</span></div>').join('')
-      : '<div class="it more" data-run="/remote"><span class="n"></span><span class="l">No service saved yet: connect one</span><span class="c">/remote</span></div>';
-  } else {
-    h += mac.length ? mac.map((m, i) => {
-      const facts = m.ready ? [m.write ? m.write + ' tok/s writing' : '', m.read ? m.read + ' reading' : '', m.gb].filter(Boolean).join(' · ') : m.setup + ' · ' + m.gb;
-      const tag = m.on ? '<b class="tag use">in use</b>' : m.ready ? '<b class="tag ok">ready</b>' : '<b class="tag no">not here</b>';
-      return '<div class="it' + (i === S.modelCur ? ' cur' : '') + (m.ready ? '' : ' off') + '" role="menuitemradio" aria-checked="' + Boolean(m.on) + '" data-local="' + esc(m.id) + '"><span class="n">' + (i + 1) + '</span><span class="l">' + esc(m.name) + '</span><span class="c">' + tag + '</span><span class="d">' + esc(facts) + '</span></div>';
-    }).join('') : '<div class="it more"><span class="n"></span><span class="l">No model on this Mac\'s list</span></div>';
+  const efs = S.last?.efforts ?? [], lv = S.effortNow ?? S.last?.effortLevel ?? null, q = S.modelQ ?? '', rows = menuRows();
+  let h = '<div class="mpop" id="mdrop" role="menu"><div class="mq"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>'
+    + '<span class="qt' + (q ? '' : ' ph') + '">' + (q ? esc(q) + '<i></i>' : 'Switch model…') + '</span><kbd>esc</kbd></div><div class="ml">';
+  let i = 0;
+  for (const [side, title, note] of [['api', 'Services', 'via /remote'], ['mac', 'This Mac', 'runs here']]) {
+    const g = rows.filter((m) => m.side === side);
+    if (!g.length) continue;
+    h += '<div class="grp">' + title + '<span>' + note + '</span></div>' + g.map((m) => menuRowHtml(m, i++)).join('');
   }
-  if (efs.length > 1) h += '<div class="sep"></div><div class="eff"><span class="k">Effort</span><span class="seg">' + efs.map((l) => '<button data-effort="' + esc(l.id) + '" class="' + (l.id === lv ? 'on' : '') + '">' + esc(l.label) + '</button>').join('') + '</span></div>';
-  h += '<div class="sep"></div><div class="it more" data-run="/model"><span class="n"></span><span class="l">Every model and its settings…</span><span class="c">/model</span></div>'
-    + '<div class="it more" data-run="/connections"><span class="n"></span><span class="l">Connections…</span><span class="c">/connections</span></div>';
-  return h + '<div class="ft">←→ side · ↑↓ choose · enter or 1–' + Math.max(1, rows.length) + ' picks · esc closes</div></div>';
+  if (!rows.length) h += q ? '<div class="none">No model matches “' + esc(q) + '”</div>' : '<div class="none">No model saved yet · <a data-run="/remote">connect one</a></div>';
+  h += '</div>';
+  if (efs.length > 1) h += '<div class="dock"><span class="k">Effort</span><span class="seg">' + efs.map((l) => '<button data-effort="' + esc(l.id) + '" class="' + (l.id === lv ? 'on' : '') + '">' + esc(l.label) + '</button>').join('') + '</span></div>';
+  return h + '<div class="ft"><a data-run="/model">All models</a><a data-run="/connections">Connections</a><span class="keys">↵ switch' + (efs.length > 1 ? ' · ←→ effort' : '') + '</span></div></div>';
 }
+// The effort word the button shows after the model's name ("hearth-4.0 · High"), the menu's pick at once.
+function effortLabel(st) { const efs = st?.efforts ?? [], id = S.effortNow ?? st?.effortLevel, e = efs.find((l) => l.id === id); return efs.length > 1 && e ? e.label : ''; }
+function stepEffort(d) { const efs = S.last?.efforts ?? [], at = efs.findIndex((l) => l.id === (S.effortNow ?? S.last?.effortLevel)), to = efs[Math.max(0, Math.min(efs.length - 1, (at < 0 ? 0 : at) + d))]; if (to) pickEffort(to.id); }
 // It hangs under the button, centred on it, inside the window.
 function placeModelMenu() {
   const pop = document.getElementById('mdrop'), b = document.getElementById('pill');
@@ -1120,15 +1159,14 @@ function openModelMenu(on) {
   S.modelMenu = on; S.effortNow = null;
   if (!on && S.menuPanel) { if (menuPanelOn()) keys('\x1b'); S.menuPanel = null; S.menuPanelSeen = false; }
   const b = document.getElementById('pill'); b?.classList.toggle('open', on); b?.setAttribute('aria-expanded', String(on));
-  if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; if (S.modeMenu) openModeMenu(false); S.modelTab = null; S.modelCur = Math.max(0, menuRows().findIndex((m) => m.on)); renderUsage(S.last); }
+  if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; if (S.modeMenu) openModeMenu(false); S.modelQ = ''; S.modelCur = Math.max(0, menuRows().findIndex((m) => m.on)); renderUsage(S.last); }
   renderDrops();
 }
 function pickModel(id) { const m = (S.last?.models ?? []).find((x) => x.id === id); openModelMenu(false); if (m && !m.on) run('/remote ' + m.word); }
-// A model on this Mac: /model <id> switches to it (from a remote too); one not here yet says how to get it.
-function pickLocal(id) { const m = (S.last?.local ?? []).find((x) => x.id === id); openModelMenu(false); if (m && !m.on) run('/model ' + m.id); }
+// A model on this Mac: /model <id> switches to it (from a remote too); one not here yet is got: /model <id> get.
+function pickLocal(id) { const m = (S.last?.local ?? []).find((x) => x.id === id); openModelMenu(false); if (m && !m.on) run('/model ' + m.id + (m.ready ? '' : ' get')); }
 function pickRow(m) { if (m) (m.side === 'mac' ? pickLocal : pickModel)(m.id); }
-function menuTab(side) { if (side === menuSide()) return; S.modelTab = side; S.modelCur = Math.max(0, menuRows().findIndex((m) => m.on)); renderDrops(); }
-function pickEffort(l) { if (l !== (S.effortNow ?? S.last?.effortLevel) && run('/effort ' + l)) { S.effortNow = l; renderDrops(); } }
+function pickEffort(l) { if (l !== (S.effortNow ?? S.last?.effortLevel) && run('/effort ' + l)) { S.effortNow = l; render(); renderDrops(); } }
 function openModeMenu(on) {
   S.modeMenu = on;
   if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; S.modeCur = Math.max(0, MODE_MENU.findIndex(([k]) => k === S.last?.mode)); renderUsage(S.last); }
@@ -1492,6 +1530,8 @@ function render() {
   const st = S.last;
   const pn = document.getElementById('pillname'), name = connectedName(st);
   if (pn.textContent !== name) { pn.textContent = name; pn.parentElement.title = st?.served && shownModel(st.served.model) !== shownModel(st.modelName) ? 'Asked for ' + shownModel(st.modelName) + ' · answered by ' + shownModel(st.served.model) + (st.served.door ? ' on ' + doorName(st.served.door) : '') : name; fitBar(); }
+  const pe = document.getElementById('pilleff'), ew = effortLabel(st), et = ew ? '· ' + ew : '';
+  if (pe.textContent !== et) { pe.textContent = et; fitBar(); }
   const dot = modelNow(st).dot;
   document.getElementById('pilldot').className = 'dot' + (dot ? ' ' + dot : '');
   window.railWho?.();
@@ -1842,11 +1882,14 @@ addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); menuBack(); return; }
   } else if (S.modelMenu && !e.metaKey) {
     const ms = menuRows(), n = Math.max(1, ms.length);
-    if (e.key === 'Escape') { e.preventDefault(); openModelMenu(false); return; }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); menuTab(e.key === 'ArrowLeft' ? 'api' : 'mac'); return; }
+    if (e.key === 'Escape') { e.preventDefault(); if (S.modelQ) { S.modelQ = ''; S.modelCur = Math.max(0, menuRows().findIndex((m) => m.on)); renderDrops(); } else openModelMenu(false); return; }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepEffort(e.key === 'ArrowLeft' ? -1 : 1); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.modelCur = (S.modelCur + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; renderDrops(); return; }
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickRow(ms[S.modelCur]); return; }
-    if (/^[1-9]$/.test(e.key) && Number(e.key) <= ms.length && !e.ctrlKey && !e.altKey) { e.preventDefault(); pickRow(ms[Number(e.key) - 1]); return; }
+    if (e.key === 'Enter') { e.preventDefault(); pickRow(ms[S.modelCur]); return; }
+    // typing filters: a letter, a digit or a sign adds to it (a space once something is typed), backspace takes one off
+    if (e.key === 'Backspace') { e.preventDefault(); S.modelQ = String(S.modelQ ?? '').slice(0, -1); S.modelCur = 0; renderDrops(); return; }
+    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && (e.key !== ' ' || S.modelQ)) { e.preventDefault(); S.modelQ = String(S.modelQ ?? '') + e.key; S.modelCur = 0; renderDrops(); return; }
+    if (e.key === 'Tab' || e.key === 'Shift') { e.preventDefault(); return; }
     openModelMenu(false);
   }
   if (S.modeMenu && !e.metaKey) {
@@ -1924,7 +1967,7 @@ document.addEventListener('click', (e) => {
   // the mode's pop-up closes on a click anywhere outside it (its own button toggles it)
   if (S.modeMenu && !t.closest('#mpop') && !t.closest('[data-act="modes"]')) openModeMenu(false);
   if (S.modelMenu && !t.closest('#mdrop') && !t.closest('#pill')) openModelMenu(false);
-  const mtab = t.closest('#mdrop [data-mtab]'); if (mtab) { menuTab(mtab.dataset.mtab); return; }
+  const mget = t.closest('#mdrop [data-get]'); if (mget) { openModelMenu(false); run('/model ' + mget.dataset.get + ' get'); return; }
   const loc = t.closest('#mdrop [data-local]'); if (loc) { pickLocal(loc.dataset.local); return; }
   const mdl = t.closest('[data-model]'); if (mdl) { pickModel(mdl.dataset.model); return; }
   const eff = t.closest('[data-effort]'); if (eff) { pickEffort(eff.dataset.effort); return; }

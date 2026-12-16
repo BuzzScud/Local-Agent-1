@@ -1319,47 +1319,86 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: /model and /connect
   } finally { await p.close(); }
 }, 60_000);
 
-// the model menu has two sides, API & services and This Mac; it opens on the side the model in use runs on, ←→ or a
-// click changes side, a model here is picked with /model <id>, one not here yet says so and still runs /model (the
-// app says how to get it).
-test.skipIf(needs('chrome', findChrome))('in a real browser: the model menu has an API side and a This Mac side, and a model on this Mac is picked with /model', async () => {
+// 14 Dec 2026 (the owner: "update the agentic coder ui too, so i can choose between api or a local model on the mac"),
+// redone 16 Dec 2026 as one quick switcher (the owner's picks "1 · Full redesign", one list in two groups, Get, design
+// "B", "ensure everything is aligned, centred"): Services then This Mac in one list, ✓ on the one in use, each row's
+// place, state and speed; typing filters, esc clears then closes; Get runs /model <id> get; ←→ change the effort and
+// the button says it; every part starts and ends the same distance from the menu's edges.
+test.skipIf(needs('chrome', findChrome))('in a real browser: the model menu is one list of services and this Mac\'s models, filtered by typing, with Get and the effort, all aligned', async () => {
   const p = await openPage();
   try {
-    const models = [{ id: 'hearth', word: 'hearth', name: 'hearth', where: 'employee.hearth.monster', on: true }];
+    const models = [{ id: 'hearth', word: 'hearth', name: 'hearth-4.0', where: 'employee.hearth.monster', on: true, st: 'online', ms: 420, ctx: '256k' }, { id: 'claude', word: 'claude', name: 'claude-opus-5-5', where: 'Claude API', on: false, ctx: '1M' }];
     const local = [
       { id: 'bonsai25', name: 'Bonsai 2.5 27B', by: 'Prism ML', gb: '7.5 GB', ready: true, write: 13.8, read: 53, on: false, setup: null },
       { id: 'qwen', name: 'Qwen3.5 9B', by: 'Qwen', gb: '6.9 GB', ready: false, write: 18.1, read: 190, on: false, setup: 'coding setup --model qwen' },
     ];
-    await p.say({ ...base, models, local, efforts: [], effortLevel: null });
+    const efforts = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }];
+    await p.say({ ...base, modelName: 'hearth-4.0', models, local, efforts, effortLevel: 'high' });
     const sent = () => p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('');
-    const side = () => p.js(`document.querySelector('#mdrop .side2 .on')?.dataset.mtab ?? null`);
-    const rows = () => p.js(`[...document.querySelectorAll('#mdrop [data-local], #mdrop [data-model]')].map((i) => i.querySelector('.l').textContent + ' · ' + i.querySelector('.c').textContent)`);
+    const rows = () => p.js(`[...document.querySelectorAll('#mdrop .it')].map((i) => i.querySelector('.l').textContent + (i.getAttribute('aria-checked') === 'true' ? ' ✓' : ''))`);
+    const text = (sel) => p.js(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? null`);
+    // the button: the model and its effort
+    expect(await p.js(`document.getElementById('pill').textContent.replace(/\\s+/g, ' ').trim()`)).toBe('hearth 4.0· High▾');
     await p.click('#pill');
-    // on hearth: it opens on the API side, the dot on that side
-    expect(await side()).toBe('api');
-    expect(await rows()).toEqual(['hearth · in use']);
-    expect(await p.js(`Boolean(document.querySelector('#mdrop [data-mtab="api"] .dot')) && !document.querySelector('#mdrop [data-mtab="mac"] .dot')`)).toBe(true);
-    // the switch: This Mac lists its models, ready or not here, with their speed or the command that brings them
-    await p.click('#mdrop [data-mtab="mac"]');
-    expect(await side()).toBe('mac');
-    expect(await rows()).toEqual(['Bonsai 2.5 27B · ready', 'Qwen3.5 9B · not here']);
-    expect(await p.js(`document.querySelector('#mdrop [data-local="bonsai25"] .d').textContent`)).toBe('13.8 tok/s writing · 53 reading · 7.5 GB');
-    expect(await p.js(`document.querySelector('#mdrop [data-local="qwen"] .d').textContent`)).toBe('coding setup --model qwen · 6.9 GB');
-    // ← goes back to the API side, → to this Mac
+    // one list: the groups in order, every model, the one in use ticked and the cursor on it
+    expect(await p.js(`[...document.querySelectorAll('#mdrop .grp')].map((g) => g.firstChild.textContent)`)).toEqual(['Services', 'This Mac']);
+    expect(await rows()).toEqual(['hearth-4.0 ✓', 'claude-opus-5-5', 'Bonsai 2.5 27B', 'Qwen3.5 9B']);
+    expect(await p.js(`document.querySelector('#mdrop .it.cur')?.dataset.model`)).toBe('hearth');
+    expect(await p.js(`Boolean(document.querySelector('#mdrop [data-model="hearth"] .c svg')) && !document.querySelector('#mdrop [data-model="claude"] .c svg')`)).toBe(true);
+    // each row's place, state and speed: hearth online, its first word's wait; Claude not asked yet; this Mac's speed; Get
+    expect(await text('#mdrop [data-model="hearth"] .d')).toBe('employee.hearth.monster · 256k context');
+    expect(await p.js(`document.querySelector('#mdrop [data-model="hearth"] .d .dot').className`)).toBe('dot');
+    expect(await text('#mdrop [data-model="hearth"] .w')).toBe('420 ms');
+    expect(await p.js(`[document.querySelector('#mdrop [data-model="claude"] .d').textContent, Boolean(document.querySelector('#mdrop [data-model="claude"] .d .dot'))]`)).toEqual(['Claude API · 1M context', false]);
+    expect(await text('#mdrop [data-local="bonsai25"] .w')).toBe('13.8 tok/s');
+    expect(await text('#mdrop [data-local="qwen"] .d')).toBe('not on this Mac · 6.9 GB');
+    expect(await text('#mdrop [data-local="qwen"] .get')).toBe('Get');
+    // aligned: under the button and centred on it; the same inset on the left and the right of every part; each row's
+    // icon, text, speed and tick on one middle line; the speeds in one column
+    const lay = await p.js(`(() => {
+      const R = (e) => e.getBoundingClientRect(), m = document.getElementById('mdrop'), mr = R(m), b = R(document.getElementById('pill')), r1 = (v) => Math.round(v);
+      const mid = (e) => r1((R(e).top + R(e).bottom) / 2);
+      return { under: mr.top >= b.bottom, centred: Math.abs((mr.left + mr.right) / 2 - (b.left + b.right) / 2) < 2,
+        lefts: [m.querySelector('.mq svg'), m.querySelector('.it .ic'), m.querySelector('.dock .k'), m.querySelector('.ft a')].map((e) => r1(R(e).left - mr.left)),
+        rights: [m.querySelector('kbd'), m.querySelector('.dock .seg'), m.querySelector('.ft .keys')].map((e) => r1(mr.right - R(e).right)),
+        rows: [...m.querySelectorAll('.it')].every((it) => new Set([it, it.querySelector('.ic'), it.querySelector('.tx'), it.querySelector('.w, .get'), it.querySelector('.c')].map(mid)).size === 1),
+        speeds: new Set([...m.querySelectorAll('.it .w, .it .get')].map((e) => r1(R(e).right))).size };
+    })()`);
+    expect(lay).toEqual({ under: true, centred: true, lefts: [15, 15, 15, 15], rights: [15, 15, 15], rows: true, speeds: 1 });
+    // typing filters (no field takes the keys: they go nowhere else), backspace takes one off, esc clears, then closes
+    await p.type('bon');
+    expect([await text('#mdrop .mq .qt'), await rows()]).toEqual(['bon', ['Bonsai 2.5 27B']]);
+    await p.press('Backspace', 8);
+    expect(await text('#mdrop .mq .qt')).toBe('bo');
+    await p.type('x');
+    expect(await text('#mdrop .none')).toBe('No model matches “box”');
+    await p.press('Escape', 27);
+    expect([await text('#mdrop .mq .qt'), (await rows()).length]).toEqual(['Switch model…', 4]);
+    expect(sent()).toBe('');
+    // ←→: the effort, and the button with it
     await p.press('ArrowLeft', 37);
-    expect(await side()).toBe('api');
-    await p.press('ArrowRight', 39);
-    expect(await side()).toBe('mac');
-    // a pick runs /model <id> and closes the menu
-    await p.click('[data-local="bonsai25"]');
-    expect([sent(), await p.js(`Boolean(document.getElementById('mdrop'))`)]).toEqual(['/model bonsai25\r', false]);
-    // on Bonsai: it opens on this Mac's side, Bonsai in use; picking it again sends nothing
-    await p.say({ ...base, models: models.map((m) => ({ ...m, on: false })), local: local.map((m) => ({ ...m, on: m.id === 'bonsai25' })), efforts: [], effortLevel: null });
+    expect(sent()).toBe('/effort medium\r');
+    expect(await p.js(`document.getElementById('pilleff').textContent`)).toBe('· Medium');
+    expect(await p.js(`document.querySelector('#mdrop [data-effort="medium"]').classList.contains('on')`)).toBe(true);
+    // Get: /model qwen get, the menu closed
+    await p.click('#mdrop [data-local="qwen"] .get');
+    expect([sent(), await p.js(`Boolean(document.getElementById('mdrop'))`)]).toEqual(['/effort medium\r/model qwen get\r', false]);
+    // while it is got: the row says so and has no Get
+    await p.say({ ...base, modelName: 'hearth-4.0', models, local: local.map((m) => (m.id === 'qwen' ? { ...m, getting: true } : m)), efforts, effortLevel: 'medium' });
     await p.click('#pill');
-    expect(await side()).toBe('mac');
-    expect((await rows())[0]).toBe('Bonsai 2.5 27B · in use');
+    expect([await text('#mdrop [data-local="qwen"] .d'), await text('#mdrop [data-local="qwen"] .w'), await p.js(`Boolean(document.querySelector('#mdrop .get'))`)]).toEqual(['setting up on this Mac… · 6.9 GB', 'getting…', false]);
+    // ↓ and enter: a model on this Mac is picked with /model <id>
+    await p.press('ArrowDown', 40);
+    await p.press('ArrowDown', 40);
     await p.press('Enter', 13);
-    expect(sent()).toBe('/model bonsai25\r');
+    expect([sent().endsWith('/model bonsai25\r'), await p.js(`Boolean(document.getElementById('mdrop'))`)]).toEqual([true, false]);
+    // on Bonsai: the tick moves there; enter on the one in use sends nothing
+    const before = sent();
+    await p.say({ ...base, modelName: 'Bonsai 2.5 27B', models: models.map((m) => ({ ...m, on: false, st: undefined })), local: local.map((m) => ({ ...m, on: m.id === 'bonsai25' })), efforts, effortLevel: 'medium' });
+    await p.click('#pill');
+    expect(await rows()).toEqual(['hearth-4.0', 'claude-opus-5-5', 'Bonsai 2.5 27B ✓', 'Qwen3.5 9B']);
+    await p.press('Enter', 13);
+    expect(sent()).toBe(before);
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 90_000);
@@ -1377,7 +1416,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the model button op
     const models = [{ id: 'hearth', word: 'hearth', name: 'hearth', where: 'employee.hearth.monster', on: true }, { id: 'claude', word: 'claude', name: 'claude-opus-5-5', where: 'Claude API', on: false }];
     await p.say({ ...base, models, efforts: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High' }], effortLevel: 'high', shared: { with: 'M2', me: 'M4', ok: true, why: null } });
     const sent = () => p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('');
-    const menu = () => p.js(`(() => { const m = document.getElementById('mdrop'); return m ? [...m.querySelectorAll('[data-model]')].map((i) => i.querySelector('.l').textContent + (i.querySelector('.c').textContent ? ' ✓' : '')) : null; })()`);
+    const menu = () => p.js(`(() => { const m = document.getElementById('mdrop'); return m ? [...m.querySelectorAll('[data-model]')].map((i) => i.querySelector('.l').textContent + (i.getAttribute('aria-checked') === 'true' ? ' ✓' : '')) : null; })()`);
     expect(await menu()).toBe(null);
     await p.click('#pill');
     expect(await menu()).toEqual(['hearth ✓', 'claude-opus-5-5']);
