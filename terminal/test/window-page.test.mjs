@@ -438,7 +438,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the account list sw
     // on Claude, no hearth key yet: Add hearth's API, Bring hearth's tools
     await p.say({ ...base, usage, acct: { on: false, hearth: null, tools: null, claude: { name: 'Personal', end: 'FwAA' } } });
     await p.click('#aslot .abox');
-    expect(await p.js(`[...document.querySelectorAll('#kpop .add')].map((b) => b.textContent)`)).toEqual(['＋ Add another key', '＋ Add hearth’s API', '＋ Bring hearth’s tools']);
+    expect(await p.js(`[...document.querySelectorAll('#kpop .add')].map((b) => b.textContent)`)).toEqual(['＋ Add hearth’s API', '＋ Bring hearth’s tools', '＋ Add a Claude API key']);
     await p.click('#kpop [data-ktools]');
     expect(sent()).toContain('/remote hearth tools\r');
     // its key saved: a row of the list, by its last four, that switches to it
@@ -451,7 +451,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the account list sw
     await p.say({ ...base, usage: null, acct: { on: true, hearth: { end: 'h9Zq' }, tools: { name: 'hearth', state: 'connected', count: 57 }, claude: { name: 'Personal', end: 'FwAA' } } });
     expect(await p.js(`document.querySelector('#aslot .abox').textContent`)).toBe('hearth••••h9Zq▾');
     await p.click('#aslot .abox');
-    expect(await p.js(`document.querySelector('#kpop .hd').textContent`)).toBe('API keys · hearthclick one to switch');
+    expect(await p.js(`document.querySelector('#kpop .hd').textContent`)).toBe('API keys · 2 of 3click one to switch');
     expect(await p.js(`document.querySelector('#kpop .it[data-khearth]').getAttribute('aria-checked')`)).toBe('true');
     expect(await p.js(`document.querySelector('#kpop .kt').textContent`)).toBe('hearth’s tools · 57 tools here');
     expect(await p.js(`document.querySelector('#kpop [data-ktools]')`)).toBe(null);
@@ -1212,6 +1212,113 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the rail opens Agen
 }, 90_000);
 
 // 14 Dec 2026 (the owner: "update the agentic coder ui too, so i can choose between api or a local model on the mac"):
+// 16 Dec 2026, the Agentic Coder to-do's #3 (the owner's picks: 3 keys in total, any mix of hearth and Claude; at 3, "+ Add"
+// asks which to swap out; /model and /connections whole inside the top pop-up with ← back).
+test.skipIf(needs('chrome', findChrome))('in a real browser: every key in one list, 3 at most, a 4th swaps one out; on hearth a Claude key switches back on it', async () => {
+  const p = await openPage();
+  try {
+    const sent = () => p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('');
+    const claudeKeys = [{ id: 'claude', name: 'Personal', end: 'FwAA', saved: true }, { id: 'claude-2', name: 'Work', end: '9Qk2', saved: false }];
+    const acct = { on: true, hearth: { end: 'h9Zq' }, tools: { name: 'hearth', state: 'connected', count: 57 }, claude: { name: 'Personal', end: 'FwAA' }, claudeKeys };
+    await p.say({ ...base, usage: null, acct });
+    await p.click('#aslot .abox');
+    // on hearth: hearth's row, then BOTH Claude keys (before, only the saved one), 3 of 3
+    expect(await p.js(`document.querySelector('#kpop .hd').textContent`)).toBe('API keys · 3 of 3click one to switch');
+    expect(await p.js(`[...document.querySelectorAll('#kpop [data-kuse]')].map((r) => r.querySelector('.l').textContent)`)).toEqual(['Personal', 'Work']);
+    expect(await p.js(`document.querySelector('#kpop .it[data-khearth]').getAttribute('aria-checked')`)).toBe('true');
+    // the saved one can't be removed; the other can
+    expect(await p.js(`[...document.querySelectorAll('#kpop [data-kdel]')].map((b) => b.dataset.kdel)`)).toEqual(['claude-2']);
+    // a Claude key from hearth: it becomes the Claude API's key, then the window goes back to the Claude API
+    await p.click('#kpop [data-kuse="claude-2"]');
+    expect(sent()).toContain('/key use claude-2\r/remote claude\r');
+    // at 3, Add asks which to swap out: only a key not in use and not the saved one
+    await p.click('#aslot .abox');
+    expect(await p.js(`document.querySelector('#kpop [data-kadd]')`)).toBe(null);
+    await p.click('#kpop [data-kswap]');
+    expect(await p.js(`document.querySelector('#kpop .hd').textContent`)).toBe('API keys · 3 of 3pick one to swap out');
+    expect(await p.js(`[...document.querySelectorAll('#kpop [data-kswapout]')].map((r) => r.dataset.kswapout)`)).toEqual(['claude-2']);
+    // ← Back goes back to the list
+    await p.click('#kpop [data-kswapback]');
+    expect(await p.js(`Boolean(document.querySelector('#kpop [data-kswap]'))`)).toBe(true);
+    await p.click('#kpop [data-kswap]');
+    await p.click('#kpop [data-kswapout="claude-2"]');
+    expect(sent()).toContain('/key remove claude-2\r');
+    expect(sent()).not.toContain('/key add');
+    // once the app has removed it (the question answered there), the new key's row opens: on the Claude API first
+    await p.say({ ...base, usage: null, acct: { ...acct, claudeKeys: [claudeKeys[0]] } });
+    await Bun.sleep(100);
+    expect(sent()).toMatch(/\/key remove claude-2\r.*\/remote claude\r\/key add\r$/s);
+    // under 3: "+ Add a Claude API key" (from hearth: the Claude API first)
+    await p.click('#aslot .abox');
+    expect(await p.js(`document.querySelector('#kpop .hd').textContent`)).toBe('API keys · 2 of 3click one to switch');
+    await p.click('#kpop [data-kadd]');
+    expect(sent()).toMatch(/\/remote claude\r\/key add\r$/);
+    // on the Claude API with 2 keys and hearth's: one list of 3, the month beside each Claude key
+    const keys = [
+      { n: 1, id: 'claude', name: 'Personal', end: 'FwAA', orgEnd: '284a', month: 1.66, inUse: true, checking: false },
+      { n: 2, id: 'claude-2', name: 'Work', end: '9Qk2', orgEnd: 'c0de', month: 0, inUse: false, checking: false },
+    ];
+    const usage = { spent: 1.66, cap: null, resetsOn: Date.UTC(2026, 11, 1), month: 'November', today: 1.66, window: 0, last14: Array(14).fill(0), modelName: 'Opus 5.5', account: { pending: false, orgEnd: '284a', earlier: 0, name: 'Personal', own: false }, keys };
+    await p.say({ ...base, usage, acct: { ...acct, on: false } });
+    await p.click('#aslot .abox');
+    expect(await p.js(`document.querySelector('#kpop .hd').textContent`)).toBe('API keys · 3 of 3click one to switch');
+    expect(await p.js(`[...document.querySelectorAll('#kpop [data-kuse]')].map((r) => r.querySelector('.m').textContent)`)).toEqual(['$1.66', '$0.00']);
+    expect(await p.js(`Boolean(document.querySelector('#kpop [data-kswap]'))`)).toBe(true);
+    await p.press('Escape', 27);
+    await p.on('Emulation.setDeviceMetricsOverride', { width: 900, height: 860, deviceScaleFactor: 1, mobile: false });
+    await p.click('#aslot .abox');
+    expect(await p.js(`(() => { const k = document.getElementById('kpop').getBoundingClientRect(); return { sideways: document.documentElement.scrollWidth > innerWidth, inside: k.right <= innerWidth }; })()`)).toEqual({ sideways: false, inside: true });
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
+test.skipIf(needs('chrome', findChrome))('in a real browser: /model and /connections open whole inside the model pop-up, with ← Back; the prompt stays below', async () => {
+  const p = await openPage();
+  try {
+    const sent = () => p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('');
+    const models = [{ id: 'hearth', word: 'hearth', name: 'hearth', where: 'employee.hearth.monster', on: true }];
+    await p.say({ ...base, models, local: [], efforts: [], effortLevel: null });
+    await p.click('#pill');
+    await p.click('#mdrop [data-run="/model"]');
+    // the command went, and the pop-up stays open
+    expect(sent()).toContain('/model\r');
+    expect(await p.js(`Boolean(document.getElementById('mdrop'))`)).toBe(true);
+    // the app's panel arrives: drawn inside the pop-up, not in the prompt's place
+    const rows = ['Pick a model', '❯ hearth 4.0   employee.hearth.monster', '  hearth 3.0   employee.hearth.monster'].map((t) => [[t, null, null, 0]]);
+    await p.say({ ...base, models, local: [], efforts: [], effortLevel: null, panel: { kind: 'model', rows } });
+    expect(await p.js(`document.querySelector('#mdrop.mpanel .hd').textContent`)).toContain('Every model and its settings');
+    expect(await p.js(`document.querySelector('#mdrop.mpanel #panel').textContent`)).toContain('hearth 4.0');
+    expect(await p.js(`document.querySelectorAll('#panel').length`)).toBe(1);
+    expect(await p.js(`Boolean(document.querySelector('#bottom #panel'))`)).toBe(false);
+    // inside the window, taller than the menu
+    expect(await p.js(`(() => { const r = document.getElementById('mdrop').getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight && r.width > 400; })()`)).toBe(true);
+    // ← Back: esc to the app (its panel closes), the menu again
+    await p.click('#mdrop [data-mback]');
+    expect(sent().endsWith('\x1b')).toBe(true);
+    await p.say({ ...base, models, local: [], efforts: [], effortLevel: null });
+    expect(await p.js(`Boolean(document.querySelector('#mdrop [data-run="/connections"]'))`)).toBe(true);
+    // /connections the same way; esc goes back one level, then closes
+    await p.click('#mdrop [data-run="/connections"]');
+    expect(sent()).toContain('/connections\r');
+    await p.say({ ...base, models, local: [], efforts: [], effortLevel: null, panel: { kind: 'connections', rows: ['Connections', '  hearth · connected'].map((t) => [[t, null, null, 0]]) } });
+    expect(await p.js(`document.querySelector('#mdrop.mpanel .hd').textContent`)).toContain('Connections');
+    await p.press('Escape', 27);
+    expect(sent().endsWith('\x1b')).toBe(true);
+    await p.say({ ...base, models, local: [], efforts: [], effortLevel: null });
+    expect(await p.js(`Boolean(document.querySelector('#mdrop:not(.mpanel)'))`)).toBe(true);
+    await p.press('Escape', 27);
+    expect(await p.js(`Boolean(document.getElementById('mdrop'))`)).toBe(false);
+    // a model picked in the panel closes it in the app: the pop-up closes with it
+    await p.click('#pill');
+    await p.click('#mdrop [data-run="/model"]');
+    await p.say({ ...base, models, local: [], efforts: [], effortLevel: null, panel: { kind: 'model', rows } });
+    await p.say({ ...base, models, local: [], efforts: [], effortLevel: null });
+    await Bun.sleep(50);
+    expect(await p.js(`Boolean(document.getElementById('mdrop'))`)).toBe(false);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
 // the model menu has two sides, API & services and This Mac; it opens on the side the model in use runs on, ←→ or a
 // click changes side, a model here is picked with /model <id>, one not here yet says so and still runs /model (the
 // app says how to get it).

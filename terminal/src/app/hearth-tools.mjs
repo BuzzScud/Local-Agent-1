@@ -39,6 +39,8 @@ export function hearthAccount({ settings = {}, source = null, hub = null } = {})
     hearth: readyRemote(h) ? { end: h.keyEnd ?? '' } : null,
     tools: t ? { name: t.name, state: t.state ?? 'off', count: t.count } : null,
     claude: id ? { name: c?.name ?? '', end: c?.end ?? settings.remotes?.claude?.keyEnd ?? '' } : null,
+    // Every Claude key, for the window's one list of keys while on hearth (16 Dec 2026, the to-do's #3): names and ends only.
+    claudeKeys: ks.map((k) => ({ id: k.id, name: k.name ?? '', end: k.end ?? '', saved: k.id === id })),
   };
 }
 // Whether a switch to hearth asks about its tools: not when they are here already, nor after "Never".

@@ -341,6 +341,10 @@ button { font: inherit; color: inherit; }
    menu too"): the models saved on this Mac with where each runs, the effort, and /model and /connections a row away. */
 .pill .car { font-size: 10px; opacity: .8; margin-left: 1px; } .pill.open { background: rgba(95,175,255,.2); border-color: var(--accent); }
 #mdrop { width: 384px; }
+#mdrop.mpanel { width: min(760px, calc(100vw - 40px)); max-height: calc(100vh - 90px); display: flex; flex-direction: column; }
+#mdrop.mpanel .mpbody { overflow: auto; min-height: 0; }
+#mdrop.mpanel .mpbody .panel { margin: 4px 0 2px; max-height: none; border: 0; }
+.mpop .mback { font: 600 12px var(--sans); color: var(--text); background: rgba(255,255,255,.06); border: 1px solid var(--hair2); border-radius: 7px; padding: 2px 9px; margin-right: 10px; cursor: pointer; }
 #mdrop .side2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 2px 4px 6px; background: rgba(255,255,255,.035); border: 1px solid var(--hair); border-radius: 9px; }
 #mdrop .side2 button { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 6px; background: none; color: var(--dim); font: 500 12.5px var(--sans); padding: 7px 8px; cursor: pointer; }
 #mdrop .side2 button:hover { color: var(--text); }
@@ -1058,7 +1062,21 @@ function placeModeMenu() {
 // model in use runs on; ←→ or a click on the switch changes side. The efforts of the model in use under both.
 function menuSide() { return S.modelTab ?? ((S.last?.local ?? []).some((m) => m.on) ? 'mac' : 'api'); }
 function menuRows() { return menuSide() === 'mac' ? (S.last?.local ?? []).map((m) => ({ ...m, side: 'mac' })) : (S.last?.models ?? []).map((m) => ({ ...m, side: 'api' })); }
+// /model and /connections inside the pop-up (16 Dec 2026, the to-do's #3, the owner: "the whole /model and /connections pages
+// inside the top pop-up, with a ← back"): the app's own panel, drawn here instead of in the prompt's place, taller, and ← Back
+// (or esc) closes it in the app and shows the menu again.
+const MENU_PANELS = { '/model': 'model', '/connections': 'connections' };
+function menuPanelOn() { const p = S.last?.panel; return Boolean(S.menuPanel && p && p.kind === S.menuPanel); }
+function menuPanelHtml() {
+  const p = S.last.panel, title = S.menuPanel === 'connections' ? 'Connections' : 'Every model and its settings';
+  return '<div class="mpop mpanel" id="mdrop" role="dialog" aria-label="' + title + '"><div class="hd"><button class="mback" data-mback="1">← Back</button>' + title + '<span>esc goes back</span></div>'
+    + '<div class="mpbody">' + (p.board ? boardHtml(p.board) : panelHtml(p.rows)) + '</div></div>';
+}
+function menuBack() { if (menuPanelOn()) keys('\x1b'); S.menuPanel = null; S.menuPanelSeen = false; renderDrops(); }
 function modelMenuHtml() {
+  if (menuPanelOn()) { S.menuPanelSeen = true; return menuPanelHtml(); }
+  // Its panel closed in the app (a model picked, or esc there): the pop-up closes with it.
+  if (S.menuPanel && S.menuPanelSeen) { S.menuPanel = null; S.menuPanelSeen = false; setTimeout(() => openModelMenu(false)); }
   const api = S.last?.models ?? [], mac = S.last?.local ?? [], efs = S.last?.efforts ?? [], lv = S.effortNow ?? S.last?.effortLevel ?? null;
   const side = menuSide(), rows = menuRows(), runsMac = mac.some((m) => m.on), runsApi = api.some((m) => m.on);
   let h = '<div class="mpop" id="mdrop" role="menu"><div class="hd">Model<span>runs on ' + (runsMac ? 'this Mac' : runsApi ? 'an API' : '…') + '</span></div>';
@@ -1090,6 +1108,7 @@ function placeModelMenu() {
 }
 function openModelMenu(on) {
   S.modelMenu = on; S.effortNow = null;
+  if (!on && S.menuPanel) { if (menuPanelOn()) keys('\x1b'); S.menuPanel = null; S.menuPanelSeen = false; }
   const b = document.getElementById('pill'); b?.classList.toggle('open', on); b?.setAttribute('aria-expanded', String(on));
   if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; if (S.modeMenu) openModeMenu(false); S.modelTab = null; S.modelCur = Math.max(0, menuRows().findIndex((m) => m.on)); renderUsage(S.last); }
   renderDrops();
@@ -1299,33 +1318,47 @@ function hearthRowsHtml(acct, on) {
     : '<button class="add" data-ktools="1">＋ ' + (t ? 'Sign in to hearth’s tools' : 'Bring hearth’s tools') + '</button>';
   return row + tools;
 }
+// Every saved key in one list (16 Dec 2026, the to-do's #3, the owner's picks: "3 keys in total, any mix of hearth and
+// Claude"; at 3, "+ Add" stays and asks which key to swap out). Claude's keys with their month when on the Claude API, the
+// names and ends the app sends when on hearth (hearth-tools.mjs hearthAccount claudeKeys), and hearth's one key.
+const KEY_MAX = 3;
+function allKeysOf(u, acct) {
+  const onHearth = Boolean(acct?.on);
+  // (an app from before sends only the saved one: a row that goes back to it, as before)
+  const claude = onHearth ? (acct?.claudeKeys ?? (acct?.claude ? [{ id: '', name: acct.claude.name, end: acct.claude.end, saved: true, back: true }] : [])).map((k) => ({ ...k, kind: 'claude', inUse: false, month: null }))
+    : (u?.keys ?? []).map((k) => ({ ...k, kind: 'claude' }));
+  return { claude, hearth: acct?.hearth ? { end: acct.hearth.end, inUse: onHearth } : null, total: claude.length + (acct?.hearth ? 1 : 0) };
+}
+function claudeRowHtml(k, onHearth) {
+  if (k.back) return '<div class="it" role="menuitemradio" tabindex="0" aria-checked="false" data-kclaude="1"><span class="c"></span><span class="l' + (k.name ? '' : ' un') + '">' + esc(k.name || 'No name yet') + '</span><span class="m"><span style="color:var(--faint)">Claude</span></span>'
+    + '<span class="d"><span>key ••••' + esc(k.end || '????') + '</span><span>Claude API</span></span></div>';
+  const renaming = S.keyRename === k.id;
+  const label = renaming ? '<input class="rn" id="krn" maxlength="40" placeholder="A name, like Work" aria-label="Name for the key ending ' + esc(k.end) + '" value="' + esc(S.krnValue ?? k.name) + '">'
+    : '<span class="l' + (k.name ? '' : ' un') + '">' + esc(k.name || 'No name yet') + '</span>';
+  const month = k.checking ? '<span style="color:var(--warn)">checking</span>' : k.month != null ? money(k.month) : '<span style="color:var(--faint)">Claude</span>';
+  const removable = !k.inUse && !k.saved;
+  return '<div class="it' + (k.inUse ? ' cur' : '') + '" role="menuitemradio" tabindex="0" aria-checked="' + Boolean(k.inUse) + '" data-kuse="' + esc(k.id) + '"><span class="c">' + (k.inUse ? '✓' : '') + '</span>' + label + '<span class="m">' + month + '</span>'
+    + '<span class="d"><span>key ••••' + esc(k.end || '????') + '</span><span>' + (k.orgEnd ? 'account …' + esc(k.orgEnd) : onHearth ? 'Claude API' + (k.saved ? ' · its key' : '') : 'account not known yet') + '</span>'
+    + '<span class="acts"><button class="lk" data-kname="' + esc(k.id) + '">' + (renaming ? 'Done' : 'Name') + '</button>' + (removable ? '<button class="lk del" data-kdel="' + esc(k.id) + '">Remove</button>' : '') + '</span></span></div>';
+}
 function keyMenuHtml(u, acct) {
-  // On hearth: its rows first, then the Claude API's saved key to go back to.
-  if (!u) {
-    const c = acct?.claude;
-    const back = c ? '<div class="it" role="menuitemradio" tabindex="0" aria-checked="false" data-kclaude="1"><span class="c"></span><span class="l' + (c.name ? '' : ' un') + '">' + esc(c.name || 'No name yet') + '</span><span class="m"><span style="color:var(--faint)">Claude</span></span>'
-      + '<span class="d"><span>key ••••' + esc(c.end || '????') + '</span><span>Claude API</span></span></div>' : '<button class="add" data-kclaude="1">＋ Claude API</button>';
-    return '<div class="mpop kpop" id="kpop" role="menu"><div class="hd">API keys · hearth<span>click one to switch</span></div>' + hearthRowsHtml(acct, true)
-      + '<div class="sep"></div>' + back
-      + '<div class="ft">hearth’s key is its model only: Agentic Coder keeps its own tools, and hearth’s come with a sign-in. Back on Claude, its other keys are here again.</div></div>';
+  const all = allKeysOf(u, acct), onHearth = Boolean(acct?.on);
+  const head = '<div class="mpop kpop" id="kpop" role="menu"><div class="hd">API keys · ' + all.total + ' of ' + KEY_MAX + '<span>' + (S.keySwap ? 'pick one to swap out' : 'click one to switch') + '</span></div>';
+  // At 3, "+ Add" first asks which to swap out: a Claude key not in use (hearth's one key changes in /remote hearth).
+  if (S.keySwap) {
+    const out = all.claude.filter((k) => !k.inUse && !k.saved);
+    return head + (out.length ? out.map((k) => '<div class="it" role="menuitem" tabindex="0" data-kswapout="' + esc(k.id) + '"><span class="c"></span><span class="l' + (k.name ? '' : ' un') + '">' + esc(k.name || 'No name yet') + '</span><span class="m"><span style="color:var(--faint)">swap out</span></span><span class="d"><span>key ••••' + esc(k.end || '????') + '</span><span>Claude API</span></span></div>').join('')
+      : '<div class="it more"><span class="c"></span><span class="l">Every key here is in use: switch first, then swap.</span></div>')
+      + '<div class="sep"></div><button class="add" data-kswapback="1">← Back</button>'
+      + '<div class="ft">The one you pick is removed (the app asks first), then the new key’s row opens. hearth’s key changes in /remote hearth.</div></div>';
   }
-  const keys = u.keys || [];
-  const rows = keys.map((k) => {
-    const renaming = S.keyRename === k.id;
-    const label = renaming ? '<input class="rn" id="krn" maxlength="40" placeholder="A name, like Work" aria-label="Name for the key ending ' + esc(k.end) + '" value="' + esc(S.krnValue ?? k.name) + '">'
-      : '<span class="l' + (k.name ? '' : ' un') + '">' + esc(k.name || 'No name yet') + '</span>';
-    const month = k.checking ? '<span style="color:var(--warn)">checking</span>' : k.month != null ? money(k.month) : '<span style="color:var(--faint)">–</span>';
-    return '<div class="it' + (k.inUse ? ' cur' : '') + '" role="menuitemradio" tabindex="0" aria-checked="' + k.inUse + '" data-kuse="' + esc(k.id) + '"><span class="c">' + (k.inUse ? '✓' : '') + '</span>' + label + '<span class="m">' + month + '</span>'
-      + '<span class="d"><span>key ••••' + esc(k.end || '????') + '</span><span>' + (k.orgEnd ? 'account …' + esc(k.orgEnd) : 'account not known yet') + '</span>'
-      + '<span class="acts"><button class="lk" data-kname="' + esc(k.id) + '">' + (renaming ? 'Done' : 'Name') + '</button>' + (k.inUse ? '' : '<button class="lk del" data-kdel="' + esc(k.id) + '">Remove</button>') + '</span></span></div>';
-  }).join('');
-  const earlier = u.account?.earlier > 0.005 ? ' ' + money(u.account.earlier) + ' from earlier this month came before keys were told apart: not counted.' : '';
-  return '<div class="mpop kpop" id="kpop" role="menu"><div class="hd">API keys · Claude API<span>click one to switch</span></div>' + rows
-    + '<div class="sep"></div><button class="add" data-kadd="1">＋ Add another key</button>'
-    // hearth's API (19 Nov 2026): not a Claude key, so /remote hearth, its address and model filled in, asks for its key;
-    // once saved, a row that switches to it, and its tools (20 Nov 2026).
-    + '<div class="sep"></div>' + hearthRowsHtml(acct, false)
-    + '<div class="ft">Each key counts only its own account’s dollars, this month on this Mac. Switching asks: this window, or every window.' + earlier + '</div></div>';
+  const rows = all.claude.map((k) => claudeRowHtml(k, onHearth)).join('');
+  const add = all.total >= KEY_MAX ? '<button class="add" data-kswap="1">＋ Add a key · ' + KEY_MAX + ' is the most, so one swaps out</button>'
+    : '<button class="add" data-kadd="1">＋ Add a Claude API key</button>';
+  const earlier = !onHearth && u?.account?.earlier > 0.005 ? ' ' + money(u.account.earlier) + ' from earlier this month came before keys were told apart: not counted.' : '';
+  return head + (onHearth ? hearthRowsHtml(acct, true) + (rows ? '<div class="sep"></div>' + rows : '') : rows + '<div class="sep"></div>' + hearthRowsHtml(acct, false))
+    + '<div class="sep"></div>' + add
+    + '<div class="ft">' + (onHearth ? 'hearth’s key is its model only: Agentic Coder keeps its own tools. A Claude key switches back to the Claude API on it.' : 'Each key counts only its own account’s dollars, this month on this Mac. Switching asks: this window, or every window.' + earlier) + '</div></div>';
 }
 // Under the box, its left edge with the box's, inside the window.
 function placeKeyMenu() {
@@ -1337,7 +1370,7 @@ function placeKeyMenu() {
 }
 function openKeyMenu(on) {
   S.keyMenu = on;
-  S.keyRename = null; S.krnValue = null;
+  S.keyRename = null; S.krnValue = null; S.keySwap = false;
   if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; if (S.modeMenu) openModeMenu(false); }
   renderUsage(S.last);
   renderDrops();
@@ -1438,6 +1471,12 @@ const atEnd = (c) => !c || c.scrollHeight - c.scrollTop - c.clientHeight < 40;
 // Scrolled up from the newest: a button back to it (the conversation stops following then).
 function backButton() { const b = document.getElementById('back'); if (b) b.hidden = atEnd(document.getElementById('convo')); }
 function render() {
+  // A key swapped out at 3 (keyMenuHtml): once the app removed it, the new key's row opens (on hearth, on the Claude API first).
+  if (S.afterSwap && S.last) {
+    const n = allKeysOf(S.last.usage, S.last.acct).claude.length;
+    if (n < S.afterSwap.from) { const was = S.afterSwap; S.afterSwap = null; if (was.hearth) run('/remote claude'); run('/key add'); }
+    else if (Date.now() - S.afterSwap.at > 120000) S.afterSwap = null;
+  }
   if (S.gone) return frameOf('gone', '<div class="gone">Agentic Coder has quit. Close this window, or run coding again.</div>');
   if (S.alone) return frameOf('alone', '<div class="alone"><div class="card"><h1>Start Agentic Coder to use this window</h1><p>This is the page of Agentic Coder’s own window. It fills in when the app runs behind it, so opened on its own it stays empty.</p><div class="cmd"><span class="gt">$</span><span>coding</span><button type="button" data-act="copycmd">Copy</button></div><p class="small">Type it in Terminal in any project folder: the window opens with your conversation.</p></div></div>');
   const st = S.last;
@@ -1469,13 +1508,14 @@ function render() {
   // home says the model once, in its greeting: no "Ready" row over the box (a model starting or loading still shows)
   putStatus(home && (st.live?.phase ?? 'idle') !== 'working' && !st.queued && modelNow(st).words === 'Ready' ? '' : statusHtml(st.live || {}));
   // the tray in a place of its own: a key typed draws the box again, never its pictures
-  put('trayat', st.perm || st.panel ? '' : trayHtml(st.tray));
+  put('trayat', st.perm || (st.panel && !(S.modelMenu && S.menuPanel && st.panel.kind === S.menuPanel)) ? '' : trayHtml(st.tray));
   // the / menu over the frame; in the frame the strip and the prompt (a question or a panel in the prompt's place: no frame)
-  const boxed = !st.perm && !st.panel;
+  const inMenu = Boolean(S.modelMenu && S.menuPanel && st.panel && st.panel.kind === S.menuPanel);
+  const boxed = !st.perm && (!st.panel || inMenu);
   const bottomChanged = put('menuat', boxed ? menuHtml(st.menu) : '');
   // /connections' key field keeps what is typed and its focus when the board is drawn again (a check that came back).
   const ck = document.getElementById('ckey'), ckVal = ck ? ck.value : null, ckFocus = ck && document.activeElement === ck;
-  put('bottom', st.perm ? permHtml(st.perm) : st.panel ? (st.panel.board ? boardHtml(st.panel.board) : panelHtml(st.panel.rows)) : promptHtml(st));
+  put('bottom', st.perm ? permHtml(st.perm) : st.panel && !inMenu ? (st.panel.board ? boardHtml(st.panel.board) : panelHtml(st.panel.rows)) : promptHtml(st));
   { const k2 = document.getElementById('ckey'); if (k2) { if (ckVal !== null && k2 !== ck) k2.value = ckVal; if (ckFocus || (k2 !== ck && !k2.value)) k2.focus(); } }
   document.getElementById('pframe').classList.toggle('on', boxed);
   if (put('modes', modesHtml(st))) fitModes();
@@ -1538,7 +1578,7 @@ function renderDrops() {
   else if (S.usageCard && S.last?.meter) h += meterCardHtml(S.last.meter);
   if (S.modeMenu && S.last) h += modeMenuHtml();
   if (S.modelMenu && S.last) h += modelMenuHtml();
-  if (S.keyMenu && (S.last?.usage?.keys?.length || S.last?.acct?.on)) h += keyMenuHtml(S.last?.acct?.on ? null : S.last.usage, S.last?.acct);
+  if (S.keyMenu && (S.last?.usage?.keys?.length || S.last?.acct?.on || S.last?.acct?.hearth)) h += keyMenuHtml(S.last?.acct?.on ? null : S.last.usage, S.last?.acct);
   if (S.take) h += takeCardHtml(S.take);
   if (S.toast) h += '<div class="toast">' + esc(S.toast) + '</div>';
   if (h !== dropsHtml) {
@@ -1787,7 +1827,10 @@ addEventListener('keydown', (e) => {
   if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'w' && (S.tabs.length > 1 || S.tabs.find((t) => t.id === S.tabActive)?.state === 'gone')) { e.preventDefault(); closeTab(S.tabActive); return; }
   if (e.metaKey && e.key.toLowerCase() === 'k') { e.preventDefault(); S.folderMenu = false; renderDrops(); window.palToggle?.(); return; }
   if (e.key === 'Escape' && closePicFull()) { e.preventDefault(); return; }
-  if (S.modelMenu && !e.metaKey) {
+  // The panel inside the pop-up: esc goes back to the menu; every other key goes to the app's panel as it would below.
+  if (S.modelMenu && S.menuPanel && !e.metaKey) {
+    if (e.key === 'Escape') { e.preventDefault(); menuBack(); return; }
+  } else if (S.modelMenu && !e.metaKey) {
     const ms = menuRows(), n = Math.max(1, ms.length);
     if (e.key === 'Escape') { e.preventDefault(); openModelMenu(false); return; }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); menuTab(e.key === 'ArrowLeft' ? 'api' : 'mac'); return; }
@@ -1875,6 +1918,8 @@ document.addEventListener('click', (e) => {
   const loc = t.closest('#mdrop [data-local]'); if (loc) { pickLocal(loc.dataset.local); return; }
   const mdl = t.closest('[data-model]'); if (mdl) { pickModel(mdl.dataset.model); return; }
   const eff = t.closest('[data-effort]'); if (eff) { pickEffort(eff.dataset.effort); return; }
+  if (S.modelMenu && t.closest('[data-mback]')) { menuBack(); return; }
+  { const mr = S.modelMenu && t.closest('#mdrop [data-run]'); if (mr && MENU_PANELS[mr.dataset.run]) { S.menuPanel = MENU_PANELS[mr.dataset.run]; S.menuPanelSeen = false; renderDrops(); run(mr.dataset.run); return; } }
   if (S.modelMenu && t.closest('#mdrop [data-run]')) openModelMenu(false);
   if (t.closest('#picfull')) { closePicFull(); return; }
   const pic = t.closest('[data-pic]'); if (pic) { picFull(pic.dataset.pic); return; }
@@ -1882,12 +1927,15 @@ document.addEventListener('click', (e) => {
   if (S.keyMenu && !t.closest('#kpop') && !t.closest('[data-act="keys"]')) openKeyMenu(false);
   const kn = t.closest('[data-kname]'); if (kn) { if (S.keyRename === kn.dataset.kname) saveKeyName(); else { S.keyRename = kn.dataset.kname; S.krnValue = null; S.krnOpening = true; renderDrops(); } return; }
   const kd = t.closest('[data-kdel]'); if (kd) { openKeyMenu(false); run('/key remove ' + kd.dataset.kdel); return; }
-  if (t.closest('[data-kadd]')) { openKeyMenu(false); run('/key add'); return; }
+  if (t.closest('[data-kadd]')) { openKeyMenu(false); if (S.last?.acct?.on) run('/remote claude'); run('/key add'); return; }
+  if (t.closest('[data-kswap]')) { S.keySwap = true; renderDrops(); return; }
+  if (t.closest('[data-kswapback]')) { S.keySwap = false; renderDrops(); return; }
+  const ksw = t.closest('[data-kswapout]'); if (ksw) { const n = allKeysOf(S.last?.usage, S.last?.acct).claude.length; openKeyMenu(false); S.afterSwap = { from: n, at: Date.now(), hearth: Boolean(S.last?.acct?.on) }; run('/key remove ' + ksw.dataset.kswapout); return; }
   if (t.closest('[data-khearth]')) { openKeyMenu(false); if (!S.last?.acct?.on) run('/remote hearth'); return; }
   if (t.closest('[data-ktools]')) { openKeyMenu(false); run('/remote hearth tools'); return; }
   if (t.closest('[data-kclaude]')) { openKeyMenu(false); run('/remote claude'); return; }
   if (t.closest('#krn')) return;
-  const ku = t.closest('[data-kuse]'); if (ku) { const k = (S.last?.usage?.keys || []).find((x) => x.id === ku.dataset.kuse); openKeyMenu(false); if (k && !k.inUse) run('/key use ' + k.id); return; }
+  const ku = t.closest('[data-kuse]'); if (ku) { const k = allKeysOf(S.last?.usage, S.last?.acct).claude.find((x) => x.id === ku.dataset.kuse); openKeyMenu(false); if (k && !k.inUse) { run('/key use ' + k.id); if (S.last?.acct?.on) run('/remote claude'); } return; }
   if (t.closest('[data-act="keys"]')) { openKeyMenu(!S.keyMenu); return; }
   // /connections: a card (its own panel, or its fix), the board's buttons, the key field's Check & save.
   { const fx = t.closest('[data-cfix]'); if (fx) { send({ t: 'act', do: 'conn-card', id: fx.dataset.cfix, open: true }); return; } }

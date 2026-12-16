@@ -39,7 +39,9 @@ test('the account box\'s hearth part: its key\'s end, whether this window is on 
     claudeKeys: [{ id: 'claude', name: 'Personal', end: 'FwAA' }, { id: 'claude-2', name: 'Work', end: '9Qk2' }],
   };
   const hub = { servers: new Map([['hearth', { cfg: { name: 'hearth', runs: 'address', url: 'https://employee.hearth.monster/mcp' }, state: 'connected', tools: Array(57).fill({}) }]]) };
-  expect(H.hearthAccount({ settings, source: 'hearth', hub })).toEqual({ on: true, hearth: { end: 'h9Zq' }, tools: { name: 'hearth', state: 'connected', count: 57 }, claude: { name: 'Work', end: '9Qk2' } });
+  expect(H.hearthAccount({ settings, source: 'hearth', hub })).toEqual({ on: true, hearth: { end: 'h9Zq' }, tools: { name: 'hearth', state: 'connected', count: 57 }, claude: { name: 'Work', end: '9Qk2' },
+    // every Claude key for the window's one list (16 Dec 2026, the to-do's #3), the saved one marked
+    claudeKeys: [{ id: 'claude', name: 'Personal', end: 'FwAA', saved: false }, { id: 'claude-2', name: 'Work', end: '9Qk2', saved: true }] });
   // on Claude, no tools yet, no hearth key saved
-  expect(H.hearthAccount({ settings: { ...settings, remotes: { claude: settings.remotes.claude } }, source: 'claude', hub: null })).toEqual({ on: false, hearth: null, tools: null, claude: { name: 'Work', end: '9Qk2' } });
+  expect(H.hearthAccount({ settings: { ...settings, remotes: { claude: settings.remotes.claude } }, source: 'claude', hub: null })).toEqual({ on: false, hearth: null, tools: null, claude: { name: 'Work', end: '9Qk2' }, claudeKeys: [{ id: 'claude', name: 'Personal', end: 'FwAA', saved: false }, { id: 'claude-2', name: 'Work', end: '9Qk2', saved: true }] });
 });
