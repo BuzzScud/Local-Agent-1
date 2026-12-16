@@ -44,7 +44,13 @@ export class StepPart {
     this.toolsTiming = true;
     const start = Date.now();
     let out;
-    try { out = await this.hookedTool(call, signal); return out; } finally {
+    try {
+      out = await this.hookedTool(call, signal);
+      // The harness's record and its lines for the model (agent-harness.mjs): the status, the looks nudge, at the end.
+      const add = this.observeResult(call, out);
+      if (add && typeof out?.text === 'string') out = { ...out, text: `${out.text}${add}` };
+      return out;
+    } finally {
       this.toolsTiming = false;
       this.emit('timing', toolTiming({ name: toolNameOf(call.name, this.way), start, error: Boolean(out?.error) }));
     }
@@ -136,6 +142,7 @@ export class StepPart {
       const made = madeUpCall(call.name, raw);
       if (made && findEntry(this.mcpEntries(), made.tool).entry) return this.runMcp({ ...call, name: MCP_TOOL, args: JSON.stringify(made) }, signal);
     }
+    if (call.name === 'Done' && this.doneToolOn()) return this.doneCall(call);
     if (call.name === 'apply_patch') return this.applyPatch(call, signal);
     if (call.name === 'Edit' || call.name === 'Write') call = this.mendEdit(call);
     let parsed = parseArgs(call.name, call.args, this.way);
@@ -143,6 +150,7 @@ export class StepPart {
     // once more in raw mode and read here, where nothing is left out unsaid (rereadCall). Whole now: it runs.
     let reread = null;
     if (parsed.error && parsed.missing && (call.name === 'Write' || call.name === 'Edit')) {
+      this.count('repairs', 'missing-args');
       reread = await this.rereadCall(call, parsed.missing, signal).catch(() => null);
       if (reread?.call) { call = reread.call; parsed = parseArgs(call.name, call.args, this.way); }
     }
@@ -157,11 +165,14 @@ export class StepPart {
     const shown = display(call.name, parsed.args ?? {});
     const id = call.id;
     if (parsed.error) {
+      this.count('repairs', /not valid JSON/.test(parsed.error) ? 'bad-json' : /There is no tool called/.test(parsed.error) ? 'no-such-tool' : parsed.missing ? 'still-missing' : 'bad-args');
       this.emit('tool', { id, name: call.name, ...shown, view: { kind: 'error', message: parsed.shown ?? parsed.error }, error: true });
       // A name that is no tool at all, with MCP tools on: they are named too (Qwen3.6 made up
       // "Shop_get_note", was told only the app's tools, and said the server was not there).
       const mcpNames = /^There is no tool called/.test(parsed.error) && this.mcpFrozen ? this.mcpDefs().map((t) => t.function.name) : [];
-      return { text: mcpNames.length ? `${parsed.error} And the MCP tools: ${mcpNames.slice(0, 12).join(', ')}${mcpNames.length > 12 ? ', …' : ''}.` : parsed.error, error: true };
+      // A second bad call in a row: a call of that tool to copy, filled in with what each field holds (agent-harness.mjs).
+      const shape = this.badCallShape(call.name);
+      return { text: `${mcpNames.length ? `${parsed.error} And the MCP tools: ${mcpNames.slice(0, 12).join(', ')}${mcpNames.length > 12 ? ', …' : ''}.` : parsed.error}${shape}`, error: true, badCall: true };
     }
     const args = parsed.args;
     // A helper refuses a tool it was not given (an explore helper does not change anything).
@@ -260,7 +271,7 @@ export class StepPart {
     if (call.name === 'Read' && !this.canSee && this.visionOn && needsSight(this.cwd, args)) { try { await this.visionOn(); } catch { /* Read says why it cannot see */ } }
     if ((call.name === 'Screen' || (call.name === 'Browser' && args.action === 'shot')) && !this.canSee && this.visionOn) { try { await this.visionOn(); } catch { /* the picture goes with a line saying it cannot be seen */ } }
     // checks: the lsp helper also checks JSX, TypeScript and a page's scripts before an edit lands.
-    const env = { cwd: this.cwd, home: this.home, jobs: this.jobs, app: this.isHelper ? null : this.app ?? null, rulesSet: this.rulesSetUsed ?? 'local', notes: () => this.notesView(), rewrite: (abs) => this.readFiles.has(abs), agents: this.agentsOffered(), mcp: this.mcpOn(), permissionsNow: () => ({ mode: this.mode, rules: this.savedRules(), session: this.allowedPrefixes, self: this.selfOn(), own: this.ownOn() }), signal, maxResultChars: this.maxResultChars, bash: this.bash, read: this.model?.harness?.read, canSee: Boolean(this.canSee), onScreenSetup: () => this.emit('screen-setup', {}), web: { search: this.web?.search, key: () => searchKey(this.web?.search) }, request: this.turn?.request ?? '', searches: this.turn?.searches ?? [], blocked: this.hook('blocked'), workFolder: this.turn?.workFolder ?? null, checks: this.helpers.has('lsp'), setTodos: (t) => { this.todos = t; this.emit('todos', t); }, todos: () => this.todos, outsideOk: (name, abs) => this.mode === 'bypass' || this.desktopOpen(name, abs), askOutside: this.outsideAsker(signal) };
+    const env = { readHash: (abs) => this.readHashes?.get(abs), cwd: this.cwd, home: this.home, jobs: this.jobs, app: this.isHelper ? null : this.app ?? null, rulesSet: this.rulesSetUsed ?? 'local', notes: () => this.notesView(), rewrite: (abs) => this.readFiles.has(abs), agents: this.agentsOffered(), mcp: this.mcpOn(), permissionsNow: () => ({ mode: this.mode, rules: this.savedRules(), session: this.allowedPrefixes, self: this.selfOn(), own: this.ownOn() }), signal, maxResultChars: this.maxResultChars, bash: this.bash, read: this.model?.harness?.read, canSee: Boolean(this.canSee), onScreenSetup: () => this.emit('screen-setup', {}), web: { search: this.web?.search, key: () => searchKey(this.web?.search) }, request: this.turn?.request ?? '', searches: this.turn?.searches ?? [], blocked: this.hook('blocked'), workFolder: this.turn?.workFolder ?? null, checks: this.helpers.has('lsp'), setTodos: (t) => { this.todos = t; this.emit('todos', t); }, todos: () => this.todos, outsideOk: (name, abs) => this.mode === 'bypass' || this.desktopOpen(name, abs), askOutside: this.outsideAsker(signal) };
     // A new file goes to the Desktop unless the request says where (tools.mjs desktopDefault); a new code
     // file at the top of a code project is asked about once a message. AGENTIC_DESKTOP_DEFAULT=off: as before (the tests).
     // The page the request names, not read yet (Look before answering; 5 Oct 2026: asked to scrape a link, Qwen3.6

@@ -4,6 +4,7 @@
 // in a row); gpt-oss:120b called its own repo_browser.print_tree five times; Qwen3.6 asked for lines 95-120
 // of a 183-line file with sed and got the whole file, unnumbered, three times.
 import { test, expect, beforeEach } from 'bun:test';
+process.env.AGENTIC_HARNESS ??= 'old'; // these checks are of the app before the small-model round (16 Dec 2026); small-harness.test.mjs checks the round itself
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

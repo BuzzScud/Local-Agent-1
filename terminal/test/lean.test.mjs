@@ -20,6 +20,10 @@ const { startFakeServer } = await import('./fake-server.mjs');
 const { MODELS, DEFAULT_MODEL } = await import('../../models/index.mjs');
 
 const remote = { ...MODELS[DEFAULT_MODEL], remote: { kind: 'openai', label: 'the service', ollama: '0.12.0' } };
+// A big model (past SMALL_MAX), for the tests of what lean takes away: DEFAULT_MODEL is small, and since the small-model
+// harness (15 Dec 2026) a small model keeps its done check on lean too (abilities.mjs doneCheckOf); the last test here
+// holds that.
+const big = { ...remote, id: 'stand-in-70b', name: 'Stand-in 70B' };
 let dir;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'agentic-lean-'));
@@ -103,8 +107,8 @@ test('auto: lean on hearth as on Claude; another OpenAI-style service keeps the 
 });
 
 test('lean: none of the app\'s checks, no look first, no reminders, nothing put back; full: as before', () => {
-  const full = agentOn('http://127.0.0.1:1');
-  const lean = agentOn('http://127.0.0.1:1', { lean: true, hooks: HOOKS.map((h) => h.id), way: 'app' });
+  const full = agentOn('http://127.0.0.1:1', { model: big });
+  const lean = agentOn('http://127.0.0.1:1', { model: big, lean: true, hooks: HOOKS.map((h) => h.id), way: 'app' });
   expect(lean.way).toBe('model');
   for (const h of HOOKS) expect(lean.hook(h.id)).toBe(false);
   expect(MODEL_HOOKS.every((id) => full.hook(id))).toBe(true);
@@ -152,7 +156,7 @@ test('a change in a project whose tests fail: on lean the answer stands and the 
     { text: 'Added g in more.mjs. I did not run the tests.' }, { text: 'again' }, { text: 'again' },
   ]);
   try {
-    const a = agentOn(fake.url, { lean: true });
+    const a = agentOn(fake.url, { model: big, lean: true });
     const notes = [];
     a.on('note', (e) => notes.push(e.text));
     expect(await a.send('add g')).toBe('done');
@@ -162,6 +166,22 @@ test('a change in a project whose tests fail: on lean the answer stands and the 
     expect(notes).toContain(LEAN_NOTE);
     expect(notes.some((t) => /put back|Checking the change|Looking first|cases/i.test(t))).toBe(false);
     expect(a.messages.filter((m) => m.role === 'user')).toHaveLength(1); // only your request
+  } finally { await fake.close(); }
+});
+
+test('a small model on lean: its change in a project whose tests fail is sent back once (the done check stays on)', async () => {
+  const fake = await startFakeServer([
+    { tool: { name: 'Write', args: { path: 'more.mjs', content: 'export const g = (x) => x;\n' } } },
+    { text: 'Added g in more.mjs. All done.' }, { text: 'The tests fail on their own: exit 1 in package.json.' }, { text: 'again' }, { text: 'again' },
+  ]);
+  try {
+    const a = agentOn(fake.url, { lean: true });
+    expect(a.lean).toBe(true);
+    await a.send('add g');
+    const sent = fake.requests.filter((r) => r.stream && r.messages);
+    // a third request: the failing tests went back to it, once
+    expect(sent.length).toBeGreaterThanOrEqual(3);
+    expect(a.messages.filter((m) => m.role === 'user').length).toBeGreaterThan(1);
   } finally { await fake.close(); }
 });
 

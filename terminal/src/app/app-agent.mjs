@@ -63,7 +63,7 @@ export function makeAgent(self) {
     // saveOff: "memorySave": "off" — the model's Remember saves nothing either (agent/way.mjs).
     memory: remembers ? { embedder, claude: claudeOn(settings) ? settings.claudeNotes ?? true : false, saveOff: saveModeOf(settings) === 'off' } : null,
     // Who decides (/effort's last row) and the app's checks switched on for when the model does (/hooks).
-    way: limitsRef.current.way, hooks: hooksFrom(settings), lean: leanFrom(settings),
+    way: limitsRef.current.way, hooks: hooksFrom(settings), doneCheck: settings.doneCheck, lean: leanFrom(settings),
     // The web (/web): a search service and reading pages, each asked about first.
     web: webSettings(settings.web),
     // Helpers the model can hand work to (the Agent tool), unless "subagents": false.

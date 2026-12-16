@@ -1,0 +1,1 @@
+Add a function shellQuote(s) to src/quote.mjs that makes s one safe word for a POSIX shell: wrap it in single quotes and write each ' inside it as '\''. Add a test for it with this input: it's a "test" \ of C:\path\n

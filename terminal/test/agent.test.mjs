@@ -627,14 +627,22 @@ test('Model way with the tests hook off: an edit no check ran on is kept', async
   expect(readFileSync(join(cwd, 'export.mjs'), 'utf8')).toContain('// ok');
 });
 
-test('"done" with no file changed: on Model, only with the said-done hook on', () => {
-  const agent = new Agent({ url: 'http://127.0.0.1:1', model, cwd: project(), system: 'x' });
+test('"done" with no file changed: on Model, only with the said-done hook on (a big model; a small one always has it)', () => {
+  // A model past SMALL_MAX (agent/model-size.mjs) with the done check left on auto: the hooks decide, as before 15 Dec 2026.
+  const big = { ...model, id: 'big-70b', name: 'Big 70B' };
+  const agent = new Agent({ url: 'http://127.0.0.1:1', model: big, cwd: project(), system: 'x' });
   agent.way = 'model'; agent.hooks = new Set();
   expect(agent.hook('said-done')).toBe(false);
   agent.hooks = new Set(['said-done']);
   expect(agent.hook('said-done')).toBe(true);
   agent.way = 'app';
   expect(agent.hook('said-done')).toBe(true);
+  // The default model on this Mac is a small one: its done check holds on Model and on lean, whatever the hooks say.
+  const small = new Agent({ url: 'http://127.0.0.1:1', model, cwd: project(), system: 'x' });
+  small.way = 'model'; small.hooks = new Set(); small.lean = true;
+  expect(small.hook('said-done')).toBe(true);
+  expect(small.hook('tests')).toBe(true);
+  expect(small.hook('checkin')).toBe(false);
 });
 
 test('asksForWork and claimsDone', () => {

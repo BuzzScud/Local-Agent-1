@@ -6,6 +6,7 @@
 // against its last check run, read before claiming, a plan for several asks, the folder named from the
 // home folder, and the second look at the answer.
 import { test, expect } from 'bun:test';
+process.env.AGENTIC_HARNESS ??= 'old'; // these checks are of the app before the small-model round (16 Dec 2026); small-harness.test.mjs checks the round itself
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

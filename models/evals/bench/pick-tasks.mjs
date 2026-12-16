@@ -6,7 +6,9 @@
 // A run with no --set and no --only plays only 1–29, so the hard ones never slow a local run.
 //   --only 1,3  those numbers only (a part of the set: the record keeps it apart from full runs)
 // The order is the folder names' own (1, 10, 11 … 19, 2, 20 …), the order the runs have always had.
-export const SETS = { 28: (n) => n >= 1 && n <= 28, hard: (n) => n >= 30 && n <= 39 };
+// harness (15 Dec 2026): tasks made to measure the harness more than the model: a failure in the middle of a long run,
+// a fix that breaks another test, text hard to quote, a big file, a question in a wide project.
+export const SETS = { 28: (n) => n >= 1 && n <= 28, hard: (n) => n >= 30 && n <= 39, harness: (n) => n >= 41 && n <= 45 };
 
 export function pickTasks(folders, { only = null, set = null } = {}) {
   const num = (t) => Number(/^(\d+)-/.exec(t)?.[1]);

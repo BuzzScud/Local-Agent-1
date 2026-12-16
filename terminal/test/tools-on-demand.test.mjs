@@ -4,6 +4,7 @@
 // joins; an MCP server the request points at joins by itself. The list only grows, at its end.
 // A scripted stand-in is the model (fake-server.mjs); the MCP server is the stand-in one (fake-mcp.mjs).
 import { test, expect, afterAll } from 'bun:test';
+process.env.AGENTIC_HARNESS ??= 'old'; // these checks are of the app before the small-model round (16 Dec 2026); small-harness.test.mjs checks the round itself
 import { cpSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

@@ -1,6 +1,7 @@
 // The tools the model can call (eight, and five more when the model decides: MODEL_TOOL_DEFS): definitions it sees, argument checks,
 // what the terminal shows for each, and the code that runs them.
 import { resolve, dirname } from 'node:path';
+import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { existsSync, mkdirSync, writeFileSync, readFileSync, statSync } from 'node:fs';
 import { readFile } from '../tools/read.mjs';
@@ -88,6 +89,10 @@ export function prepare(name, args, env) {
     if (exists && statSync(p.abs).isDirectory()) {
       return { error: `${p.rel === '.' ? 'The project folder' : p.rel} is a folder. ${name} changes one file at a time: use Search to find the files, then ${name === 'Edit' ? 'Edit each one (replace_all changes every match inside one file)' : 'Write a file path'}.` };
     }
+    if (name === 'Edit' && args.from_line !== undefined && !args.old_text && editByLines()) {
+      if (!exists) return { error: `${p.rel} does not exist. Use List or Search to find the file you mean.` };
+      return byLines(p, args, env);
+    }
     if (name === 'Edit') {
       if (!exists) return { error: `${p.rel} does not exist. Use List or Search to find the file you mean.` };
       const before = readFileSync(p.abs, 'utf8');
@@ -109,6 +114,28 @@ export function prepare(name, args, env) {
   }
   return {};
 }
+
+// Edits by line numbers (AGENTIC_EDIT_FORMAT=lines; 15 Dec 2026, an A/B against old_text/new_text on small models):
+// Read shows each line's number, and Edit with from_line and to_line replaces those lines with new_text. The numbers
+// must be the ones the model saw: the file must be as it was at its last Read (env.readHash), else it reads it again.
+export const editByLines = () => process.env.AGENTIC_EDIT_FORMAT === 'lines' && !harnessOld();
+export const textHash = (text) => createHash('sha1').update(String(text)).digest('hex');
+function byLines(p, args, env) {
+  const before = readFileSync(p.abs, 'utf8');
+  const seen = env.readHash?.(p.abs);
+  if (!seen) return { error: `Read ${p.rel} first: an edit by line numbers needs the numbers as you saw them.` };
+  if (seen !== textHash(before)) return { error: `${p.rel} has changed since you last read it, so its line numbers may have moved. Read the part again, then send the Edit with the numbers you see.` };
+  const ls = before.split('\n');
+  const count = ls.at(-1) === '' ? ls.length - 1 : ls.length;
+  const a = Number(args.from_line), b = Number(args.to_line ?? args.from_line);
+  if (!(a >= 1 && b >= a && b <= count)) return { error: `from_line and to_line must be lines of ${p.rel} (1 to ${count}), with to_line not before from_line; you sent ${a} to ${b}.` };
+  const repl = String(args.new_text ?? '') === '' ? [] : String(args.new_text).replace(/\n$/, '').split('\n');
+  const after = [...ls.slice(0, a - 1), ...repl, ...ls.slice(b)].join('\n');
+  const broken = syntaxError(p.abs, after, { more: env.checks });
+  if (broken && !syntaxError(p.abs, before, { more: env.checks })) return { error: `That edit would break ${p.rel}: ${broken}. Nothing was changed. new_text replaces lines ${a} to ${b} whole: it must hold the whole new version of them.` };
+  return { abs: p.abs, rel: p.rel, before, after, how: 'lines', ...diffLines(before, after), created: false };
+}
+export const EDIT_LINES_NOTE = ' Or, by line numbers: from_line and to_line (the numbers Read shows) with new_text, which replaces those lines whole; Read the part again after each such edit.';
 
 // When a search or listing comes back empty, show what the project holds so
 // the model has something real to go on.
@@ -374,7 +401,8 @@ export async function execute(name, args, prepared, env) {
       for (let used = 0; fit < lines.length && used + lines[fit].length + 1 <= max; fit++) used += lines[fit].length + 1;
       const shown = r.shown ? Math.max(1, Math.min(fit, r.shown)) : 0;
       const head = whole || shown >= r.lineCount ? `${args.path} (${r.lineCount} lines):` : `${args.path} (lines ${from}-${from + shown - 1} of ${r.lineCount}; pass offset to read more):`;
-      return { text: `${note}${head}\n${cut(lines.slice(0, shown).join('\n'), max)}`, view: { kind: 'read', lines: shown, total: r.lineCount, content: hideBuilt(r.numbered).split('\n').slice(0, shown).join('\n') } };
+      const body = editByLines() ? hideBuilt(r.numbered).split('\n').slice(0, shown).join('\n') : lines.slice(0, shown).join('\n');
+      return { text: `${note}${head}\n${cut(body, max)}`, view: { kind: 'read', lines: shown, total: r.lineCount, content: hideBuilt(r.numbered).split('\n').slice(0, shown).join('\n') } };
     }
     case 'List': {
       // Bypass: a parent of the project named in full is that folder (tools-paths.mjs open).
@@ -415,7 +443,9 @@ export async function execute(name, args, prepared, env) {
       // Matches in the math notes (or the design examples) keep their MATH/ prefix so Read can use them as they are.
       const lines = sp.shelf ? r.lines.map((l) => `${sp.shelf.name}/${l}`) : r.lines;
       const more = (r.total > lines.length ? `\n… and ${r.total - lines.length} more matches` : '') + (r.cut ? `\n(${r.cut})` : '');
-      return { text: fixed + cut((lines.join('\n') || `No matches. Try one plain word, or Read a likely file.${sp.shelf ? '' : projectFiles(env.cwd)}`) + more, max), view: { kind: 'search', count: r.total, content: lines.join('\n') } };
+      const files = new Set(lines.map((l) => l.split(':')[0])).size;
+      const head = smallResultsOn() && r.total > 0 ? `[${r.total.toLocaleString('en-US')} match${r.total === 1 ? '' : 'es'}${lines.length < r.total ? `, the first ${lines.length} shown` : ''}, in ${files}${lines.length < r.total ? '+' : ''} file${files === 1 ? '' : 's'}]\n` : '';
+      return { text: fixed + head + cut((lines.join('\n') || `No matches. Try one plain word, or Read a likely file.${sp.shelf ? '' : projectFiles(env.cwd)}`) + more, max), view: { kind: 'search', count: r.total, content: lines.join('\n') } };
     }
     case 'Edit':
     case 'Write': {
@@ -471,14 +501,14 @@ export async function execute(name, args, prepared, env) {
       // A wait the model chose ("sleep 115; grep … run.log") ends early when a message of yours comes in.
       const wait = env.heard && waitsFirst(args.command);
       const signal = wait ? AbortSignal.any([env.signal, env.heard].filter(Boolean)) : env.signal;
-      let r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', ...(sandbox === null ? {} : { sandbox }) });
+      let r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: smallResultsOn() || env.rulesSet === 'remote', failFirst: smallResultsOn(), ...(sandbox === null ? {} : { sandbox }) });
       // Turned away by the fence, outside Bypass: one question, run it once outside the sandbox (as Claude Code asks), with
       // no change of mode. Only where someone can answer (env.askOutside: not a helper, not coding -p with nobody there).
       let ranOutside = false;
       if (!bypass && r.code !== 0 && !signal?.aborted && env.askOutside && sandboxAvailable()) {
         const why = fenceBlocked(r.lines.join('\n'), args.command);
         if (why && await env.askOutside(args.command, why)) {
-          r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', sandbox: false });
+          r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: smallResultsOn() || env.rulesSet === 'remote', failFirst: smallResultsOn(), sandbox: false });
           ranOutside = true;
         }
       }
@@ -505,7 +535,7 @@ export async function execute(name, args, prepared, env) {
       const kept = r.whole || body.length > max ? saveOutput(scripts ? outputWithScripts(r.whole ?? body) : r.whole ?? body, env.cwd) : null;
       const keptNote = kept ? `(The whole output, ${kept.lines.toLocaleString('en-US')} lines, is saved as ${kept.name}: Read it with offset and limit, or find, instead of running the command again.)` : '';
       const after = [ranOutside ? '(Run once outside the sandbox, after the user said yes.)' : '', where, failed ? tildeHint(body) : '', failed ? nodeHint(body) : '', saved ? savedNote(saved) : '', keptNote].filter(Boolean).join('\n');
-      return { text: cut(body || '(no output)', max) + status + (after ? `\n${after}` : ''), error: failed, view: { kind: 'bash', code: r.code, lines: r.lines, ms: r.ms, timedOut: r.timedOut, ...(ranOutside ? { outside: true } : {}), ...(diff ? { differs: true } : {}), ...(r.timedOut ? { after: took } : {}), ...(saved ? { saved: saved.name } : {}) }, ...(saved ? { saved } : {}) };
+      return { text: bashHead(r, secs, diff) + cut(body || '(no output)', max) + status + (after ? `\n${after}` : ''), error: failed, view: { kind: 'bash', code: r.code, lines: r.lines, ms: r.ms, timedOut: r.timedOut, ...(ranOutside ? { outside: true } : {}), ...(diff ? { differs: true } : {}), ...(r.timedOut ? { after: took } : {}), ...(saved ? { saved: saved.name } : {}) }, ...(saved ? { saved } : {}) };
     }
     case 'Jobs': return jobsTool(args, env, max);
     case 'App': return appTool(args, env, max);
@@ -544,6 +574,26 @@ export async function execute(name, args, prepared, env) {
     default:
       return { text: `Unknown tool ${name}.`, error: true, view: { kind: 'error', message: 'Unknown tool' } };
   }
+}
+
+// The small-model harness (15 Dec 2026): failing lines first and passing tests folded on every model, a header line on
+// each command's result, and a smaller result room on a small window. AGENTIC_SMALL_RESULTS=off: as before, for a
+// before/after measurement.
+export const smallResultsOn = () => process.env.AGENTIC_SMALL_RESULTS !== 'off' && !harnessOld();
+// AGENTIC_HARNESS=old: every change of the small-model round off at once (the before side of harness-ab.mjs).
+export const harnessOld = () => process.env.AGENTIC_HARNESS === 'old';
+// A command's result starts with what a small model must not miss when it failed or was long: the exit code, the time,
+// how much it printed, and whether the failures were pulled to the top (run.mjs failuresFirst). The prose status after the
+// output stays. A short run that ended well has none.
+export function bashHead(r, secs, differs = false) {
+  if (!smallResultsOn()) return '';
+  // Only when it tells something: a short run that ended well reads plainly as it is.
+  const long = (r.total ?? 0) > (r.lines ?? []).length || (r.lines ?? []).some((l) => /^… [\d,]+ lines cut …$/.test(l));
+  if (r.code === 0 && !r.timedOut && !differs && !long) return '';
+  const code = r.timedOut ? 'stopped at its time limit' : r.code === 0 ? 'exit 0' : differs ? 'exit 1 (the files differ)' : `exit ${r.code ?? '?'}`;
+  const total = r.total ?? (r.lines ?? []).filter((l) => l !== '').length;
+  const size = total > 0 ? `${total.toLocaleString('en-US')} line${total === 1 ? '' : 's'}${r.failuresFirst ? ', failing lines first' : total > r.lines.filter((l) => !/^… [\d,]+ lines cut …$/.test(l)).length ? ', the start and the end shown' : ''}` : 'no output';
+  return `[${code} · ${secs} · ${size}]\n`;
 }
 
 // A search that found nothing: grep (rg, ag, ack) ends with exit code 1 and prints nothing when no

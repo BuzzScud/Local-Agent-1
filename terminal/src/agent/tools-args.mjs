@@ -113,6 +113,8 @@ export function normalizeArgs(name, raw, way = 'model') {
   }
   // hearth's Write adds to the end (tools-defs.mjs HEARTH_WRITE_DEF); the shared definition does not list it.
   if (name === 'Write' && raw?.append !== undefined) out.append = raw.append;
+  // Edits by line numbers (AGENTIC_EDIT_FORMAT=lines, an A/B of 15 Dec 2026): kept whatever the definition lists.
+  if (name === 'Edit') for (const k of ['from_line', 'to_line']) if (raw?.[k] !== undefined && raw[k] !== null && Number.isFinite(Number(raw[k]))) out[k] = Math.round(Number(raw[k]));
   // A plan sent as text (4 Oct 2026: qwen3-coder-next sent its list as a string of JSON three times,
   // Qwen3.6 a numbered plan, each told "must be a list"): JSON read as the list it is, else a step a line.
   if (name === 'TodoWrite' && typeof out.todos === 'string') out.todos = planOf(out.todos);
@@ -221,7 +223,8 @@ export function parseArgs(name, json, way = 'app') {
   if (name === 'Search' && args.pattern && args.patterns !== undefined) delete args.patterns;
   // Ask's choices sent as a string of JSON are read as the list they are.
   if (name === 'Ask') for (const k of ['options', 'more']) if (typeof args[k] === 'string') { try { const v = JSON.parse(args[k]); if (Array.isArray(v)) args[k] = v; } catch {} }
-  for (const req of (name === 'Read' && args.paths) || (name === 'Search' && args.patterns) ? [] : (name === 'Search' ? ['pattern'] : def.parameters.required ?? [])) {
+  const byLines = name === 'Edit' && args.from_line !== undefined && !args.old_text;
+  for (const req of (name === 'Read' && args.paths) || (name === 'Search' && args.patterns) ? [] : (name === 'Search' ? ['pattern'] : byLines ? ['path', 'new_text'] : def.parameters.required ?? [])) {
     if (args[req] === undefined || args[req] === null || (typeof args[req] === 'string' && req !== 'new_text' && !args[req].length)) return { error: needsText(name, req), missing: req };
   }
   for (const [k, v] of Object.entries(args)) {

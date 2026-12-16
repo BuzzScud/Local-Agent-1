@@ -37,6 +37,48 @@ export function squeezeTests(lines) {
   return out;
 }
 
+// The lines that say what failed (15 Dec 2026, the small-model harness review): a long test run or build was kept as its
+// first and last halves, so a failure in the middle was the part cut, and a small model ran the suite again to find it.
+// FAIL_LINE marks a line that reports a failure in the test runners and compilers this app meets (bun, node --test, jest,
+// vitest, mocha, pytest, go, cargo, tsc, a Node or Python crash); TOTALS marks a summary line.
+export const FAIL_LINE = /(?:^|\s)(?:✗|✘|×|✖)\s|^\s*(?:\(fail\)|FAIL\b|FAILED\b|not ok \d+|--- FAIL|E\s{3})|\b(?:AssertionError|Error:|TypeError|ReferenceError|SyntaxError|ModuleNotFoundError|ImportError|Traceback \(most recent call last\)|panicked at|error(?:\[E\d+\])?:|Expected:|Received:|expected .* to (?:be|equal)|assert(?:ion)? failed)/;
+const TOTALS = /^\s*(?:#\s*(?:tests|pass|fail|suites)\s+\d+|Tests?:\s|Test Suites?:\s|\d+\s+(?:pass|fail|passed|failed)\b|Ran \d+ tests?|=+ .*\b(?:passed|failed|error)\b.* =+|test result:|FAILED \(|OK(?: \(|$)|\s*\d+ (?:passing|failing|pending)\b)/i;
+// The first line that says what failed, trimmed, or '' (the status note and /agents say it in one line).
+export function firstFailure(text) {
+  const line = String(text ?? '').split('\n').find((l) => FAIL_LINE.test(l) && l.trim().length > 2);
+  return line ? line.trim().slice(0, 200) : '';
+}
+// Too many lines to show: the failures first (each with 2 lines before and 6 after, FAIL_ROOM lines in all), the
+// totals, then the last lines, with a line that says what was left out and where the whole output is. No failure
+// line: the first and last halves, as before.
+export const FAIL_ROOM = 0.6;
+export function failuresFirst(lines, maxLines) {
+  if (lines.length <= maxLines) return { lines, failures: false };
+  const hits = [];
+  for (let i = 0; i < lines.length; i++) if (FAIL_LINE.test(lines[i])) hits.push(i);
+  if (!hits.length) return { lines: [...lines.slice(0, maxLines / 2), `… ${lines.length - maxLines} lines cut …`, ...lines.slice(-maxLines / 2)], failures: false };
+  const room = Math.floor(maxLines * FAIL_ROOM);
+  const keep = new Set();
+  for (const h of hits) {
+    if (keep.size >= room) break;
+    for (let j = Math.max(0, h - 2); j <= Math.min(lines.length - 1, h + 6) && keep.size < room; j++) keep.add(j);
+  }
+  const tailRoom = maxLines - keep.size;
+  const tailFrom = Math.max(0, lines.length - tailRoom);
+  for (let i = 0; i < lines.length && keep.size < maxLines; i++) if (i < tailFrom && TOTALS.test(lines[i])) keep.add(i);
+  const out = [`(${hits.length} line${hits.length === 1 ? '' : 's'} report a failure; they come first, then the end of the output)`];
+  let last = -1;
+  for (const i of [...keep].sort((a, b) => a - b)) {
+    if (i >= tailFrom) break;
+    if (last >= 0 && i > last + 1) out.push('…');
+    out.push(lines[i]);
+    last = i;
+  }
+  const shown = [...keep].filter((i) => i < tailFrom).length;
+  out.push(`… ${tailFrom - shown} lines cut …`, ...lines.slice(tailFrom));
+  return { lines: out, failures: true };
+}
+
 // The names of keys, tokens and passwords in an environment; SSH_AUTH_SOCK (git over ssh) is a socket, not a key.
 const SECRET_NAME = /(?:^|_)(?:API_?KEY|KEYS?|TOKENS?|SECRETS?|PASSWORDS?|PASSWD|CREDENTIALS?|PRIVATE)(?:_|$)|^ANTHROPIC_|^AGENTIC_.*KEY/i;
 const KEEP_NAMES = new Set(['SSH_AUTH_SOCK', 'GPG_AGENT_INFO', 'KEYCHAIN_PATH']);
@@ -148,7 +190,7 @@ export function keepEnds(keep = OUT_KEEP) {
   };
 }
 
-export async function runCommand(command, { cwd, timeoutMs = 120_000, maxLines = 60, signal, sandbox = {}, squeeze = false } = {}) {
+export async function runCommand(command, { cwd, timeoutMs = 120_000, maxLines = 60, signal, sandbox = {}, squeeze = false, failFirst = true } = {}) {
   const look = await looksFor(command, sandbox);
   const proxy = await proxyFor(sandbox);
   return new Promise((resolve) => {
@@ -192,12 +234,15 @@ export async function runCommand(command, { cwd, timeoutMs = 120_000, maxLines =
       const all = out.replace(/\n$/, '').split('\n');
       const lines = squeeze ? squeezeTests(all) : all;
       const cut = lines.length > maxLines;
+      const shown = failFirst ? failuresFirst(lines, maxLines) : { lines: cut ? [...lines.slice(0, maxLines / 2), `… ${lines.length - maxLines} lines cut …`, ...lines.slice(-maxLines / 2)] : lines, failures: false };
       resolve({
         code,
         timedOut,
         fenced,
         ms: Date.now() - started,
-        lines: cut ? [...lines.slice(0, maxLines / 2), `… ${lines.length - maxLines} lines cut …`, ...lines.slice(-maxLines / 2)] : lines,
+        lines: shown.lines,
+        total: lines.length,
+        ...(shown.failures ? { failuresFirst: true } : {}),
         // What was cut is kept whole (up to 5 MB) for whoever wants to save it (agent/scripts.mjs saveOutput).
         ...(cut && out.length <= 5e6 ? { whole: out } : {}),
       });

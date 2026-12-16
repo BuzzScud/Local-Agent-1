@@ -55,12 +55,17 @@ export function agentDriver(agent, { home = null } = {}) {
       agent.flows = false; agent.confirmPlan = false; agent.testCmd = null; agent.kindFor = kind; agent.routeAi = 'agents';
       // The files the step made or changed, from its steps as they are shown.
       const files = new Set();
-      const onTool = (ev) => { if (!ev.error && /^(Update|Write|Create)$/.test(ev.label ?? '') && ev.arg) files.add(String(ev.arg)); };
+      // The commands the step ran and how each ended (15 Dec 2026: Verify counts a run only when one was made).
+      const runs = [];
+      const onTool = (ev) => {
+        if (!ev.error && /^(Update|Write|Create)$/.test(ev.label ?? '') && ev.arg) files.add(String(ev.arg));
+        if (ev.view?.kind === 'bash' && !ev.view.stopped) runs.push({ cmd: String(ev.arg ?? ''), code: ev.view.code ?? null });
+      };
       agent.on('tool', onTool);
       let reason;
       try { reason = await agent.send(text, { shown, signal }); } finally { agent.off('tool', onTool); Object.assign(agent, keep); }
       const last = [...(agent.messages ?? [])].reverse().find((m) => m.role === 'assistant' && typeof m.content === 'string' && m.content.trim());
-      return { reason, files: [...files], diff: agent.turn?.diffs ?? '', text: last?.content ?? '' };
+      return { reason, files: [...files], runs, diff: agent.turn?.diffs ?? '', text: last?.content ?? '' };
     },
     async exec(cmd, { signal } = {}) {
       const r = await runCommand(cmd, { cwd: cwd(), timeoutMs: agent.testTimeoutMs ?? 120_000, maxLines: 80, signal });

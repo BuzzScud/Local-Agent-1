@@ -6,6 +6,7 @@
 //
 // ep: the endpoint (models/runtime/remote.mjs endpointOf), or undefined for this Mac's own llama-server.
 import { endpointOf } from '../../../models/index.mjs';
+import { modelSizeOf } from './model-size.mjs';
 
 export function abilitiesOf(ep) {
   const kind = !ep ? 'local' : ep.hearth ? 'hearth' : ep.kind === 'claude' ? 'claude' : ep.ollama ? 'ollama' : ep.kind ?? 'openai';
@@ -61,3 +62,29 @@ export function abilitiesOf(ep) {
 
 // An agent's abilities (Agent.can), or worked out from its url for a part used on its own (a test's stand-in).
 export const canOf = (who) => (typeof who?.can === 'function' ? who.can() : abilitiesOf(who?.url ? endpointOf(who.url) : undefined));
+
+// What the model is, beside where it runs (15 Dec 2026, the small-model harness review; the owner: "agentic coder steers
+// any model we use right? ensure its correct"). The help of that round goes by these, never by the server's kind, so a
+// small model gets it on this Mac, on Ollama, behind an OpenAI-compatible server and behind hearth's door alike.
+//   small      at most model-size.mjs SMALL_MAX billion (active); a model of no known size on this Mac or behind
+//              hearth's door counts as small (hearth's door names "hearth", and its models are 27b and under).
+//   claude     a Claude model: it keeps the lean harness unless you choose otherwise.
+//   doneCheck  a "done" after a change is checked by default (the owner's pick: hearth's 27b and every small model,
+//              lean or not); doneCheckOf decides with your setting.
+//   statusNote the app's "where things stand" lines go with the results (agent-harness.mjs).
+export function sizeAbilitiesOf(model, ep) {
+  const kind = abilitiesOf(ep).kind;
+  const size = modelSizeOf(model, { kind });
+  const small = size.small || (!size.known && (kind === 'local' || kind === 'hearth'));
+  return { small, claude: size.claude, billions: size.billions, doneCheck: small || kind === 'hearth', statusNote: small || kind === 'hearth' };
+}
+// The done check on or off: AGENTIC_DONE_CHECK, else settings.json "doneCheck" (on | off | auto). Off is refused for a
+// small model (the owner: "never disable it completely for small models"); auto follows doneCheck above.
+export function doneCheckOf(can, setting, env = process.env) {
+  const v = String(env.AGENTIC_DONE_CHECK ?? setting ?? 'auto').trim().toLowerCase();
+  if (env.AGENTIC_HARNESS === 'old') return false; // the before side of a harness A/B: the hooks decide, as before
+  if (can.small) return true;
+  if (/^(on|1|yes|true)$/.test(v)) return true;
+  if (/^(off|0|no|false)$/.test(v)) return false;
+  return Boolean(can.doneCheck);
+}

@@ -135,6 +135,11 @@ export const RUN_TESTS = [
   { id: 'prompt', name: 'Prompt old vs new', what: 'the Practice 28 twice: with the prompt from before 30 Sep (no Work habits) and with today’s; it holds when the new one passes as many and takes at most 10% longer, with a results page', model: true, think: true, total: 56, count: '^(PASS|FAIL)\\s',
     script: 'models/evals/tools/prompt-ab.mjs', args: (m, n, think) => ['--model', m, '--think', think ? 'on' : 'off'],
     stop: 'SIGTERM', record: { kind: 'tasks', name: '^Prompt old vs new$', part: false } },
+  // The small-model harness (15 Dec 2026): tasks 41-45 twice, every change of that round off, then as the code is now; it
+  // holds when the new side passes as many, has no more false "done"s and makes fewer tool calls (harness-ab.mjs).
+  { id: 'harness', name: 'Harness old vs new', what: 'the harness set (tasks 41–45) twice: every small-model change off, then as the code is now; it holds when the new side passes as many, has no more false “done”s and makes fewer tool calls', model: true, think: false, total: 10, count: '^(PASS|FAIL)\\s',
+    script: 'models/evals/tools/harness-ab.mjs', args: (m) => ['--model', m],
+    stop: 'SIGTERM', record: { kind: 'tasks', name: '^Harness old vs new$', part: false } },
   { id: 'thinking', name: 'Thinking old vs new', what: 'the Practice 28 twice at High: every try thinking (before 30 Sep), then think when it pays with the step-down past half a task’s time; it holds when the new way passes as many and takes at least 15% less time, with a results page', model: true, think: false, total: 56, count: '^(PASS|FAIL)\\s',
     script: 'models/evals/tools/think-ab.mjs', args: (m) => ['--model', m],
     stop: 'SIGTERM', record: { kind: 'tasks', name: '^Thinking old vs new$', part: false } },

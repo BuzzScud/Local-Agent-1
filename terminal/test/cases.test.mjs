@@ -16,7 +16,9 @@ const { MODEL_HOOKS } = await import('../src/agent/way.mjs');
 const { startFakeServer } = await import('./fake-server.mjs');
 const { MODELS, DEFAULT_MODEL } = await import('../../models/index.mjs');
 
-const remote = { ...MODELS[DEFAULT_MODEL], remote: { kind: 'openai', label: 'the service', ollama: '0.12.0' } };
+// A big model (past SMALL_MAX): these tests are about the cases hooks alone, so the small-model done check (agent.mjs hook,
+// 15 Dec 2026) is not in their way; small-harness.test.mjs tests it.
+const remote = { ...MODELS[DEFAULT_MODEL], id: 'stand-in-70b', name: 'Stand-in 70B', remote: { kind: 'openai', label: 'the service', ollama: '0.12.0' } };
 let dir;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'agentic-cases-'));

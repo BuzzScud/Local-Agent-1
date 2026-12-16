@@ -17,6 +17,7 @@ import { EventEmitter } from 'node:events';
 import { basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { guardStep, GUARD_OPTS } from './agents-guards.mjs';
+import { failuresFirst } from '../tools/run.mjs';
 
 export const STAGES = [
   { id: 'define', name: 'Define', nodes: ['ASK', 'ANSWER', 'WRITE', 'CHECK'], unit: 'questions' },
@@ -81,6 +82,13 @@ export function jsonOf(text) {
   return null;
 }
 const tail = (text, n = 30) => String(text ?? '').trim().split('\n').slice(-n).join('\n');
+// What a failing run says, failing lines first (run.mjs failuresFirst; 15 Dec 2026: the tail alone often missed the
+// failure of a long run, and the model ran it again to find it).
+export const missText = (text, n = 30) => { const lines = String(text ?? '').trim().split('\n'); const f = failuresFirst(lines, n); return f.failures ? f.lines.join('\n') : tail(text, n); };
+// A test that fails before it checks anything because it cannot be read: its syntax is broken. Not an import of a name
+// the code does not have yet: in test-first work that is the right RED (ImportError, "Cannot find module" of the file
+// the task will write).
+export const LOAD_FAIL = /SyntaxError|Unexpected token|ParseError|IndentationError|TabError|Unterminated (?:string|template)/;
 // The line of a test's output that says what went wrong (pytest's "E   …", an assertion, an error).
 export function missOf(out) {
   const lines = String(out ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
@@ -447,6 +455,11 @@ export class AgentsRun extends EventEmitter {
     if (cmd && !again) {
       this.lane(2, 'run');
       let r = await this.exec(cmd);
+      if (r.code !== 0 && LOAD_FAIL.test(r.out) && !/\b(expect|assert)/i.test(missOf(r.out))) {
+        this.log('checker', `${cmd}: fails before it checks anything (${missOf(r.out)}): asked to make it load`, 'warn');
+        await this.send(`/agents · ${name}: the new test in ${testFile} fails before it checks anything:\n${missText(r.out, 20)}\nMake the test file load (its imports, its syntax) so that it fails on its check (${t.check}), not on loading. An import of code that does not exist yet may stay; change only the test.`, `/agents · ${name} · red · make it load`);
+        r = await this.exec(cmd);
+      }
       this.log('checker', `${cmd}: ${r.code === 0 ? 'passes already' : 'fails, as it should'}`);
       if (r.code === 0) {
         await this.send(`/agents · ${name}: the new test in ${testFile} passes already, before any code. Change it so it fails for the reason its check is about (${t.check}): it must fail now and pass once the code is right. Change only the test.`, `/agents · ${name} · red · make it fail`);
@@ -467,7 +480,7 @@ export class AgentsRun extends EventEmitter {
       this.lane(1, 'run');
       const ask = tries === 0
         ? `/agents · ${name}: ${t.title}\nMake ${testFile ? `the new test in ${testFile}` : 'the check'} pass with the least code: ${t.check}\nDo not change the test. Do not run the whole suite.`
-        : `/agents · ${name}: the test still fails (try ${tries + 1} of ${MAX_TRIES}):\n${tail(why)}\nFind the cause and fix the code, not the test.`;
+        : `/agents · ${name}: the test still fails (try ${tries + 1} of ${MAX_TRIES}):\n${missText(why)}\nFind the cause and fix the code, not the test.`;
       await this.send(ask, `/agents · ${name} · green · try ${tries + 1}`);
       const r = cmd ? await this.exec(cmd) : { code: 0, out: '' };
       if (r.code === 0) { this.log('checker', cmd ? `${cmd}: passes` : 'done'); break; }
@@ -504,7 +517,7 @@ export class AgentsRun extends EventEmitter {
       let r = await this.exec(s.testCmd);
       if (r.code !== 0) {
         this.log('checker', `${s.testCmd}: fails`, 'bad');
-        await this.send(`/agents · ${name}: the whole suite fails after this change:\n${tail(r.out)}\nFix it without changing what the tests check.`, `/agents · ${name} · check`);
+        await this.send(`/agents · ${name}: the whole suite fails after this change:\n${missText(r.out)}\nFix it without changing what the tests check.`, `/agents · ${name} · check`);
         r = await this.exec(s.testCmd);
       }
       this.log('checker', `${s.testCmd}: ${r.code === 0 ? 'all pass' : 'still fails'}`, r.code === 0 ? '' : 'bad');
@@ -533,19 +546,28 @@ export class AgentsRun extends EventEmitter {
     this.enter(3, [{ title: 'the whole suite' }, { title: 'run it as you would' }, { title: s.math ? 'the same, two ways' : 'the edge cases' }, { title: 'before and after' }]);
     this.lanes([{ name: 'explorer', does: 'waits' }, { name: 'worker', does: 'runs it live' }, { name: 'checker', does: s.math ? 'suite + two ways' : 'suite + edges' }]);
     this.begin(0); await this.node(0, 30_000); this.lane(2, 'run');
-    const suite = s.testCmd ? await this.exec(s.testCmd) : { code: 0, out: 'no test command' };
+    let suite = s.testCmd ? await this.exec(s.testCmd) : { code: 0, out: 'no test command' };
     this.log('checker', `${s.testCmd ?? 'tests'}: ${suite.code === 0 ? 'all pass' : 'fails'}`, suite.code === 0 ? '' : 'bad');
+    // Red here goes back to the work once, as Build's CHECK does (15 Dec 2026: it was only marked open).
+    if (suite.code !== 0 && s.testCmd) {
+      await this.send(`/agents · verify: the whole suite fails:\n${missText(suite.out)}\nFind the cause and fix the code, without changing what the tests check.`, '/agents · verify · back to build');
+      suite = await this.exec(s.testCmd);
+      this.log('checker', `${s.testCmd}: ${suite.code === 0 ? 'all pass after the fix' : 'still fails'}`, suite.code === 0 ? '' : 'bad');
+    }
     this.done(0); this.lane(2, 'wait'); this.finishItem(suite.code === 0 ? 'done' : 'open', { result: suite.code === 0 ? 'all pass' : 'fails' });
     this.begin(1); await this.node(1, 60_000); this.lane(1, 'run');
     const run = await this.send('/agents · verify: show that the request works the way the user would use it. Run it once (the command, the script, or the check a page needs) and report the exact output. Do not change files.', '/agents · verify · run it', 'question');
-    this.log('worker', firstLine(run.text) || 'ran it');
-    this.done(1); this.lane(1, 'done'); this.finishItem('done', { result: firstLine(run.text, 60) });
+    // Shown, not said (15 Dec 2026): it counts only when the step ran a command and one ended well.
+    const ran = !Array.isArray(run.runs) || run.runs.some((x) => x.code === 0);
+    this.log('worker', ran ? firstLine(run.text) || 'ran it' : 'nothing was run: only said', ran ? '' : 'warn');
+    this.done(1, ran ? undefined : 'miss'); this.lane(1, ran ? 'done' : 'bad'); this.finishItem(ran ? 'done' : 'open', { result: ran ? firstLine(run.text, 60) : 'nothing was run' });
     this.begin(2); await this.node(2, 60_000); this.lane(2, 'run');
     const cross = await this.send(s.math
       ? '/agents · verify: check one result a second, independent way (another method, a brute-force or closed-form check) and report both numbers and how far apart they are. Do not change files.'
       : `/agents · verify: try the edge cases ${this.where('SPEC.md')} names (empty, missing, too big, the first and the last) and report each result. Do not change files.`, `/agents · verify · ${s.math ? 'two ways' : 'edge cases'}`, 'question');
-    this.log('checker', firstLine(cross.text) || 'checked');
-    this.done(2); this.lane(2, 'done'); this.finishItem('done', { result: firstLine(cross.text, 60) });
+    const tried = !Array.isArray(cross.runs) || cross.runs.length > 0;
+    this.log('checker', tried ? firstLine(cross.text) || 'checked' : 'nothing was run: only said', tried ? '' : 'warn');
+    this.done(2, tried ? undefined : 'miss'); this.lane(2, tried ? 'done' : 'bad'); this.finishItem(tried ? 'done' : 'open', { result: tried ? firstLine(cross.text, 60) : 'nothing was run' });
     this.begin(3); await this.node(3, 2000);
     const open = s.items[2].filter((t) => t.state === 'open').length;
     this.log('main', `proof: ${s.items[2].length - open} of ${s.items[2].length} tasks shown by their tests${open ? `, ${open} open` : ''}`);

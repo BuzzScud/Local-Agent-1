@@ -2,6 +2,7 @@
 // one call, all or none; one cell of a notebook replaced, inserted or deleted. Both run as Edits.
 // A scripted stand-in is the model (fake-server.mjs).
 import { test, expect } from 'bun:test';
+process.env.AGENTIC_HARNESS ??= 'old'; // these checks are of the app before the small-model round (16 Dec 2026); small-harness.test.mjs checks the round itself
 import { cpSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

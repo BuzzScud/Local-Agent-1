@@ -201,6 +201,7 @@ export class WorkPart {
         // of the tokens is estimated from the characters it wrote.
         if (!turn.aborted) {
           this.turn.steps = (this.turn.steps ?? 0) + 1;
+          this.tallyStep(this.ctxUsed);
           // Its tool calls, for the count a request may ask for (countDue): plan updates apart.
           this.turn.toolCalls = (this.turn.toolCalls ?? 0) + turn.calls.length;
           this.turn.planCalls = (this.turn.planCalls ?? 0) + turn.calls.filter((c) => c.name === 'TodoWrite').length;
@@ -233,7 +234,7 @@ export class WorkPart {
           const fromText = toolCallInText(turn.text);
           const fromThinking = !turn.text.trim() && !afterOutside ? toolCallInText(turn.reasoning) : null;
           const inText = (endsReply(fromText) ? fromText : null) ?? (endsReply(fromThinking) ? fromThinking : null) ?? bareCallInText(turn.text, (this.tools() ?? []).map((t) => t.function?.name ?? t.name));
-          if (inText) { calls = [{ id: `call_${Date.now()}`, name: inText.name, args: inText.args }]; text = turn.text.trim() ? inText.before : ''; }
+          if (inText) { calls = [{ id: `call_${Date.now()}`, name: inText.name, args: inText.args }]; text = turn.text.trim() ? inText.before : ''; this.count('repairs', 'call-in-text'); }
           // An MCP tool's call written the way code calls a function: mcp__warehouse__stock_level(item="mug").
           const written = !inText && this.mcpFrozen ? mcpCallInText(turn.text, this.mcpEntries()) : null;
           if (written) { calls = [{ id: `call_${Date.now()}`, name: MCP_TOOL, args: JSON.stringify(written.call) }]; text = written.before; }
@@ -385,6 +386,11 @@ export class WorkPart {
           if (out.images?.length) ledgerOf(this).add(out.images.length * IMAGE_TOKENS);
           for (const r of out.readKeys ?? (out.readKey ? [out] : [])) this.turn.reads.set(r.readKey, { msg: result, mtime: r.mtime, ...(r.next ? { outline: Boolean(r.outline), next: r.next, total: r.total } : {}) });
           if (out.stop) stopped = out.stop;
+        }
+        // Done accepted (agent-harness.mjs doneCall): its summary is the answer, as a reply in words would be.
+        if (stopped === 'done' && out?.doneSummary) {
+          this.messages.push({ role: 'assistant', content: out.doneSummary });
+          this.emit('assistant', { text: out.doneSummary, reasoning: '', secs: 0, thinkSecs: 0, tokens: 0, final: true });
         }
         if (stopped) { reason = stopped; break; }
         if (signal?.aborted) { reason = 'interrupted'; break; }

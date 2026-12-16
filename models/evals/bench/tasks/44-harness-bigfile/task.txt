@@ -1,0 +1,1 @@
+In src/report.mjs, the total should show the report's currency code after the number (formatTotal(12.5, 'USD') gives '12.50 USD'), and renderFooter should pass the report's currency (report.currency). Update the tests to match.

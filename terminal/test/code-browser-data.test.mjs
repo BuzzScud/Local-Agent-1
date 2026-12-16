@@ -4,6 +4,7 @@
 // its program is on this machine (a named skip where not), and once through the agent with a scripted
 // stand-in for the model (fake-server.mjs), so its permission and its answer go the way a model's call does.
 import { test, expect, afterAll } from 'bun:test';
+process.env.AGENTIC_HARNESS ??= 'old'; // these checks are of the app before the small-model round (16 Dec 2026); small-harness.test.mjs checks the round itself
 import { Database as Sqlite } from 'bun:sqlite';
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

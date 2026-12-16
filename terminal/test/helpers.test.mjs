@@ -2,6 +2,7 @@
 // comes along with a request before the first step, within its share of the
 // helpers' 6,000 tokens, and nothing when the helpers are off.
 import { test, expect } from 'bun:test';
+process.env.AGENTIC_HARNESS ??= 'old'; // these checks are of the app before the small-model round (16 Dec 2026); small-harness.test.mjs checks the round itself
 import { cpSync, mkdtempSync, writeFileSync, readFileSync, mkdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
