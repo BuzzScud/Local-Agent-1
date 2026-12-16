@@ -31,6 +31,7 @@ export const SWITCHES = {
   AGENTIC_DEBUG_TRIES: { for: 'tests', about: 'A file each focused-path try is written to.' },
   AGENTIC_DESIGN: { for: 'you', about: 'on|off: the design examples with page requests (/design).' },
   AGENTIC_DESIGN_BRIEF: { for: 'you', about: 'on|off: /design plan.' },
+  AGENTIC_DESIGN_BRIEF_MS: { for: 'you', about: 'ms: how long the page plan may take before it is skipped (default 25000).' },
   AGENTIC_DESIGN_DIR: { for: 'tests', about: 'The folder of design example cards.' },
   AGENTIC_DESIGN_LEARN: { for: 'you', about: 'on|off: design picks kept as examples.' },
   AGENTIC_DESIGN_LIBRARY: { for: 'you', about: 'on|off: the downloaded design library in the picks.' },

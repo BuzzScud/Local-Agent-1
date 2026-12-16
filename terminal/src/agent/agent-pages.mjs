@@ -24,6 +24,10 @@ import { CHECK_IT, asksForWork, auto, looksGood, missingParts, wantsCheck } from
 
 // Look and fix twice (plan A, 18 Oct 2026): the most rounds of the layout check and the scored look before you are asked.
 const POLISH_ROUNDS = 2;
+// The page plan's limit (16 Dec 2026): six lines take 5-10 s, but on a crowded server (the M2, hearth 4.0 beside two 200k
+// Cline chats) it wrote at 3 words a second and held the real work back 147 s with only "planning the page" on screen.
+// Past this it is skipped, said in a line, and the work starts. AGENTIC_DESIGN_BRIEF_MS changes it.
+export const BRIEF_MAX_MS = () => Math.max(1000, Number(process.env.AGENTIC_DESIGN_BRIEF_MS) || 25_000);
 
 export class PagesPart {
   // Outside a project, a request naming one ("the chart bug in MAIN2026") asks
@@ -428,13 +432,19 @@ export class PagesPart {
     if (!designSettings(this.designSaved).brief || this.isHelper) return null;
     this.emit('busy', { task: 'planning the page' });
     const { system, user } = briefAsk(request, notes);
+    const max = BRIEF_MAX_MS();
+    const late = AbortSignal.timeout(max);
     try {
-      const r = await complete({ url: this.url, model: this.model, system, user, maxTokens: 400, temperature: 0.2, thinking: false, signal, what: 'the page plan' });
+      const r = await complete({ url: this.url, model: this.model, system, user, maxTokens: 400, temperature: 0.2, thinking: false, signal: signal ? AbortSignal.any([signal, late]) : late, what: 'the page plan' });
       const brief = parseBrief(r.text);
       this.emit('note', brief ? { text: `Page plan (${r.secs.toFixed(1)} s): ${brief.split('\n').join(' · ')}`, tone: 'dim', fold: true } : { text: `Page plan skipped: the answer did not hold its six lines (${r.secs.toFixed(1)} s).`, tone: 'dim' });
       return brief;
     } catch (e) {
       if (signal?.aborted) throw e;
+      if (late.aborted) {
+        this.emit('note', { text: `Page plan skipped: the model took over ${Math.round(max / 1000)} s (a busy server), so the work starts without it.`, tone: 'dim' });
+        return null;
+      }
       this.emit('note', { text: `Page plan skipped: ${e.message}.`, tone: 'dim' });
       return null;
     }
