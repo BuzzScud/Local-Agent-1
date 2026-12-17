@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The question box: 2 designs</title>
+<style>
+:root {
+  color-scheme: dark;
+  --win: #161618; --raise: #1f1f22; --raise2: #29292d; --hair: rgba(255,255,255,.07); --hair2: rgba(255,255,255,.12);
+  --text: #e8e8ea; --dim: #a0a0a7; --faint: #96969d; --mute: #66666d;
+  --accent: #5fafff; --accent-bg: rgba(95,175,255,.11); --accent-line: rgba(95,175,255,.5);
+  --ok: #4fb59a; --bad: #ff6b6b; --sand: #e2c08d; --warn: #ffaf5f;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  /* the chat's type scale (steps-page.css) */
+  --t-say: 14px; --t-step: 13px; --t-meta: 12px; --t-code: 12.5px; --in: 14px;
+  --page: #0e0e10;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--text); font: 13px/1.5 var(--sans); }
+body { padding: 22px 20px 40px; }
+.wrap { max-width: 1100px; margin: 0 auto; }
+h1 { font: 650 20px/1.3 var(--sans); margin: 0 0 4px; }
+.sub { color: var(--dim); margin: 0 0 16px; max-width: 900px; }
+.ctlrow { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin: 0 0 18px; }
+.ctl { display: flex; align-items: center; gap: 8px; }
+.ctl .lbl { color: var(--faint); font: 500 12px var(--sans); }
+.seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--raise); border: 1px solid var(--hair); }
+.seg button { border: 0; background: transparent; color: var(--dim); font: 600 12px var(--sans); height: 26px; padding: 0 11px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--raise2); color: var(--text); }
+.win { border: 1px solid var(--hair2); border-radius: 12px; overflow: hidden; background: var(--win); box-shadow: 0 8px 32px rgba(0,0,0,.45); margin: 0 auto; transition: max-width .25s; }
+.tb { height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border-bottom: 1px solid var(--hair); position: relative; }
+.tb::before { content: ""; position: absolute; left: 14px; top: 16px; width: 52px; height: 12px;
+  background: radial-gradient(circle 6px at 6px 50%, #ff5f57 6px, transparent 7px), radial-gradient(circle 6px at 26px 50%, #febc2e 6px, transparent 7px), radial-gradient(circle 6px at 46px 50%, #28c840 6px, transparent 7px); }
+.pill { height: 28px; border-radius: 14px; border: 1px solid var(--accent-line); color: var(--accent); background: var(--accent-bg); padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; font: 500 12.5px var(--sans); }
+.pill .d { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.upill { height: 28px; border-radius: 14px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; font: 12.5px var(--sans); }
+.upill b { color: var(--text); }
+.chat { padding: 14px 18px 4px; }
+/* the reply's box, as the chat draws it (steps-page.css .bx) */
+.bx { background: var(--raise); border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; }
+.bx > .reply { padding: 10px var(--in); font-size: var(--t-step); color: #cfcfd4; line-height: 1.55; }
+.bx > .reply ul { margin: 6px 0; padding-left: 18px; } .bx > .reply li { margin: 2px 0; }
+.bx > .reply + .reply, .bx > * + * { border-top: 1px solid var(--hair); }
+.l7 { display: grid; grid-template-columns: 14px 76px minmax(0, 1fr) 56px; gap: 10px; align-items: center; min-height: 26px; padding: 0 var(--in); font-size: var(--t-step); }
+.l7 .b7 { color: var(--ok); text-align: center; font-size: 11px; } .l7 .nm { font-weight: 500; } .l7 .ar { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .l7 .du { color: var(--faint); font-size: var(--t-meta); text-align: right; }
+.foot { padding: 0 18px; }
+.stripln { display: flex; align-items: center; gap: 12px; padding: 8px 4px 6px; font: 12.5px/1.5 var(--sans); color: var(--dim); white-space: nowrap; }
+.stripln .ac { color: var(--warn); font-weight: 600; } .stripln .sp { flex: 1; } .stripln .f { color: var(--faint); }
+.prompt { border: 1px solid var(--hair2); border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 14px; }
+.prompt .m { color: var(--accent); font-weight: 700; } .prompt .t { flex: 1; color: #5d5d64; font: 14px/1.5 var(--sans); }
+.send { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); display: grid; place-items: center; }
+.modes { display: flex; align-items: center; gap: 10px; padding: 8px 15px 12px; font: 12px/1.5 var(--sans); color: var(--faint); white-space: nowrap; }
+.modes .mode { color: var(--sand); } .modes .sp { flex: 1; }
+code, .mono { font-family: var(--mono); }
+
+/* ===== Now (ui.html .perm, as it is today) ===== */
+.now .perm { border: 1px solid var(--hair2); border-radius: 12px; background: #1b1d22; padding: 14px 16px; margin: 8px 0 10px; }
+.now .who { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.now .who .av { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); font: 600 11px var(--sans); display: grid; place-items: center; }
+.now .who .nm { font: 600 13px var(--sans); }
+.now .who .pl { margin-left: auto; font: 600 11.5px var(--sans); color: var(--warn); background: rgba(255,175,95,.12); border-radius: 999px; padding: 2px 9px; border: 1px solid rgba(255,175,95,.4); }
+.now .h { font: 600 13px var(--sans); color: var(--dim); margin-bottom: 8px; }
+.now .q { font: 14px/1.5 var(--sans); margin-bottom: 10px; }
+.now .what { font: 12.5px/1.5 var(--mono); margin-bottom: 10px; background: var(--win); border: 1px solid var(--hair); border-radius: 8px; padding: 8px 10px; }
+.now .aopt { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 6px; padding: 6px 8px; border-radius: 7px; border: 1px solid transparent; }
+.now .aopt.on { background: var(--accent-bg); border-color: var(--accent-line); }
+.now .aopt .mk { color: var(--faint); font: 12px var(--mono); padding-top: 1px; } .now .aopt.on .mk { color: var(--accent); }
+.now .aopt .lb { font: 13.5px/1.45 var(--sans); } .now .aopt .rec { color: var(--accent); font-size: 12px; margin-left: 6px; }
+.now .aopt .ab { grid-column: 2; color: var(--dim); font: 12px/1.45 var(--sans); }
+.now .aopt .ty { color: #5d5d64; font: 13px var(--mono); }
+.now .atabs { display: flex; gap: 4px; margin-bottom: 10px; } .now .atab { border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); border-radius: 7px; padding: 3px 10px; font: 12px var(--sans); } .now .atab.on { color: var(--accent); border-color: var(--accent-line); background: var(--accent-bg); }
+.now .diff { font: 12px/1.45 var(--mono); background: var(--win); border: 1px solid var(--hair); border-radius: 8px; padding: 6px 0; margin-bottom: 10px; } .now .diff div { padding: 0 10px; white-space: pre; } .now .diff .add { background: rgba(0,95,135,.35); } .now .diff .del { background: rgba(95,0,0,.45); } .now .diff .n { color: var(--faint); display: inline-block; width: 42px; }
+.now .opt { padding: 7px 10px; border-radius: 8px; border: 1px solid transparent; font: 13px/1.45 var(--sans); } .now .opt.on { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+.now .aacts { display: flex; align-items: center; gap: 8px; margin-top: 10px; } .now .aacts .sp { flex: 1; }
+.now .ft { color: var(--faint); font: 12px var(--mono); }
+.now .abtn { border: 1px solid var(--hair2); background: var(--raise2); color: var(--dim); border-radius: 8px; padding: 4px 14px; font: 500 13px var(--sans); }
+.now .waitln { color: var(--warn); font: 600 12.5px var(--sans); padding: 8px 4px; }
+
+/* ===== shared by A and B: the chat's sizes, one font, quiet marks ===== */
+.qa .hd { display: flex; align-items: center; gap: 8px; font: 500 var(--t-step)/1.55 var(--sans); color: var(--text); }
+.qa .hd .mk { width: 14px; text-align: center; color: var(--warn); font-size: 11px; }
+.qa .hd .wt { margin-left: auto; color: var(--warn); font: var(--t-meta) var(--sans); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; }
+.qa .hd .wt::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 50% { opacity: .35; } }
+.qa .q { font: var(--t-say)/1.55 var(--sans); color: var(--text); }
+.qa .cmd { font: var(--t-code)/1.55 var(--mono); color: var(--text); background: #131315; border: 1px solid var(--hair); border-radius: 8px; padding: 7px 10px; white-space: pre-wrap; word-break: break-word; }
+.qa .cmd .pr { color: var(--mute); user-select: none; }
+.qa .path { font: var(--t-code) var(--mono); color: var(--text); } .qa .path .st { color: var(--faint); font-family: var(--sans); font-size: var(--t-meta); margin-left: 8px; } .qa .path .add { color: #6fd3a8; } .qa .path .del { color: #ff8f8f; }
+.qa .diff { font: 12px/1.55 var(--mono); background: #131315; border: 1px solid var(--hair); border-radius: 8px; padding: 4px 0; overflow: hidden; }
+.qa .diff div { padding: 0 10px; white-space: pre; } .qa .diff .n { color: var(--mute); display: inline-block; width: 34px; } .qa .diff .add { background: rgba(79,181,154,.10); color: #b9ead7; } .qa .diff .del { background: rgba(255,107,107,.09); color: #f3c0c0; }
+.qa .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--hair); font: var(--t-meta) var(--sans); }
+.qa .tabs span { padding: 0 0 6px; color: var(--faint); border-bottom: 2px solid transparent; margin-bottom: -1px; } .qa .tabs .on { color: var(--text); border-color: var(--accent); } .qa .tabs .ok { color: var(--ok); }
+.qa .opts { display: flex; flex-direction: column; gap: 1px; }
+.qa .o { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; padding: 5px 8px; border-radius: 8px; cursor: pointer; }
+.qa .o:hover { background: rgba(255,255,255,.035); }
+.qa .o .k { font: var(--t-meta)/1.65 var(--mono); color: var(--mute); text-align: center; }
+.qa .o .lb { font: var(--t-step)/1.55 var(--sans); color: var(--text); }
+.qa .o .lb .rec { color: var(--accent); font-size: var(--t-meta); margin-left: 8px; }
+.qa .o .ab { grid-column: 2; font: var(--t-meta)/1.5 var(--sans); color: var(--faint); }
+.qa .o.on { background: var(--accent-bg); } .qa .o.on .k { color: var(--accent); } .qa .o.on .lb { color: var(--accent); }
+.qa .o.ty .lb { color: var(--mute); }
+.qa .acts { display: flex; align-items: center; gap: 10px; font: var(--t-meta) var(--sans); color: var(--faint); }
+.qa .acts .sp { flex: 1; }
+.qa kbd { font: 11px var(--sans); color: var(--dim); border: 1px solid var(--hair2); border-radius: 4px; padding: 0 5px; margin: 0 1px; }
+.qa .b { height: 26px; border-radius: 7px; border: 1px solid var(--hair2); background: transparent; color: var(--dim); font: 500 var(--t-meta) var(--sans); padding: 0 12px; cursor: pointer; }
+.qa .b:hover { color: var(--text); border-color: rgba(255,255,255,.22); }
+.qa .b.go { background: var(--accent); border-color: var(--accent); color: #0b1a2b; }
+
+/* ===== A · Part of the reply: the question is the reply box's last part ===== */
+.qa.A { padding: 10px var(--in) 12px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--hair); }
+.bx.waiting { border-color: rgba(255,175,95,.35); }
+
+/* ===== B · Its own card: like the step under way's card (.cd7), one line an answer ===== */
+.qa.B { margin-top: 10px; border: 1px solid var(--hair2); border-radius: 10px; background: #1b1b1e; overflow: hidden; }
+.qa.B > .hd { padding: 7px 12px 6px 10px; border-bottom: 1px solid var(--hair); }
+.qa.B > .bd { padding: 10px 12px 10px; display: flex; flex-direction: column; gap: 9px; background: #131315; }
+.qa.B .o { grid-template-columns: 18px auto minmax(0, 1fr); align-items: baseline; padding: 4px 8px; }
+.qa.B .o .ab { grid-column: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qa.B .o.on { grid-template-columns: 18px minmax(0, 1fr); } .qa.B .o.on .ab { grid-column: 2; white-space: normal; }
+.qa.B .o .lb { white-space: nowrap; }
+.qa.B .acts { padding-top: 2px; }
+.qa.B .cmd, .qa.B .diff { background: var(--win); }
+
+.win.narrow .qa.B .o:not(.on) .ab { display: none; } .win.narrow .qa.B .o { grid-template-columns: 18px minmax(0, 1fr); }
+.win.narrow .qa .acts .keys { display: none; }
+.notes { margin: 18px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.card { background: var(--raise); border: 1px solid var(--hair); border-radius: 10px; padding: 12px 14px; color: var(--dim); }
+.card h3 { margin: 0 0 6px; font: 650 13.5px var(--sans); color: var(--text); } .card ul { margin: 0; padding-left: 18px; } .card li { margin: 3px 0; }
+.card.on { border-color: var(--accent-line); } .card.wide { grid-column: 1 / -1; }
+.sample { color: var(--faint); font-size: 12px; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The question box: 2 designs</h1>
+  <p class="sub">Your screenshot's question, drawn three ways. <b>Now</b> is today's box. <b>A</b> makes the question the last part of the reply's own box. <b>B</b> makes it a card like the step under way, with one line per answer. Both use only the chat's sizes (14 for what it says, 13 for rows, 12 for small print) and one font for the words. The box says once that it waits for you. Switch <b>Kind</b> to see a command or an edit to approve, and several questions.</p>
+  <div class="ctlrow">
+    <div class="ctl"><span class="lbl">Design</span><span class="seg" id="segD"><button data-v="now">Now</button><button data-v="A">A · Part of the reply</button><button data-v="B">B · Its own card</button></span></div>
+    <div class="ctl"><span class="lbl">Kind</span><span class="seg" id="segK"><button data-v="ask">A question</button><button data-v="tabs">Several questions</button><button data-v="cmd">Run a command</button><button data-v="edit">Edit a file</button></span></div>
+    <div class="ctl"><span class="lbl">Width</span><span class="seg" id="segW"><button data-v="wide">Wide</button><button data-v="narrow">Narrow (600 px)</button></span></div>
+  </div>
+  <div class="win" id="win">
+    <div class="tb"><span class="pill"><span class="d"></span>hearth 4.0 · High</span><span class="upill">ctx <b>12%</b> of 256k</span></div>
+    <div class="chat" id="chat"></div>
+    <div class="foot" id="foot"></div>
+    <div class="modes"><span class="mode">auto mode ▾</span><span>·</span><span>⑂ sub agents off</span><span class="sp"></span><span>hearth 4.0 on Poseidon-seats</span><span>·</span><span>~/Desktop</span></div>
+  </div>
+  <p class="sample">The question and answers are the ones in your screenshot. The command and the edit are samples, to show those kinds.</p>
+  <div class="notes">
+    <div class="card" id="cA"><h3>A · Part of the reply</h3><ul>
+      <li>The question is the reply box's last part, under the steps that led to it, so it reads as the agent speaking in the chat and not a pop-up.</li>
+      <li>One header line: <b>Agentic Coder asks</b> and, on the right, an amber "waiting 0:12". The avatar, the doubled title and the "needs your answer" pill are gone, and the box's edge turns faint amber.</li>
+      <li>Answers are rows like the steps: a small number, the label at 13, the note under it at 12. The picked one is tinted, with no heavy border.</li>
+      <li>The foot is one line in the same font: <kbd>↑↓</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd>, then Stop (and Submit when there are several questions).</li></ul></div>
+    <div class="card" id="cB"><h3>B · Its own card</h3><ul>
+      <li>A card like the step under way's card (same corners, same dark body), so the two things that need a look share one shape.</li>
+      <li>Each answer is one line: the label, then its note faint beside it. The picked answer opens to show its whole note, so the list stays short.</li>
+      <li>The same header, foot and sizes as A.</li>
+      <li>Narrow: the notes hide except on the picked answer.</li></ul></div>
+    <div class="card wide on"><h3>Both, and what else changes</h3><ul>
+      <li>The orange "Waiting for your answer below" line over the box becomes the strip's own line (one quiet line, like the working strip): "Waiting for your answer · 0:12 · esc".</li>
+      <li>The same sizes everywhere in the box: question 14, rows 13, small print 12, commands and code 12.5 in mono. Today it mixes 11.5, 12, 13, 13.5 and 14, with a mono hint line.</li>
+      <li>A command to approve sits in the same dark inset block as the step card's code. An edit shows its diff in the chat's colours (green and red tints), not today's blue and maroon.</li></ul></div>
+  </div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const P = new URLSearchParams(location.search);
+const st = { d: P.get('d') || 'A', k: P.get('k') || 'ask', w: P.get('w') || 'wide', sel: 0, t0: Date.now() - 12_000 };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mmss = (ms) => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const Q = {
+  ask: { title: 'Agentic Coder asks', q: "Where is Clime's code? I searched this Desktop folder, the agentic-coder project and hearth's repo, and found no trace of it.", opts: [
+    ['Another folder on this Mac', "You'll open that folder (or give me its path) so I can investigate the real code before planning.", true],
+    ['On the M2 or another machine', "It's not on this Mac at all; I'd plan from your description only, or you copy it over."],
+    ["It's a rebranded Cline / third-party app", "You mean the Cline extension's own settings screen, and want to change its config or a fork of it."],
+    ["It's actually Agentic Coder", 'Clime is a new name for this app; I\'ll work in PROJECTS/agentic-coder.']] },
+  tabs: { title: 'Agentic Coder asks', tabs: [['Where', true], ['Scope', false], ['Submit', false]], at: 1, q: 'How much of the settings screen should change?', opts: [
+    ['Only the auto-approve panel', 'The five switches and their words; the rest of the screen stays.', true],
+    ['The whole settings screen', 'Every panel in the same new look.'],
+    ['Just the words', 'Same layout; clearer names for each switch.']] },
+  cmd: { title: 'Run this command?', cmd: 'bun run test ./terminal/test/window-page.test.mjs', opts: [['Yes'], ["Yes, and don't ask again for bun run test"], ['No, and tell it what to do instead']], why: 'Auto asks you: it runs the tests, which start a browser.' },
+  edit: { title: 'Make this edit?', path: 'terminal/src/window/ui.html', add: 2, del: 1, diff: [['', 954, 'function statusHtml(L) {'], ['-', 955, "  if (L.phase === 'working' && S.last?.perm) return '<div class=\"ln\">…';"], ['+', 955, "  // the strip says it waits for you, once"], ['+', 956, "  if (L.phase === 'working' && S.last?.perm) return waitLine(L);"]], opts: [['Yes'], ['Yes, and allow edits to this file for this conversation'], ['No, and tell it what to do instead']] },
+};
+function chatHtml(withA) {
+  return '<div class="bx' + (withA ? ' waiting' : '') + '"><div class="reply">I looked for this codebase before outlining anything, and I can\'t find it. Here\'s what I checked:<ul><li>The whole Desktop folder: no file or folder named "Clime".</li><li>The agentic-coder project: no match for "Clime" or "auto-approve".</li></ul></div>'
+    + '<div class="l7"><span class="b7">✓</span><span class="nm">Searched</span><span class="ar">"Clime" in ~/Desktop · 0 matches</span><span class="du">1.8 s</span></div>'
+    + '<div class="l7"><span class="b7">✓</span><span class="nm">Searched</span><span class="ar">"auto-approve" in hearth-code · 2 matches</span><span class="du">0.9 s</span></div>'
+    + (withA ? qa('A') : '') + '</div>';
+}
+function optsHtml(q, kind) {
+  const rows = q.opts.map(([lb, ab, rec], i) => '<div class="o' + (i === st.sel ? ' on' : '') + '" data-o="' + i + '"><span class="k">' + (i === st.sel ? '❯' : i + 1) + '</span><span class="lb">' + esc(lb) + (rec ? '<span class="rec">recommended</span>' : '') + '</span>' + (ab ? '<span class="ab">' + esc(ab) + '</span>' : '') + '</div>').join('');
+  const typed = q.q ? '<div class="o ty"><span class="k">✎</span><span class="lb">Type an answer…</span></div>' : '';
+  return '<div class="opts">' + rows + typed + '</div>';
+}
+function qa(D) {
+  const q = Q[st.k], wait = mmss(Date.now() - st.t0);
+  const hd = '<div class="hd"><span class="mk">?</span><span>' + esc(q.title) + '</span><span class="wt">waiting ' + wait + '</span></div>';
+  let body = '';
+  if (q.tabs) body += '<div class="tabs">' + q.tabs.map(([t, done], i) => '<span class="' + (i === q.at ? 'on' : '') + '">' + (done ? '<span class="ok">✓</span> ' : '') + t + '</span>').join('') + '</div>';
+  if (q.q) body += '<div class="q">' + esc(q.q) + '</div>';
+  if (q.cmd) body += '<div class="cmd"><span class="pr">$ </span>' + esc(q.cmd) + '</div>';
+  if (q.path) body += '<div class="path">' + esc(q.path) + '<span class="st"><span class="add">+' + q.add + '</span> <span class="del">−' + q.del + '</span></span></div><div class="diff">' + q.diff.map(([c, n, t]) => '<div class="' + (c === '+' ? 'add' : c === '-' ? 'del' : '') + '"><span class="n">' + n + '</span>' + (c || ' ') + ' ' + esc(t) + '</div>').join('') + '</div>';
+  body += optsHtml(q);
+  const keys = '<span class="keys"><kbd>↑</kbd><kbd>↓</kbd> to choose · <kbd>Enter</kbd> to answer · <kbd>Esc</kbd> to stop</span>';
+  body += '<div class="acts">' + (q.why ? '<span>' + esc(q.why) + '</span>' : keys) + '<span class="sp"></span><button class="b">Stop</button>' + (q.tabs ? '<button class="b go">Next</button>' : '') + '</div>';
+  return D === 'A' ? '<div class="qa A">' + hd + body + '</div>' : '<div class="qa B">' + hd + '<div class="bd">' + body + '</div></div>';
+}
+function nowHtml() {
+  const q = Q[st.k];
+  let h = '<div class="now"><div class="waitln">Waiting for your answer below</div><div class="perm"><div class="who"><span class="av">AC</span><span class="nm">Agentic Coder</span><span class="pl">needs your answer</span></div><div class="h">' + esc(q.title) + '</div>';
+  if (q.tabs) h += '<div class="atabs">' + q.tabs.map(([t, done], i) => '<span class="atab' + (i === q.at ? ' on' : '') + '">' + (done ? '✓ ' : '') + t + '</span>').join('') + '</div>';
+  if (q.q) h += '<div class="q">' + esc(q.q) + '</div>';
+  if (q.cmd) h += '<div class="what">$ ' + esc(q.cmd) + '</div>';
+  if (q.path) h += '<div class="what">Edit ' + esc(q.path) + '</div><div class="diff">' + q.diff.map(([c, n, t]) => '<div class="' + (c === '+' ? 'add' : c === '-' ? 'del' : '') + '"><span class="n">' + n + '</span>' + (c || ' ') + ' ' + esc(t) + '</div>').join('') + '</div>';
+  if (q.q) h += q.opts.map(([lb, ab, rec], i) => '<div class="aopt' + (i === st.sel ? ' on' : '') + '"><span class="mk">' + (i === st.sel ? '❯' : i + 1) + '</span><div class="lb">' + esc(lb) + (rec ? '<span class="rec">recommended</span>' : '') + '</div>' + (ab ? '<div class="ab">' + esc(ab) + '</div>' : '') + '</div>').join('') + '<div class="aopt"><span class="mk">✎</span><div class="ty">Type something…</div></div><div class="aacts"><span class="ft">Click a choice to pick it · or ↑↓ and Enter · Esc stops</span><span class="sp"></span><button class="abtn">Stop</button></div>';
+  else h += q.opts.map(([lb], i) => '<div class="opt' + (i === st.sel ? ' on' : '') + '">' + (i === st.sel ? '❯' : ' ') + ' ' + (i + 1) + '. ' + esc(lb) + '</div>').join('') + (q.why ? '<div class="ft" style="margin-top:8px;font-family:var(--sans)">' + esc(q.why) + '</div>' : '') + '<div class="ft" style="margin-top:8px;font-family:var(--sans)">↑↓ to choose · enter to answer · esc to say no</div>';
+  return h + '</div></div>';
+}
+function draw() {
+  const wait = mmss(Date.now() - st.t0);
+  if (st.d === 'now') { $('#chat').innerHTML = chatHtml(false) + nowHtml(); }
+  else if (st.d === 'A') $('#chat').innerHTML = chatHtml(true);
+  else $('#chat').innerHTML = chatHtml(false) + qa('B');
+  $('#foot').innerHTML = (st.d === 'now' ? '' : '<div class="stripln"><span class="ac">✻ Waiting for your answer</span><span class="sp"></span><span class="f">' + wait + '</span><span class="f">·</span><span class="f">esc</span></div>')
+    + '<div class="prompt"><span class="m">❯</span><span class="t">Try "explain what this project does"</span><span class="send">↑</span></div>';
+  document.querySelectorAll('[data-o]').forEach((o) => { o.onclick = () => { st.sel = +o.dataset.o; draw(); }; });
+}
+function sync() {
+  for (const [id, key] of [['#segD', 'd'], ['#segK', 'k'], ['#segW', 'w']]) [...$(id).children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === st[key])));
+  $('#win').classList.toggle('narrow', st.w === 'narrow'); $('#win').style.maxWidth = st.w === 'narrow' ? '600px' : '1100px';
+  $('#cA').classList.toggle('on', st.d === 'A'); $('#cB').classList.toggle('on', st.d === 'B');
+  history.replaceState(null, '', '?d=' + st.d + '&k=' + st.k + '&w=' + st.w);
+  draw();
+}
+for (const [id, key] of [['#segD', 'd'], ['#segK', 'k'], ['#segW', 'w']]) $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v; if (key === 'k') st.sel = 0; sync(); });
+setInterval(() => { const w = document.querySelector('.wt'); if (w) w.textContent = 'waiting ' + mmss(Date.now() - st.t0); const f = document.querySelector('.stripln .f'); if (f) f.textContent = mmss(Date.now() - st.t0); }, 1000);
+sync();
+</script>
+</body>
+</html>

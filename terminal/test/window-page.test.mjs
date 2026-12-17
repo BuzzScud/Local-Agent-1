@@ -537,6 +537,11 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the model\'s questi
     expect(await p.js(`[...document.querySelectorAll('.aopt .lb')].map((e) => e.textContent)`)).toEqual(['Hard to follow', 'Too cluttered', 'Changes hard to read']);
     expect(await p.js(`document.querySelector('.aopt .ab').textContent`)).toBe('Steps blur together');
     expect(await p.js(`document.querySelector('.aopt.on').dataset.aopt`)).toBe('2');
+    // A card of its own (16 Dec 2026, the owner's pick "B · Its own card"; "ensure all text is uniform, aligned correctly"):
+    // one header line; the marks in one column; the title, the question, the answers and the keys on one left edge; the
+    // chat's sizes only (the question 14, an answer 13, its note and the keys 12)
+    expect(await p.js(`document.querySelector('.perm .ah').textContent`)).toBe('?Agentic Coder asks· 1 of 3needs your answer');
+    expect(await p.js(`(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), mid = (s) => Math.round(r(s).left + r(s).width / 2); return { marks: [...new Set([mid('.perm .ah .am'), ...[...document.querySelectorAll('.aopt .mk')].map((m) => Math.round(m.getBoundingClientRect().left + m.getBoundingClientRect().width / 2))])].length, edge: [...new Set(['.perm .ah .at', '.perm .q', '.aopt .lb', '.perm .aacts .keys'].map((s) => Math.round(r(s).left)))].length, sizes: ['.perm .q', '.aopt .lb', '.aopt .ab', '.perm .aacts .keys'].map((s) => getComputedStyle(document.querySelector(s)).fontSize) }; })()`)).toEqual({ marks: 1, edge: 1, sizes: ['14px', '13px', '12px', '12px'] });
     // A click names the question and the row (9 Dec 2026, the owner: "clicks did nothing"): before, it was ↑/↓ counted
     // from this window's last screen, then Enter, and an old screen made the count wrong. No keys go now.
     const picks = () => p.got().filter((m) => m.from === 'socket' && m.t === 'act' && m.do === 'pick').map(({ at: a, row, tab }) => ({ at: a, row, tab }));
