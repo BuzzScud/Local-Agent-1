@@ -50,16 +50,24 @@ export function projectsNamed(text, projects, cwd = homedir()) {
   });
 }
 
+// The lines that only say where a dropped image is ("([Image #1] is ~/Desktop/Screenshot 2026-12-17 at
+// 10.42.14 AM.png, dropped into the window.)"): they point at a file, not a folder to work in, and their
+// folder is the Desktop itself. They go before the paths are read, so a start that dropped a screenshot
+// of the app's own "Work in <project>?" box no longer asks to move there (17 Dec 2026).
+const withoutImageNotes = (text) => String(text ?? '').replace(/\(\[Image #\d+\][^()]*\)/g, ' ');
+
 // Folders a request names by their path, code project or not (4 Oct 2026: "the calculator… this folder?
 // '/Users/<name>/Desktop/agent docs/forecast export work 3OCT'", asked from the home folder, where three
 // checks are off). A path in quotes may hold spaces. Never the home folder, its Desktop, Documents or
 // Downloads themselves, nor the folder you are in or one above it. A named file gives its folder.
-export function foldersNamed(text, cwd = homedir(), home = homedir()) {
+export function foldersNamed(text, cwd = homedir(), home = homedir(), skip = null) {
   const found = [];
   const seen = new Set();
+  const own = skip ? resolve(skip) : null; // the app's own folder: never offered (17 Dec 2026)
+  const body = withoutImageNotes(text);
   const paths = [
-    ...[...String(text ?? '').matchAll(/(['"`])((?:~|\/)[^'"`\n]+?)\1/g)].map((m) => m[2]),
-    ...[...String(text ?? '').matchAll(/(?:^|\s)((?:~\/|\/)[^\s'"`]+)/g)].map((m) => m[1]),
+    ...[...body.matchAll(/(['"`])((?:~|\/)[^'"`\n]+?)\1/g)].map((m) => m[2]),
+    ...[...body.matchAll(/(?:^|\s)((?:~\/|\/)[^\s'"`]+)/g)].map((m) => m[1]),
   ];
   const tooBroad = new Set([home, join(home, 'Desktop'), join(home, 'Documents'), join(home, 'Downloads'), '/']);
   for (const raw of paths) {
@@ -68,7 +76,7 @@ export function foldersNamed(text, cwd = homedir(), home = homedir()) {
     let st;
     try { st = statSync(p); } catch { continue; }
     if (!st.isDirectory()) p = resolve(p, '..');
-    if (seen.has(p) || tooBroad.has(p) || cwd === p || cwd.startsWith(`${p}/`)) continue;
+    if (seen.has(p) || tooBroad.has(p) || cwd === p || cwd.startsWith(`${p}/`) || (own && (p === own || p.startsWith(`${own}/`)))) continue;
     seen.add(p);
     found.push(p);
   }

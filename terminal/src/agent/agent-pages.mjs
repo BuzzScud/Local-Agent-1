@@ -16,6 +16,7 @@ import { pagePictures } from '../flows/page-pictures.mjs';
 import { findChrome, layoutCheck, layoutNote, needsServer, pagesToCheck } from '../flows/layoutcheck.mjs';
 import { quoteProblems, styleProblems } from '../flows/page-truth.mjs';
 import { findProjects, foldersNamed, projectsNamed } from './projects.mjs';
+import { findRepo } from '../shared/repo.mjs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { wantsDesktop } from '../flows/words.mjs';
@@ -42,7 +43,9 @@ export class PagesPart {
     const projects = projectsNamed(text, this.projects, this.cwd);
     // A folder the request names by its path, a code project or not (4 Oct 2026, the owner's pick: ask
     // "Work in that folder?"; either way the checks the home folder turns off work for it: turn.workFolder).
-    const named = projects.length ? projects : foldersNamed(text, this.cwd, home);
+    // The app's own folder is never offered: it is where Agentic Coder itself lives (17 Dec 2026, a
+    // screenshot of the "Work in …?" box named that folder, and a start that dropped the screenshot asked to move there).
+    const named = projects.length ? projects : foldersNamed(text, this.cwd, home, findRepo());
     this.namedFolder = named.length === 1 ? named[0] : null;
     const found = named.filter((d) => !this.offered.has(d));
     if (!found.length || found.length > 4) return null;

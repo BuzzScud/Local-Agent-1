@@ -220,6 +220,14 @@ test('the folder a request names, from the home folder: offered, and the checks 
   expect(foldersNamed(`and ${work}/${REPORT}`, dir, dir)).toEqual([]); // a path with spaces, unquoted: its first word is no folder
   expect(foldersNamed(`'${work}/${REPORT}'`, dir, dir)).toEqual([work]); // a named file gives its folder
   expect(foldersNamed(`look at '${dir}'`, dir, dir)).toEqual([]); // the home folder itself, never
+  // A dropped image's note names a screenshot, not a folder to work in (17 Dec 2026, the box on a start
+  // that analyzed a screenshot of the app's own "Work in …?" window): its line gives no folder.
+  const shot = join(dir, 'Screenshot 2026-12-17 at 10.42.14 AM.png');
+  expect(foldersNamed(`[Image #1] is ${shot}, dropped into the window. analyze it`, dir, dir)).toEqual([]);
+  expect(foldersNamed(`[Image #1] is ~/Desktop/${REPORT} dropped into the window`, dir, dir)).toEqual([]);
+  // The app's own folder is never offered, however the request names it (17 Dec 2026).
+  expect(foldersNamed(`fix the thing in ${dir}`, dir, dir, dir)).toEqual([]);
+  expect(foldersNamed(`the box in ${dir}/src`, dir, dir, dir)).toEqual([]);
   // The agent from the "home folder": the question, and No keeps it there with the folder as turn.workFolder.
   const fake = await startFakeServer([{ text: 'Looked.' }], { delayMs: 0 });
   try {
