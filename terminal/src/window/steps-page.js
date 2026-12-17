@@ -415,6 +415,36 @@
   }
   // a part folded: by a press, else the reply's parts before its last three are, until opened
   const closedOf = (key, older) => shut.has(key) || (older && !unshut.has(key));
+  // A finished part rolls up by itself 10 s after the window first drew it finished (16 Dec 2026, the owner: "after each
+  // row is built and written, close it after 10 seconds automatically, so it doesnt say open", then their pick "1 · Roll
+  // up" in ~/Desktop/Fixes/agentic-coder step parts close after 10s/). Not one opened or folded by hand, nor one with a
+  // step opened by hand; one under the pointer waits until the pointer leaves it. The part under way stays open.
+  const PART_MS = 10000;
+  const doneSeen = new Map();
+  let partTimer = null, partAt = Infinity, hoverPart = null, heldByHover = null;
+  function wakeIn(ms) {
+    const at = now() + ms;
+    if (partTimer && partAt <= at) return;
+    clearTimeout(partTimer);
+    partAt = at;
+    partTimer = setTimeout(() => { partTimer = null; partAt = Infinity; render(); }, ms + 20);
+  }
+  const keptByHand = (p) => unshut.has(p.key) || byHand.has(p.key) || p.keys.some((k) => opened.has(k) || [...byHand].some((h) => h === k || h.startsWith(k + '#')));
+  function dueOf(p) {
+    if (keptByHand(p)) return false;
+    if (!doneSeen.has(p.key)) doneSeen.set(p.key, now());
+    const left = PART_MS - (now() - doneSeen.get(p.key));
+    if (left > 0) { wakeIn(left); return false; }
+    if (hoverPart === p.key) { heldByHover = p.key; return false; }
+    return true;
+  }
+  document.addEventListener('pointerover', (e) => {
+    const k = e.target.closest?.('#items > .ch7')?.dataset.k ?? null;
+    if (k === hoverPart) return;
+    hoverPart = k;
+    if (heldByHover && heldByHover !== k) { heldByHover = null; render(); }
+  });
+  document.documentElement.addEventListener('pointerleave', () => { hoverPart = null; if (heldByHover) { heldByHover = null; render(); } });
   const footSecs = (s) => (typeof fmtSecs === 'function' ? fmtSecs(s) : dur(s * 1000));
   function footHtml(t) {
     const d = t.done, bits = [];
@@ -515,7 +545,7 @@
         el ??= made('', key, fresh);
         have.delete(el.dataset.k);
         el.dataset.k = key;
-        partInto(el, b.part, b.n, b.turn.start, b.live ? ls : null, b.turn, fresh, !b.live && closedOf(key, b.older));
+        partInto(el, b.part, b.n, b.turn.start, b.live ? ls : null, b.turn, fresh, !b.live && (closedOf(key, b.older) || dueOf(b.part)));
       } else if (b.bar) {
         const key = 'th:' + b.bar.i, t = b.bar, calls = t.calls ?? t.steps.filter(isCall).length;
         const secs = t.secs != null ? t.secs : t.start ? (now() - t.start) / 1000 : null;

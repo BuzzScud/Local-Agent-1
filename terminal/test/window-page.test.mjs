@@ -653,6 +653,34 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the reply under way
   } finally { await p.close(); }
 }, 60_000);
 
+// A finished part rolls up by itself 10 s after it was drawn finished (16 Dec 2026, the owner: "after each row is built and
+// written, close it after 10 seconds automatically, so it doesnt say open", then their pick "1 · Roll up"); the part under
+// way stays open, and so does a part with a step opened by hand. The page's clock is moved on 11 s rather than waited for.
+test.skipIf(needs('chrome', findChrome))('in a real browser: a finished part rolls up 10 s after it ended; the part under way and one opened by hand stay open', async () => {
+  const p = await openPage();
+  try {
+    const t0 = Date.now() - 60_000, raw = turnRaw(t0);
+    const at = (n) => ({ ...base, ...turnState(raw.slice(0, n), true), live: { phase: 'working', turnStart: t0, stepStart: Date.now() - 2000, tokens: 3, running: { label: 'Bash', arg: 'bun test' } } });
+    await p.say(at(7));
+    const shut = async () => (await p.js(PARTS)).map((x) => [x.live, x.shut]);
+    expect(await shut()).toEqual([[false, false], [true, false]]);
+    // rolled up: its rows slide up under its head (the bottom row stays last in sight), its head and step count kept
+    expect(await p.js(`getComputedStyle(document.querySelector('.ch7 .in7')).justifyContent`)).toBe('flex-end');
+    await p.js(`(() => { const n = Date.now.bind(Date); Date.now = () => n() + 11_000; })()`);
+    for (let i = 0; i < 20 && (await shut())[0][1] === false; i++) await Bun.sleep(100);
+    expect(await shut()).toEqual([[false, true], [true, false]]);
+    expect((await p.js(PARTS))[0].title).toBe('▸ Find the bug');
+    // opened by hand: it stays open however long it waits
+    await p.click('[data-o7="p:p1"]');
+    expect(await shut()).toEqual([[false, false], [true, false]]);
+    await p.js(`(() => { const n = Date.now; Date.now = () => n() + 11_000; })()`);
+    await Bun.sleep(600);
+    expect(await shut()).toEqual([[false, false], [true, false]]);
+    expect(p.got()).toEqual([]);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
 // A reply done (27 Oct 2026, the owner's picks): a web search shows its query and its sources ("show lines during web
 // search, sources"), an answer that pastes a whole file folds to its first lines, Copy is only inside a box ("ONLY KEEP
 // IT INSIDE OF THE CODE BOX"), and the end line counts tool calls, not the model's replies.
