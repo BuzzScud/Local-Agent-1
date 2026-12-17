@@ -215,3 +215,34 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the rail lights one
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);
+
+// The style audit of 17 Dec 2026 (~/Desktop/Fixes/ac style audit 17 Dec): the muted grey had turned into itself
+// (--mute: var(--mute), so every mark meant to be quiet showed as bright as the words), the menus' 9 px ▾ read as a dot
+// beside the · separator, "Open all" / "Close all" and the mode buttons were 15-20 px tall, words were down to 9.5 px,
+// unstyled text fell back to mono, and answers ran ~150 letters a line.
+test.skipIf(needs('chrome', findChrome))('in a real browser: one muted grey, drawn carets, 24 px buttons, 11 px words at least, sans by default, answers wrap at 760 px', async () => {
+  const p = await openPage();
+  try {
+    await p.say({ ...base, ...turnState(raw, false), mode: 'bypass', subagents: true, cwdShort: '~/Desktop' });
+    await Bun.sleep(400);
+    const got = await p.js(`(() => {
+      const root = getComputedStyle(document.documentElement);
+      const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && +s.opacity > 0.05; };
+      const marks = new Set(['cv', 'fav', 'car', 'k', 'x', 'd']);
+      const tiny = [...document.querySelectorAll('body *')].filter((e) => vis(e) && [...e.childNodes].some((n) => n.nodeType === 3 && /[A-Za-z0-9]/.test(n.textContent)) && parseFloat(getComputedStyle(e).fontSize) < 11 && ![...e.classList].some((c) => marks.has(c))).map((e) => e.className + ':' + getComputedStyle(e).fontSize);
+      const short = [...document.querySelectorAll('.lk8, .modeb, .subb')].filter(vis).filter((e) => e.getBoundingClientRect().height < 24).map((e) => e.className);
+      const car = document.querySelector('.modeb .car');
+      const para = document.querySelector('.reply p'), table = document.querySelector('.reply table');
+      return {
+        mute: root.getPropertyValue('--mute').trim(),
+        carDrawn: getComputedStyle(car).fontSize === '0px' && getComputedStyle(car).borderRightStyle === 'solid',
+        short, tiny,
+        body: /monospace/.test(getComputedStyle(document.body).fontFamily),
+        para: parseFloat(getComputedStyle(para).maxWidth), table: getComputedStyle(table).maxWidth,
+        subOn: getComputedStyle(document.querySelector('.subb.on')).color === getComputedStyle(document.querySelector('.pill')).color,
+      };
+    })()`);
+    expect(got).toEqual({ mute: '#6d6d74', carDrawn: true, short: [], tiny: [], body: false, para: 760, table: 'none', subOn: true });
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);

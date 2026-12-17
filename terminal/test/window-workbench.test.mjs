@@ -89,7 +89,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the window opens as
     expect(await p.state()).toMatchObject({ view: null, panel: null, main: false });
     // the workbench's tools sit in the side bar, under its places, each with its name (6 Dec 2026, "1 · Tidy")
     expect(await p.js(`document.getElementById('body').getBoundingClientRect().width > 1300 && document.querySelector('.wbx-act').parentElement.id === 'rail'`)).toBe(true);
-    expect(await p.js(`[...document.querySelectorAll('.wbx-act button')].slice(0, 3).map((b) => [b.dataset.name, getComputedStyle(b, '::after').content])`)).toEqual([['Files', '"Files"'], ['Search', '"Search"'], ['Source control', '"Source control"']]);
+    expect(await p.js(`[...document.querySelectorAll('.wbx-act button')].slice(0, 3).map((b) => [b.dataset.name, getComputedStyle(b, '::after').content])`)).toEqual([['Files', '"Files"'], ['Find in files', '"Find in files"'], ['Source control', '"Source control"']]);
     // every name whole in its room (in the page's own font), and Source control's count on its icon's corner, not taking the
     // name's room (6 Dec 2026, the real app: "Source c… 1" and "Run and deb…" at 150 px)
     expect(await p.until(`Boolean(document.querySelector('#rail .wbx-badge'))`)).toBe(true);

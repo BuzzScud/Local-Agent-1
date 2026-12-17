@@ -1,8 +1,8 @@
 /* Your message in a box of its own on the right, the model's answer in one on the left (5 Dec 2026, the owner's pick) */
-.you { margin: 18px 0 10px auto; width: fit-content; max-width: min(760px, 88%); padding: 9px 14px; background: var(--raise2); border-radius: 14px 14px 4px 14px; font: 14px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; display: flex; gap: 10px; }
+.you { margin: 18px 0 10px auto; width: fit-content; max-width: min(760px, 88%); padding: 9px 14px; background: var(--raise2); border-radius: 14px 14px 4px 14px; font: var(--t-say)/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; display: flex; gap: 10px; }
 .you .m { display: none; }
 .you > div { min-width: 0; }
-.you .cards { color: var(--faint); font-size: 12px; margin-top: 3px; }
+.you .cards { color: var(--faint); font-size: var(--t-meta); margin-top: 3px; }
 /* pictures you attached: in a sent message, in the tray over the box, and full size on a click */
 .pic { display: inline-block; padding: 0; border: 1px solid var(--hair2); border-radius: 8px; background: var(--ch-pic-bg); overflow: hidden; cursor: zoom-in; line-height: 0; }
 .pic img { display: block; max-width: 100%; height: auto; object-fit: contain; }
@@ -10,32 +10,34 @@
 .pic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .you .pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; max-width: 100%; }
 .you .pics .pic img { max-height: 220px; max-width: min(420px, 100%); }
-.nopic { color: var(--faint); font: 12px var(--mono); padding: 8px; line-height: 1.4; }
+.nopic { color: var(--faint); font: var(--t-meta) var(--mono); padding: 8px; line-height: 1.4; }
 .tray { display: flex; gap: 10px; padding: 8px 2px 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-.tcard { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; max-width: 320px; background: var(--raise); border: 1px solid var(--hair); border-radius: 10px; padding: 6px 12px 6px 6px; }
+.tcard { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; max-width: 320px; background: var(--raise); border: 1px solid var(--hair); border-radius: 12px; padding: 6px 12px 6px 6px; }
 .tcard .pic img { width: 76px; height: 56px; object-fit: cover; }
 .tcard .ticon { width: 56px; height: 56px; border-radius: 8px; background: var(--raise2); color: var(--dim); display: grid; place-items: center; font: 600 var(--t-tiny) var(--mono); letter-spacing: .08em; }
-.tcard .tw { display: flex; flex-direction: column; gap: 1px; min-width: 0; font: 12px/1.45 var(--mono); }
+.tcard .tw { display: flex; flex-direction: column; gap: 1px; min-width: 0; font: var(--t-meta)/1.45 var(--mono); }
 .tcard .tk { color: var(--accent); }
 .tcard .tn { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard .ts { color: var(--faint); }
 .picfull { position: fixed; inset: 0; z-index: 20; background: rgba(8,8,10,.88); display: grid; place-items: center; padding: 32px; cursor: zoom-out; }
 .picfull img { max-width: 100%; max-height: calc(100vh - 80px); border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
-.picfull .hint { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: var(--faint); font: 12px var(--mono); }
+.picfull .hint { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: var(--faint); font: var(--t-meta) var(--mono); }
 /* The answer (14 Dec 2026, "1 · Steps box, answer under it"): open text under its reply's box, no bubble, its words on the
    box's inner edge (--in, one pixel more: it has no border). */
-.reply { font: 14px/1.62 var(--sans); color: var(--ch-reply); margin: 0; max-width: min(1060px, 100%); min-width: 0; padding: 12px calc(var(--in, 14px) + 1px) 6px; overflow-wrap: anywhere; }
+.reply { font: var(--t-say)/1.62 var(--sans); color: var(--ch-reply); margin: 0; max-width: min(1060px, 100%); min-width: 0; padding: 12px calc(var(--in, 14px) + 1px) 6px; overflow-wrap: anywhere; }
 .reply > :last-child, .reply .rb > :last-child { margin-bottom: 0; }
 .reply pre, .reply code { font-family: var(--mono); font-size: var(--t-code); }
 .reply p { margin: 0 0 10px; } .reply ul, .reply ol { margin: 0 0 10px; padding-left: 22px; } .reply li { margin: 0 0 6px; padding-left: 2px; } .reply li::marker { color: var(--faint); } .reply i { color: var(--ch-code-text); }
 .reply code { background: var(--raise2); border-radius: 4px; padding: 1px 5px; color: var(--ch-code-text); }
 .reply pre { background: var(--ch-pre-bg); border: 1px solid var(--hair); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 0 0 9px; }
-.reply b { color: var(--ch-bold); font-weight: 600; } .reply h1, .reply h2, .reply h3 { font-size: 14px; margin: 14px 0 6px; color: var(--ch-bold); }
-.reply table { border-collapse: collapse; margin: 0 0 10px; font-size: 13px; } .reply td, .reply th { border: 1px solid var(--hair2); padding: 3px 8px; text-align: left; }
+.reply b { color: var(--ch-bold); font-weight: 600; } .reply h1, .reply h2, .reply h3 { font-size: var(--t-say); margin: 14px 0 6px; color: var(--ch-bold); }
+.reply table { border-collapse: collapse; margin: 0 0 10px; font-size: var(--t-step); } .reply td, .reply th { border: 1px solid var(--hair2); padding: 3px 8px; text-align: left; }
+/* words wrap at about 95 letters (17 Dec 2026 style audit: at the full 1060 px a line ran to ~150); tables and code keep the column */
+.reply p, .reply ul, .reply ol, .reply h1, .reply h2, .reply h3, .reply blockquote { max-width: 760px; }
 .writing { color: var(--ch-body); }
 .trow { margin: 0 0 0 4px; border-left: 1px solid var(--hair); border-right: 1px solid var(--hair); background: var(--raise); }
-.trow.first { border-top: 1px solid var(--hair); border-radius: 10px 10px 0 0; margin-top: 8px; }
-.trow.firstonly { border-radius: 10px; border-bottom: 1px solid var(--hair); margin-bottom: 6px; }
+.trow.first { border-top: 1px solid var(--hair); border-radius: 12px 12px 0 0; margin-top: 8px; }
+.trow.firstonly { border-radius: 12px; border-bottom: 1px solid var(--hair); margin-bottom: 6px; }
 .task { display: grid; grid-template-columns: 16px 104px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 7px 14px; cursor: pointer; }
 .trow + .trow:not(.first) .task { border-top: 1px solid var(--hair); }
 .task:hover { background: rgba(255,255,255,.025); }
@@ -44,27 +46,27 @@
 .task .tag { font: 600 var(--t-tiny) var(--mono); letter-spacing: .12em; }
 .task .w { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ch-task); }
 .task .w.guess { color: var(--faint); }
-.task .end { display: flex; gap: 12px; color: var(--faint); font-size: 12px; white-space: nowrap; }
+.task .end { display: flex; gap: 12px; color: var(--faint); font-size: var(--t-meta); white-space: nowrap; }
 .end .ok { color: var(--accent); } .end .bad { color: var(--bad); } .end .ed { color: var(--ch-file); } .end .ask { color: var(--ch-ask-mark); } .end .working { color: var(--accent); font-weight: 600; }
 .rows { padding: 0 14px 8px 42px; }
 .rowx { padding: 5px 0; border-top: 1px dashed var(--hair); cursor: pointer; display: flex; gap: 10px; }
 .rowx:first-child { border-top: 0; }
 .rowx .w { flex: 1; min-width: 0; color: var(--ch-body); } .rowx .w.guess { color: var(--faint); }
-.rowx .n { color: var(--faint); font-size: 12px; white-space: nowrap; }
+.rowx .n { color: var(--faint); font-size: var(--t-meta); white-space: nowrap; }
 .steps { margin: 4px 0 6px 16px; }
-.step { display: flex; gap: 8px; color: var(--dim); font-size: 12px; padding: 1px 0; }
+.step { display: flex; gap: 8px; color: var(--dim); font-size: var(--t-meta); padding: 1px 0; }
 .step .k { width: 74px; flex-shrink: 0; color: var(--faint); }
 .step .a { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step.err .k, .step.err .e { color: var(--bad); }
-.tend { margin: 0 0 6px 4px; border: 1px solid var(--hair); border-top: 1px solid var(--hair); border-radius: 0 0 10px 10px; background: rgba(0,0,0,.18); padding: 7px 14px; color: var(--faint); font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+.tend { margin: 0 0 6px 4px; border: 1px solid var(--hair); border-top: 1px solid var(--hair); border-radius: 0 0 12px 12px; background: rgba(0,0,0,.18); padding: 7px 14px; color: var(--faint); font-size: var(--t-meta); display: flex; gap: 10px; flex-wrap: wrap; }
 .tend .ok { color: var(--accent); } .tend .bad { color: var(--bad); }
-.endline { margin: 2px 0 10px; padding: 0 calc(var(--in, 14px) + 1px); color: var(--faint); font: 12px/1.5 var(--sans); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.endline { margin: 2px 0 10px; padding: 0 calc(var(--in, 14px) + 1px); color: var(--faint); font: var(--t-meta)/1.5 var(--sans); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .endline .mk { color: var(--accent); }
-.made { margin: 6px 0 2px; padding: 0 calc(var(--in, 14px) + 1px); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--faint); }
+.made { margin: 6px 0 2px; padding: 0 calc(var(--in, 14px) + 1px); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: var(--t-meta); color: var(--faint); }
 .made .f { background: var(--raise2); border-radius: 6px; padding: 1px 8px; color: var(--ch-file); }
-.note { margin: 6px 0; padding: 0 calc(var(--in, 14px) + 1px); color: var(--faint); font-size: 12px; white-space: pre-wrap; }
+.note { margin: 6px 0; padding: 0 calc(var(--in, 14px) + 1px); color: var(--faint); font-size: var(--t-meta); white-space: pre-wrap; }
 .note.warn { color: var(--sand); } .note.error { color: var(--bad); } .note.ok { color: var(--accent); }
-.divider { margin: 14px 0 8px; color: var(--faint); font-size: 12px; display: flex; align-items: center; gap: 10px; }
+.divider { margin: 14px 0 8px; color: var(--faint); font-size: var(--t-meta); display: flex; align-items: center; gap: 10px; }
 .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--hair); }
 .ansi { margin: 6px 0; white-space: pre; font: var(--t-code)/1.35 var(--mono); overflow-x: auto; }
 .ansi div { min-height: 1.35em; }
@@ -81,7 +83,7 @@
 .thinkbody .thinking.live { margin: 0; }
 .thinking.live.said { font-style: normal; color: var(--ch-body); }
 .running { color: var(--dim); margin: 6px 0 4px 4px; }
-.back { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); border: 0; border-radius: 16px; padding: 6px 14px; background: var(--accent); color: var(--ch-on-accent); font: 600 var(--t-meta) var(--sans); cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.back { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); border: 0; border-radius: 16px; padding: 6px 14px; background: var(--accent); color: var(--ch-on-accent); font: 600 var(--t-meta) var(--sans); cursor: pointer; box-shadow: var(--shadow-menu, 0 10px 30px rgba(0,0,0,.45)); }
 .back[hidden] { display: none; }
 #top.fill { min-height: 100%; display: flex; flex-direction: column; } #top.fill .home { flex: 1; }
 /* the status line */
@@ -102,7 +104,7 @@
    the chat box keeps the scroll bar's 8 px on its right, as the conversation does. Narrower than the column: as before. */
 .body:not(.homepage) #top, .body:not(.homepage) #items, .body:not(.homepage) #live { max-width: var(--colw, 1060px); margin-left: auto; margin-right: auto; }
 .body:not(.homepage) #pframe, .body:not(.homepage) .modes, .body:not(.homepage) .tray, .body:not(.homepage) .menu { margin-left: max(0px, calc((100% - 8px - var(--colw, 1060px)) / 2)); margin-right: calc(max(0px, calc((100% - 8px - var(--colw, 1060px)) / 2)) + 8px); }
-.body.homepage .pframe.on { border: 1px solid var(--hair2); border-radius: 10px; overflow: hidden; }
+.body.homepage .pframe.on { border: 1px solid var(--hair2); border-radius: 12px; overflow: hidden; }
 .body.homepage .pframe.on .prompt { border: 0; border-radius: 0; margin-top: 0; }
 .body.homepage .pframe.on .status { flex-direction: column; align-items: stretch; gap: 2px; padding: 7px 14px; min-height: 0; border-bottom: 1px solid var(--hair); background: var(--ch-card); font-size: var(--t-meta); color: var(--faint); font-variant-numeric: tabular-nums; }
 .body.homepage .pframe.on .status .ac { font-size: var(--t-meta); }
@@ -123,7 +125,7 @@
 .status .ln.one .mtr.rd { width: 110px; }
 .status .ln.warn .ac, .status .slow { color: var(--warn); }
 .status .mtr.w i { background: var(--warn); }
-.status .else7 { flex-shrink: 0; font: 600 12px var(--sans); color: var(--warn); background: rgba(255,175,95,.10); border: 1px solid rgba(255,175,95,.45); border-radius: 6px; padding: 1px 10px; }
+.status .else7 { flex-shrink: 0; font: 600 var(--t-meta) var(--sans); color: var(--warn); background: rgba(255,175,95,.10); border: 1px solid rgba(255,175,95,.45); border-radius: 6px; padding: 1px 10px; }
 .status .else7:hover { background: rgba(255,175,95,.18); }
 @container (max-width: 720px) { .status .ln.one .n1 { display: none; } }
 @container (max-width: 520px) { .status .ln.one .n2 { display: none; } }
@@ -139,16 +141,16 @@
 .bar10 { display: inline-flex; gap: 2px; } .bar10 i { width: 9px; height: 5px; border-radius: 1px; background: var(--ch-bar-off); display: block; } .bar10 i.on { background: var(--accent); }
 /* the prompt in a box, as Claude Code draws it (19 Nov 2026, the owner's pick "A · Claude Code": the hint to paste and
    the word Send went; ⌘V still pastes and enter still sends) */
-.prompt { border: 1px solid var(--hair2); border-radius: 10px; display: flex; align-items: flex-start; gap: 12px; padding: 9px 10px 9px 14px; margin-top: 4px; cursor: text; }
+.prompt { border: 1px solid var(--hair2); border-radius: 12px; display: flex; align-items: flex-start; gap: 12px; padding: 9px 10px 9px 14px; margin-top: 4px; cursor: text; }
 .prompt .m { color: var(--accent); font-weight: 700; }
-.prompt .t { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: 14px/1.5 var(--sans); min-height: 21px; max-height: 40vh; overflow-y: auto; }
-.prompt .t .ph { color: var(--ch-mute2); }
+.prompt .t { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: var(--t-say)/1.5 var(--sans); min-height: 21px; max-height: 40vh; overflow-y: auto; }
+.prompt .t .ph { color: var(--label, #8c8c93); }
 .prompt .t .hint { color: var(--faint); }
 .caret { display: inline-block; width: 8px; height: 17px; vertical-align: -3px; background: var(--accent); animation: blink 1.1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
-.send { flex-shrink: 0; width: 28px; height: 28px; margin: -2px 0; border: 1px solid var(--hair2); background: var(--raise2); color: var(--faint); border-radius: 7px; padding: 0; display: grid; place-items: center; cursor: pointer; }
+.send { flex-shrink: 0; width: 28px; height: 28px; margin: -2px 0; border: 1px solid var(--hair2); background: var(--raise2); color: var(--faint); border-radius: 8px; padding: 0; display: grid; place-items: center; cursor: pointer; }
 .send.ready { background: var(--accent); border-color: var(--accent); color: var(--ch-on-accent); }
-.menu { border: 1px solid var(--hair2); background: var(--ch-menu-bg); border-radius: 10px; margin: 0 0 8px; max-height: 42vh; overflow-y: auto; padding: 4px; }
+.menu { border: 1px solid var(--hair2); background: var(--ch-menu-bg); border-radius: 12px; margin: 0 0 8px; max-height: 42vh; overflow-y: auto; padding: 4px; }
 .menu .mi { display: flex; gap: 14px; padding: 4px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .menu .mi .l { color: var(--text); min-width: 160px; } .menu .mi .d { color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
 .menu .mi.on { background: var(--accent-bg); } .menu .mi.on .l { color: var(--accent); }

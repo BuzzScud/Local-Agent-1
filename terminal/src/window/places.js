@@ -42,10 +42,10 @@
   const RAIL = [
     { sec: 'Work', key: 'work' },
     { id: 'chat', ic: 'chat', tx: 'Chat', why: 'The conversation in the tab shown' },
-    { act: 'side', ic: 'side', tx: 'Chats', why: 'The conversations saved in this folder, the files changed and the to-do' },
+    { act: 'side', ic: 'side', tx: 'Past chats', why: 'The conversations saved in this folder, the files changed and the to-do' },
     { id: 'agents', ic: 'agents', tx: 'Agents', why: 'Every conversation in this window and every loop on this Mac', badge: 'agents' },
     { id: 'review', ic: 'review', tx: 'Review', why: 'What is not committed yet, change by change: keep or undo each', badge: 'review' },
-    { id: 'git', ic: 'git', tx: 'Git', why: 'The branch, its pull requests and their checks, the commits', badge: 'git' },
+    { id: 'git', ic: 'git', tx: 'Branch & PRs', why: 'The branch, its pull requests and their checks, the commits', badge: 'git' },
     { sec: 'Code', key: 'code' }, { codeat: true },
     { id: 'p:map', ic: 'map', tx: 'Map' },
     { sec: 'Automate', key: 'auto' },
@@ -175,8 +175,8 @@
   // band of the whole window's numbers, four lanes (Needs you · Working · Done · Asleep) with a count and their own numbers,
   // a card each with its context ring, its to-do steps, its speeds, tokens · speed · tools · files and its question or
   // error on the card; a click shows it whole in the side panel (its steps and their time, its files).
-  const LANES = [['needs', 'Needs you', '#ffd75f'], ['work', 'Working', '#6aa8ff'], ['done', 'Done', '#4fb59a'], ['asleep', 'Asleep', '#8a8a8f']];
-  const COL = { needs: '#ffd75f', error: '#ff6b6b', work: '#6aa8ff', done: '#4fb59a', idle: '#8a8a8f', asleep: '#8a8a8f' };
+  const LANES = [['needs', 'Needs you', '#ffaf5f'], ['work', 'Working', '#5fafff'], ['done', 'Done', '#4fb59a'], ['asleep', 'Asleep', '#8a8a8f']];
+  const COL = { needs: '#ffaf5f', error: '#ff6b6b', work: '#5fafff', done: '#4fb59a', idle: '#8a8a8f', asleep: '#8a8a8f' };
   function agentsFrame() {
     return '<div class="pane-h"><h2>Agents</h2><span class="sub" id="agsub">every conversation in this window and every loop on this Mac</span><span class="sp"></span><div class="seg2" id="agseg">'
       + [['all', 'All'], ['needs', 'Needs you'], ['work', 'Working'], ['done', 'Done'], ['asleep', 'Asleep']].map(([k, w]) => '<button data-agf="' + k + '"' + (PL.filter === k ? ' class="on"' : '') + '>' + w + '</button>').join('') + '</div></div>'
@@ -188,7 +188,7 @@
   function agRing(p, c, sz = 34, sw = 3.5) {
     const r = sz / 2 - sw, C = 2 * Math.PI * r, v = p ?? 0;
     return '<span class="agring" style="width:' + sz + 'px;height:' + sz + 'px"><svg width="' + sz + '" height="' + sz + '"><circle cx="' + sz / 2 + '" cy="' + sz / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="' + sw + '"/>'
-      + (v ? '<circle cx="' + sz / 2 + '" cy="' + sz / 2 + '" r="' + r + '" fill="none" stroke="' + (v >= 85 ? '#ff6b6b' : v >= 70 ? '#ffd75f' : c) + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + (C * v / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 ' + sz / 2 + ' ' + sz / 2 + ')"/>' : '')
+      + (v ? '<circle cx="' + sz / 2 + '" cy="' + sz / 2 + '" r="' + r + '" fill="none" stroke="' + (v >= 85 ? '#ff6b6b' : v >= 70 ? '#ffaf5f' : c) + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + (C * v / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 ' + sz / 2 + ' ' + sz / 2 + ')"/>' : '')
       + '</svg><b>' + (p == null ? '—' : p + '%') + '</b></span>';
   }
   function agSpark(v, c, w = 200, h = 24) {
@@ -226,7 +226,7 @@
     if (!t) return '<div class="pnote">Click a card to see it whole.</div>';
     const k = tabKind(t), c = COL[k], p = pctOf(t), f = t.files ?? { n: 0, add: 0, del: 0, list: [] }, steps = t.steps ?? [];
     const top = Math.max(1, ...steps.map((s) => s.ms ?? 0));
-    const state = k === 'error' ? '<span style="color:var(--bad)">stopped ' + esc(agoMs(t.since)) + '</span>' : k === 'needs' ? '<span style="color:#ffd75f">waiting on you ' + esc(agoMs(t.since)) + '</span>' : k === 'asleep' ? 'asleep ' + esc(agoMs(t.since)) : k === 'work' && t.turnStart ? 'working ' + span(now - t.turnStart) : 'ready · ' + esc(agoMs(t.since));
+    const state = k === 'error' ? '<span style="color:var(--bad)">stopped ' + esc(agoMs(t.since)) + '</span>' : k === 'needs' ? '<span style="color:#ffaf5f">waiting on you ' + esc(agoMs(t.since)) + '</span>' : k === 'asleep' ? 'asleep ' + esc(agoMs(t.since)) : k === 'work' && t.turnStart ? 'working ' + span(now - t.turnStart) : 'ready · ' + esc(agoMs(t.since));
     return '<h4>' + esc(t.title) + '</h4><div class="s">' + (t.id === PL.agents?.active ? 'shown' : 'tab ' + (i + 1)) + ' · ' + esc(tabWhere(t)) + (t.mode ? ' · ' + esc(t.mode) : '') + '</div>'
       + '<div class="agbig">' + agRing(p, c, 62, 6) + '<div>' + (t.ctx?.ctx ? 'context <b>' + kfmt(t.ctx.ctxUsed ?? 0) + '</b> of ' + Math.round(t.ctx.ctx / 1024) + 'k' : 'context —') + '<br>' + state + '</div></div>'
       + (k === 'needs' || k === 'error' ? '<div class="k">' + (k === 'error' ? 'WHY IT STOPPED' : 'IT ASKS') + '</div><div class="agq' + (k === 'error' ? ' bad' : '') + '">' + esc(tabDoing(t, k)) + '</div>' : '<div class="k">NOW</div><div class="agw2">' + esc(tabDoing(t, k)) + '</div>')
@@ -250,11 +250,11 @@
       const tps = working.reduce((s, t) => s + (t.tps || 0), 0), ctxAvg = live.length ? Math.round(live.reduce((s, t) => s + pctOf(t), 0) / live.length) : null;
       const add = tabs.reduce((s, t) => s + (t.files?.add ?? 0), 0), del = tabs.reduce((s, t) => s + (t.files?.del ?? 0), 0), nf = tabs.reduce((s, t) => s + (t.files?.n ?? 0), 0);
       const tools = tabs.reduce((s, t) => s + (t.tools ?? 0), 0), stopped = kinds.filter((k) => k === 'error').length;
-      const tot = '<div><b' + (n('needs') ? ' style="color:#ffd75f"' : '') + '>' + n('needs') + (stopped ? '<small>' + stopped + ' stopped</small>' : '') + '</b>need you</div>'
+      const tot = '<div><b' + (n('needs') ? ' style="color:#ffaf5f"' : '') + '>' + n('needs') + (stopped ? '<small>' + stopped + ' stopped</small>' : '') + '</b>need you</div>'
         + '<div><b>' + n('work') + '<small>/ ' + tabs.length + '</small></b>working now</div>'
         + '<div><b>' + (tps ? Math.round(tps) : '—') + '<small>t/s</small></b>speed, all tabs</div>'
         + '<div><b>' + kfmt(working.reduce((s, t) => s + (t.tokens || 0), 0)) + '</b>tokens in requests now</div>'
-        + '<div class="ring">' + agRing(ctxAvg, '#6aa8ff', 38, 4) + '<span><b>' + (ctxAvg == null ? '—' : ctxAvg + '%') + '</b>context, on average</span></div>'
+        + '<div class="ring">' + agRing(ctxAvg, '#5fafff', 38, 4) + '<span><b>' + (ctxAvg == null ? '—' : ctxAvg + '%') + '</b>context, on average</span></div>'
         + '<div><b><span class="add-n">+' + add + '</span> <span class="del-n">−' + del + '</span></b>' + nf + ' files · ' + tools + ' tool calls</div>'
         + '<div><b>' + loops.filter((l) => l.state === 'work').length + '<small>/ ' + loops.length + '</small></b>loops running</div>'
         + '<div><b>' + n('asleep') + '</b>asleep' + (a.sleepMin ? ' after ' + a.sleepMin + ' min' : '') + '</div>';

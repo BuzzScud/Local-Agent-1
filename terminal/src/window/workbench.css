@@ -2,7 +2,7 @@
    three groups, a bottom panel (problems, terminal) and the command palette. Every colour is one of the --wbx- names
    below, which the page that holds it sets from its own palette; nothing here names a colour of its own. No text is
    cut with an ellipsis: a long name wraps, and the tab strip wraps to a second row. */
-.wbx { display: flex; min-width: 0; min-height: 0; height: 100%; color: var(--wbx-text); font: 12.5px/1.45 var(--wbx-sans); }
+.wbx { display: flex; min-width: 0; min-height: 0; height: 100%; color: var(--wbx-text); font: var(--t-code)/1.45 var(--wbx-sans); }
 .wbx *, .wbx-pal *, .wbx-menu * { box-sizing: border-box; }
 .wbx [hidden] { display: none !important; }
 .wbx [role="button"], .wbx [role="tab"] { cursor: pointer; user-select: none; -webkit-user-select: none; }
@@ -17,15 +17,15 @@
 .wbx-act button:hover { color: var(--wbx-text); background: var(--wbx-raise); }
 .wbx-act button.on { color: var(--wbx-accent); background: var(--wbx-accent-bg); }
 /* a button's name and keys beside it on hover (the bar's buttons carry no title: the browser's own tip comes late) */
-.wbx-act button::after { content: attr(aria-label); position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); z-index: 60; white-space: nowrap; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--wbx-line2); background: var(--wbx-raise); color: var(--wbx-text); font: 500 12px/16px var(--wbx-sans); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .1s, visibility .1s; }
+.wbx-act button::after { content: attr(aria-label); position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); z-index: 60; white-space: nowrap; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--wbx-line2); background: var(--wbx-raise); color: var(--wbx-text); font: 500 var(--t-meta)/16px var(--wbx-sans); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .1s, visibility .1s; }
 .wbx-act button:hover::after { opacity: 1; visibility: visible; transition-delay: .25s; }
 .wbx-act .gap { flex: 1; }
-.wbx-badge { position: absolute; right: 2px; bottom: 2px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--wbx-accent); color: var(--wbx-on-accent); font: 600 11px/15px var(--wbx-sans); text-align: center; }
+.wbx-badge { position: absolute; right: 2px; bottom: 2px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--wbx-accent); color: var(--wbx-on-accent); font: 600 var(--t-tiny)/15px var(--wbx-sans); text-align: center; }
 .wbx-badge.bad { background: var(--wbx-bad); }
 
 /* the side pane */
 .wbx-side { flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--wbx-line); background: var(--wbx-pane); position: relative; }
-.wbx-side-h { display: flex; align-items: center; gap: 4px; padding: 9px 8px 7px 14px; color: var(--wbx-dim); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.wbx-side-h { display: flex; align-items: center; gap: 4px; padding: 9px 8px 7px 14px; color: var(--wbx-dim); font-size: var(--t-tiny); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .wbx-side-h .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .wbx-ib { width: 24px; height: 24px; border-radius: 6px; display: inline-grid; place-items: center; color: var(--wbx-faint); flex-shrink: 0; }
 .wbx-ib:hover { color: var(--wbx-text); background: var(--wbx-raise2); }
@@ -48,7 +48,7 @@
 .wbx-row.dim .nm { color: var(--wbx-faint); }
 .wbx-row.wbx-file { padding-left: 10px; cursor: default; }
 .wbx-row.wbx-file:hover { background: none; }
-.wbx-row .tag { flex-shrink: 0; min-width: 14px; text-align: center; font: 600 11px/18px var(--wbx-mono); color: var(--wbx-faint); }
+.wbx-row .tag { flex-shrink: 0; min-width: 14px; text-align: center; font: 600 var(--t-tiny)/18px var(--wbx-mono); color: var(--wbx-faint); }
 .wbx-row .acts { display: none; gap: 2px; flex-shrink: 0; }
 .wbx-row:hover .acts, .wbx-row:focus-within .acts { display: flex; }
 .wbx-row .acts .wbx-ib { width: 20px; height: 20px; }
@@ -57,7 +57,7 @@
 .wbx-c-deleted, .wbx-c-conflict, .wbx-row .tag.deleted, .wbx-row .tag.conflict { color: var(--wbx-bad); }
 .wbx-row.gone .nm { text-decoration: line-through; }
 .wbx-row input { flex: 1; height: 22px; padding: 1px 6px; }
-.wbx-sec { display: flex; align-items: center; gap: 6px; padding: 9px 8px 4px 14px; color: var(--wbx-dim); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.wbx-sec { display: flex; align-items: center; gap: 6px; padding: 9px 8px 4px 14px; color: var(--wbx-dim); font-size: var(--t-tiny); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 .wbx-sec .t { flex: 1; }
 .wbx-sec .n { color: var(--wbx-faint); font-weight: 500; }
 
@@ -65,11 +65,11 @@
 .wbx-form { display: flex; flex-direction: column; gap: 6px; padding: 2px 10px 8px 14px; }
 .wbx-form .line { display: flex; gap: 4px; align-items: center; }
 .wbx-form input { flex: 1; }
-.wbx-tg { min-width: 26px; height: 26px; padding: 0 5px; border-radius: 6px; display: inline-grid; place-items: center; color: var(--wbx-faint); font: 600 11.5px var(--wbx-mono); flex-shrink: 0; }
+.wbx-tg { min-width: 26px; height: 26px; padding: 0 5px; border-radius: 6px; display: inline-grid; place-items: center; color: var(--wbx-faint); font: 600 var(--t-tiny) var(--wbx-mono); flex-shrink: 0; }
 .wbx-tg:hover { background: var(--wbx-raise2); color: var(--wbx-text); }
 .wbx-tg.on { background: var(--wbx-accent-bg); color: var(--wbx-accent); }
 .wbx-note { padding: 2px 14px 6px; color: var(--wbx-faint); }
-.wbx-hit { font-family: var(--wbx-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wbx-hit { font-family: var(--wbx-mono); font-size: var(--t-meta); white-space: pre-wrap; overflow-wrap: anywhere; }
 .wbx-hit mark { background: var(--wbx-mark); color: inherit; border-radius: 2px; }
 
 /* source control */
@@ -101,20 +101,20 @@
 .wbx-tab.on { color: var(--wbx-text); background: var(--wbx-bg); box-shadow: inset 0 1.5px 0 var(--wbx-accent); }
 .wbx-group:not(.focus) .wbx-tab.on { box-shadow: inset 0 1.5px 0 var(--wbx-line2); }
 .wbx-tab .nm { white-space: nowrap; }
-.wbx-tab .dir { color: var(--wbx-faint); font-size: 11px; white-space: nowrap; }
+.wbx-tab .dir { color: var(--wbx-faint); font-size: var(--t-tiny); white-space: nowrap; }
 .wbx .wbx-tab .x { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; color: var(--wbx-faint); }
 .wbx-tab .x:hover { background: var(--wbx-raise2); color: var(--wbx-text); }
 .wbx-tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wbx-text); margin: 0 5px; }
 .wbx-tabs .more { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 0 6px; position: sticky; right: 0; background: var(--wbx-pane); }
-.wbx-crumbs { padding: 3px 14px; color: var(--wbx-faint); font-size: 11.5px; border-bottom: 1px solid var(--wbx-line); overflow-wrap: anywhere; }
+.wbx-crumbs { padding: 3px 14px; color: var(--wbx-faint); font-size: var(--t-tiny); border-bottom: 1px solid var(--wbx-line); overflow-wrap: anywhere; }
 .wbx-ed { flex: 1; min-height: 0; position: relative; }
 .wbx-ed > div, .wbx-ed > textarea { position: absolute; inset: 0; }
-.wbx-ed > textarea { width: 100%; height: 100%; resize: none; border: 0; border-radius: 0; padding: 10px 14px; font: 13px/1.55 var(--wbx-mono); background: var(--wbx-bg); tab-size: 2; white-space: pre; overflow: auto; }
+.wbx-ed > textarea { width: 100%; height: 100%; resize: none; border: 0; border-radius: 0; padding: 10px 14px; font: var(--t-step)/1.55 var(--wbx-mono); background: var(--wbx-bg); tab-size: 2; white-space: pre; overflow: auto; }
 .wbx-msg { display: grid; place-items: center; text-align: center; color: var(--wbx-faint); padding: 24px; line-height: 1.6; }
 .wbx-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 12px; background: var(--wbx-raise2); border-bottom: 1px solid var(--wbx-line); color: var(--wbx-text); }
 .wbx-bar .t { flex: 1; min-width: 160px; }
 .wbx-welcome { flex: 1; display: grid; place-items: center; color: var(--wbx-faint); text-align: center; line-height: 2; padding: 20px; }
-.wbx-welcome kbd, .wbx-pal kbd { font: 11px var(--wbx-mono); padding: 1px 5px; border-radius: 6px; border: 1px solid var(--wbx-line2); color: var(--wbx-dim); }
+.wbx-welcome kbd, .wbx-pal kbd { font: var(--t-tiny) var(--wbx-mono); padding: 1px 5px; border-radius: 6px; border: 1px solid var(--wbx-line2); color: var(--wbx-dim); }
 
 /* the bottom panel */
 .wbx-panel { flex-shrink: 0; display: flex; flex-direction: column; border-top: 1px solid var(--wbx-line); position: relative; background: var(--wbx-bg); }
@@ -122,11 +122,11 @@
    scroll), the front tab's icons at the right */
 .wbx-panel-h { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 8px; min-height: 34px; border-bottom: 1px solid var(--wbx-line); }
 .wbx-ptabs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: stretch; align-self: stretch; }
-.wbx-ptab { height: 34px; padding: 0 10px; flex-shrink: 0; white-space: nowrap; color: var(--wbx-faint); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px; }
+.wbx-ptab { height: 34px; padding: 0 10px; flex-shrink: 0; white-space: nowrap; color: var(--wbx-faint); font-size: var(--t-tiny); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px; }
 .wbx .wbx-ptab { padding: 0 10px; }
 .wbx-ptab:hover { color: var(--wbx-text); }
 .wbx-ptab.on { color: var(--wbx-text); box-shadow: inset 0 -2px 0 var(--wbx-accent); }
-.wbx-ptab .n { min-width: 16px; height: 16px; padding: 0 5px; border-radius: 8px; background: var(--wbx-raise2); font: 600 10.5px/16px var(--wbx-sans); letter-spacing: 0; text-align: center; color: var(--wbx-dim); }
+.wbx-ptab .n { min-width: 16px; height: 16px; padding: 0 5px; border-radius: 8px; background: var(--wbx-raise2); font: 600 var(--t-tiny)/16px var(--wbx-sans); letter-spacing: 0; text-align: center; color: var(--wbx-dim); }
 .wbx-pacts { display: flex; align-items: center; gap: 2px; flex-shrink: 0; align-self: flex-start; min-height: 34px; }
 .wbx-pacts .sep { width: 1px; height: 16px; background: var(--wbx-line2); margin: 0 4px; }
 .wbx-panel-b { flex: 1; min-height: 0; overflow: auto; position: relative; }
@@ -135,19 +135,19 @@
 .wbx-term .xterm { height: 100%; }
 .wbx-term .xterm, .wbx-term .xterm .xterm-viewport { background-color: var(--wbx-bg) !important; }
 .wbx-term .xterm-scrollable-element > .scrollbar.vertical { width: 8px !important; }
-.wbx-term .xterm-scrollable-element > .scrollbar.vertical > .slider { width: 6px !important; left: 1px !important; border-radius: 3px; }
+.wbx-term .xterm-scrollable-element > .scrollbar.vertical > .slider { width: 6px !important; left: 1px !important; border-radius: 4px; }
 .wbx-extra { position: absolute; inset: 0; overflow: auto; }
 /* the start screen, where the editor would be */
 .wbx-welcome { flex: 1; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; background: var(--wbx-bg); text-align: left; }
 .wbx-welcome[hidden], .wbx-notice[hidden] { display: none; }
 .wbx-wl { margin: auto; padding: 28px 32px; width: min(100%, 760px); box-sizing: border-box; }
 .wbx-wl-h { font-size: 22px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.wbx-wl-say { margin-top: 6px; color: var(--wbx-dim); font-size: 13px; line-height: 1.5; max-width: 62ch; }
+.wbx-wl-say { margin-top: 6px; color: var(--wbx-dim); font-size: var(--t-step); line-height: 1.5; max-width: 62ch; }
 .wbx-wl-cols { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 22px 32px; align-items: start; }
-.wbx-wl-t { margin: 0 0 6px 8px; color: var(--wbx-faint); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; overflow-wrap: anywhere; }
-.wbx-wl .wbx-row { align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; box-sizing: border-box; }
+.wbx-wl-t { margin: 0 0 6px 8px; color: var(--wbx-faint); font-size: var(--t-tiny); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; overflow-wrap: anywhere; }
+.wbx-wl .wbx-row { align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; font-size: var(--t-step); cursor: pointer; box-sizing: border-box; }
 .wbx-wl .wbx-row:hover, .wbx-wl .wbx-row:focus-visible { background: var(--wbx-raise); outline: none; }
-.wbx-wl .wbx-row .wbx-key { flex: none; color: var(--wbx-faint); font-size: 12px; }
+.wbx-wl .wbx-row .wbx-key { flex: none; color: var(--wbx-faint); font-size: var(--t-meta); }
 .wbx-notice { flex: none; position: relative; z-index: 60; background: var(--wbx-bg, #18181b); }
 /* the editor's widgets that go past its top (fixedOverflowWidgets) stay under the notice and the tabs */
 .wbx .monaco-editor .overflowingContentWidgets { z-index: 40 !important; }
@@ -160,14 +160,14 @@
 @keyframes wbx-live { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .wbx-live { animation: none; } }
 .wbx-tlist { display: inline-flex; gap: 2px; margin-right: 2px; }
-.wbx-tnum { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 6px; color: var(--wbx-faint); display: inline-flex; align-items: center; gap: 4px; font: 11.5px var(--wbx-mono); }
+.wbx-tnum { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 6px; color: var(--wbx-faint); display: inline-flex; align-items: center; gap: 4px; font: var(--t-tiny) var(--wbx-mono); }
 .wbx .wbx-tnum { padding: 0 7px; text-align: center; }
 .wbx-tnum:hover { color: var(--wbx-text); background: var(--wbx-raise); }
 .wbx-tnum.on { background: var(--wbx-raise2); color: var(--wbx-text); }
 .wbx-tnum svg { width: 12px; height: 12px; }
 
 /* the status line */
-.wbx-foot { flex-shrink: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-height: 24px; padding: 0 8px; border-top: 1px solid var(--wbx-line); color: var(--wbx-faint); font-size: 11.5px; background: var(--wbx-pane); }
+.wbx-foot { flex-shrink: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-height: 24px; padding: 0 8px; border-top: 1px solid var(--wbx-line); color: var(--wbx-faint); font-size: var(--t-tiny); background: var(--wbx-pane); }
 .wbx-foot button { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; border-radius: 6px; color: var(--wbx-dim); }
 .wbx .wbx-foot button { padding: 0 7px; }
 .wbx-foot button:hover { background: var(--wbx-raise2); color: var(--wbx-text); }
@@ -175,17 +175,17 @@
 .wbx-foot .bad { color: var(--wbx-bad); }
 
 /* the command palette and the small menu at the pointer */
-.wbx-pal { position: fixed; z-index: 60; top: 64px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); max-height: min(440px, calc(100vh - 96px)); display: flex; flex-direction: column; background: var(--wbx-pane); border: 1px solid var(--wbx-line2); border-radius: 10px; box-shadow: 0 18px 50px var(--wbx-shadow); color: var(--wbx-text); font: 13px/1.4 var(--wbx-sans); overflow: hidden; }
+.wbx-pal { position: fixed; z-index: 60; top: 64px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); max-height: min(440px, calc(100vh - 96px)); display: flex; flex-direction: column; background: var(--wbx-pane); border: 1px solid var(--wbx-line2); border-radius: 12px; box-shadow: 0 18px 50px var(--wbx-shadow); color: var(--wbx-text); font: var(--t-step)/1.4 var(--wbx-sans); overflow: hidden; }
 .wbx-pal input { margin: 8px; height: 32px; }
 .wbx-pal .list { overflow-y: auto; padding: 0 6px 6px; }
 .wbx-pal .it { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 9px; border-radius: 6px; }
 .wbx-pal .it.on { background: var(--wbx-accent-bg); }
 .wbx-pal .it .nm { overflow-wrap: anywhere; }
-.wbx-pal .it .sub { flex: 1; min-width: 0; color: var(--wbx-faint); font-size: 12px; overflow-wrap: anywhere; }
-.wbx-pal .it .k { color: var(--wbx-faint); font: 11.5px var(--wbx-mono); white-space: nowrap; }
+.wbx-pal .it .sub { flex: 1; min-width: 0; color: var(--wbx-faint); font-size: var(--t-meta); overflow-wrap: anywhere; }
+.wbx-pal .it .k { color: var(--wbx-faint); font: var(--t-tiny) var(--wbx-mono); white-space: nowrap; }
 .wbx-pal .it b { color: var(--wbx-accent); font-weight: 600; }
 .wbx-pal .none { padding: 10px 14px 14px; color: var(--wbx-faint); }
-.wbx-menu { position: fixed; z-index: 61; display: flex; flex-direction: column; width: 264px; max-width: calc(100vw - 16px); padding: 6px; background: var(--wbx-pane); border: 1px solid var(--wbx-line2); border-radius: 8px; box-shadow: 0 12px 34px var(--wbx-shadow); color: var(--wbx-text); font: 12.5px/1.4 var(--wbx-sans); }
+.wbx-menu { position: fixed; z-index: 61; display: flex; flex-direction: column; width: 264px; max-width: calc(100vw - 16px); padding: 6px; background: var(--wbx-pane); border: 1px solid var(--wbx-line2); border-radius: 8px; box-shadow: 0 12px 34px var(--wbx-shadow); color: var(--wbx-text); font: var(--t-code)/1.4 var(--wbx-sans); }
 .wbx-menu button { padding: 6px 10px; border-radius: 6px; }
 .wbx-menu button:hover, .wbx-menu button:focus-visible { background: var(--wbx-accent-bg); }
 .wbx-menu hr { border: 0; border-top: 1px solid var(--wbx-line); margin: 4px 2px; }
@@ -220,10 +220,10 @@
 .wbx-rv-h .t { font-weight: 600; }
 .wbx-rv-all { padding: 0 10px 8px 14px; }
 .wbx-rv-f { padding-left: 14px; align-items: center; }
-.wbx-chip { flex-shrink: 0; font-size: 11px; padding: 0 7px; border-radius: 9px; line-height: 18px; background: var(--wbx-raise2); color: var(--wbx-dim); }
+.wbx-chip { flex-shrink: 0; font-size: var(--t-tiny); padding: 0 7px; border-radius: 8px; line-height: 18px; background: var(--wbx-raise2); color: var(--wbx-dim); }
 .wbx-chip.kept { color: var(--wbx-ok); }
 .wbx-chip.undone { color: var(--wbx-bad); }
-.wbx-rv-plain { margin: 0; padding: 12px 14px; font: 12.5px/1.5 var(--wbx-mono); white-space: pre-wrap; overflow: auto; position: absolute; inset: 0; }
+.wbx-rv-plain { margin: 0; padding: 12px 14px; font: var(--t-code)/1.5 var(--wbx-mono); white-space: pre-wrap; overflow: auto; position: absolute; inset: 0; }
 
 /* tests */
 .wbx-tdot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin: 5px 3px 0; border: 1.5px solid var(--wbx-faint); }
@@ -237,7 +237,7 @@
 .wbx .wbx-tglyph-pass::before { background: var(--wbx-ok); }
 .wbx .wbx-tglyph-fail::before { background: var(--wbx-bad); }
 .wbx .wbx-tglyph-run::before { background: var(--wbx-accent); }
-.wbx-out { margin: 0; padding: 8px 14px; font: 12px/1.5 var(--wbx-mono); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; position: absolute; inset: 0; color: var(--wbx-dim); }
+.wbx-out { margin: 0; padding: 8px 14px; font: var(--t-meta)/1.5 var(--wbx-mono); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; position: absolute; inset: 0; color: var(--wbx-dim); }
 
 /* run and debug */
 .wbx .wbx-bp { cursor: pointer; }
@@ -249,7 +249,7 @@
 .wbx .wbx-dbtn:hover:not([disabled]) { color: var(--wbx-accent); }
 .wbx .wbx-dbtn[disabled] { color: var(--wbx-faint); cursor: default; }
 .wbx-dsec { cursor: pointer; padding-left: 6px; }
-.wbx-var { font: 12px/1.5 var(--wbx-mono); }
+.wbx-var { font: var(--t-meta)/1.5 var(--wbx-mono); }
 .wbx-var .k { flex-shrink: 0; color: var(--wbx-accent); }
 .wbx-var .k::after { content: ':'; color: var(--wbx-faint); margin-right: 6px; }
 .wbx-var .v { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--wbx-text); }
@@ -259,9 +259,9 @@
 .wbx-dstart { display: flex; flex-direction: column; gap: 8px; padding: 2px 10px 10px 14px; align-items: flex-start; }
 .wbx-dstart .wbx-note { padding: 0; }
 .wbx-dtarget { border: 1px solid var(--wbx-line2); border-radius: 6px; padding: 4px 8px; }
-.wbx-dtarget .wbx-key { color: var(--wbx-faint); font-size: 11px; }
-.wbx-seg { display: inline-flex; border: 1px solid var(--wbx-line2); border-radius: 7px; padding: 2px; gap: 2px; }
-.wbx .wbx-seg button { padding: 2px 10px; border-radius: 5px; color: var(--wbx-dim); }
+.wbx-dtarget .wbx-key { color: var(--wbx-faint); font-size: var(--t-tiny); }
+.wbx-seg { display: inline-flex; border: 1px solid var(--wbx-line2); border-radius: 8px; padding: 2px; gap: 2px; }
+.wbx .wbx-seg button { padding: 2px 10px; border-radius: 4px; color: var(--wbx-dim); }
 .wbx .wbx-seg button.on { background: var(--wbx-accent-bg); color: var(--wbx-accent); }
 .wbx-bpdot { width: 9px; height: 9px; border-radius: 50%; background: var(--wbx-bad); flex-shrink: 0; margin: 5px 3px 0; }
 .wbx-con { position: absolute; inset: 0; display: flex; flex-direction: column; }
@@ -272,13 +272,13 @@
 .wbx-con .c-val { color: var(--wbx-text); }
 .wbx-con-in { display: flex; align-items: center; gap: 6px; padding: 4px 10px 6px 14px; border-top: 1px solid var(--wbx-line); }
 .wbx-con-in .p { color: var(--wbx-accent); font-family: var(--wbx-mono); }
-.wbx-con-in input { flex: 1; font-family: var(--wbx-mono); font-size: 12px; }
+.wbx-con-in input { flex: 1; font-family: var(--wbx-mono); font-size: var(--t-meta); }
 .wbx-dfoot { color: var(--wbx-warn); }
 
 /* the browser */
 .wbx-web { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .wbx-web-bar { display: flex; align-items: center; gap: 4px; padding: 5px 8px; border-bottom: 1px solid var(--wbx-line); background: var(--wbx-pane); }
 .wbx-web-bar > .ic { color: var(--wbx-faint); display: grid; place-items: center; width: 20px; }
-.wbx .wbx-web-addr { flex: 1; height: 26px; font-family: var(--wbx-mono); font-size: 12px; }
+.wbx .wbx-web-addr { flex: 1; height: 26px; font-family: var(--wbx-mono); font-size: var(--t-meta); }
 .wbx-web-frame { flex: 1; min-height: 0; width: 100%; border: 0; color-scheme: light; background: Canvas; }
 .wbx-web .wbx-empty { flex: 1; }

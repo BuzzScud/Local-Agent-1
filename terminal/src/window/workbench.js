@@ -114,7 +114,7 @@
       const b = (id, name, title, badge, cls, v) => { const on = v?.on ? v.on() : S.view === id; return h('button', { type: 'button', class: on ? 'on' : '', 'aria-label': title, 'data-name': title.replace(/\s+(?:[⌘⇧⌃⌥]|Ctrl\+|Shift\+|Alt\+).*$/, ''), 'aria-pressed': String(Boolean(on)), onclick: () => (v?.run ? v.run() : setView(S.view === id ? null : id)) }, h('span', { html: I[name] }), badge ? h('span', { class: `wbx-badge ${cls ?? ''}` }, badge > 99 ? '99+' : badge) : null); };
       const pv = (v) => b(v.id, v.icon, v.title, v.badge?.(), v.badgeCls, v);
       put(act,
-        b('files', 'files', `Files ${key('⇧', '⌘', 'E')}`), b('search', 'search', `Search ${key('⇧', '⌘', 'F')}`),
+        b('files', 'files', `Files ${key('⇧', '⌘', 'E')}`), b('search', 'search', `Find in files ${key('⇧', '⌘', 'F')}`),
         can.git ? b('git', 'git', `Source control ${key('⌃', '⇧', 'G')}`, changes) : null,
         vs.filter((v) => !v.low).map(pv), h('div', { class: 'gap' }), vs.filter((v) => v.low).map(pv),
       );
@@ -243,7 +243,7 @@
     // ---------- Search
     function renderSearch() {
       const f = S.find;
-      put(sideH, h('span', { class: 't' }, 'Search'), ib('refresh', 'Search again', runFind), ib('fold', 'Close every file', () => { f.shut = new Set((f.res?.groups ?? []).map((g) => g.path)); renderSide(); }));
+      put(sideH, h('span', { class: 't' }, 'Find in files'), ib('refresh', 'Search again', runFind), ib('fold', 'Close every file', () => { f.shut = new Set((f.res?.groups ?? []).map((g) => g.path)); renderSide(); }));
       if (!sideB.querySelector('.wbx-form:not(.wbx-tform)')) {
         const tg = (label, title, k) => h('button', { type: 'button', class: `wbx-tg${f[k] ? ' on' : ''}`, title, 'aria-label': title, 'aria-pressed': String(f[k]), onclick: (e) => { f[k] = !f[k]; e.currentTarget.classList.toggle('on', f[k]); e.currentTarget.setAttribute('aria-pressed', String(f[k])); runFind(); } }, label);
         const q = h('input', { type: 'text', placeholder: 'Search', 'aria-label': 'Search every file', value: f.q, spellcheck: 'false', oninput: (e) => { f.q = e.target.value; clearTimeout(findTimer); findTimer = setTimeout(runFind, 280); }, onkeydown: (e) => { if (e.key === 'Enter') { clearTimeout(findTimer); runFind(); } } });

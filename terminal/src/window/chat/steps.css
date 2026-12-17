@@ -6,8 +6,8 @@
    and word inside at --in. The answer is under the box, open, its words where the box's are. */
 /* The chat's own colours (17 Dec 2026), one name each, so another app that shows this chat (hearth's staff portal) sets
    them in one place; these are the values the window always had. */
-:root { --ch-body: #cfcfd4; --ch-prose: #d6d6db; --ch-tail: #c8c8ce; --ch-tail-mono: #b8b8be; --ch-reply: #dcdce0; --ch-code-text: #e6e6ea; --ch-bold: #fff; --ch-task: #d5d5da; --ch-add: #6fd3a8; --ch-del: #ff8f8f; --ch-bad-soft: #ff9b9b; --ch-bad-cmd: #ffb3b3; --ch-del-text: #f3c0c0; --ch-add-text: #b9ead7; --ch-ask-mark: #d78787; --ch-slow: #e0a050; --ch-mute2: #5d5d64; --ch-mute3: #55555c; --ch-sep: #45454b; --ch-key-line: #4a4a50; --ch-bar-off: #38383e; --ch-meter: #2e2e33; --ch-btn: #26262b; --ch-btn-hover: #303036; --ch-fav: #87afd7; --ch-file: #87d7ff; --ch-code-bg: #101012; --ch-pic-bg: #111113; --ch-pre-bg: #141416; --ch-card: #1b1b1e; --ch-menu-bg: #1c1c1f; --ch-well: #131315; --ch-on-accent: #0b1a2b; --ch-fam-tools: #7fb2e5; --ch-fam-think: #8a8a91; --ch-fam-write: #e2c08d; --ch-fam-app: #7d8794; }
-:root { --t-say: 14px; --t-step: 13px; --t-meta: 12px; --t-code: 12.5px; --t-tiny: 11px; --t-head: 15px; --t-big: 20px; --in: 14px; --mute: var(--mute); --colw: 1060px; }
+:root { --ch-body: #cfcfd4; --ch-prose: #d6d6db; --ch-tail: #c8c8ce; --ch-tail-mono: #b8b8be; --ch-reply: #dcdce0; --ch-code-text: #e6e6ea; --ch-bold: #fff; --ch-task: #d5d5da; --ch-add: var(--ok-soft, #6fd3a8); --ch-del: var(--bad-soft, #ff9b9b); --ch-bad-soft: var(--bad-soft, #ff9b9b); --ch-bad-cmd: #ffb3b3; --ch-del-text: #f3c0c0; --ch-add-text: #b9ead7; --ch-ask-mark: #d78787; --ch-slow: var(--warn); --ch-mute2: #5d5d64; --ch-mute3: var(--dot-off, #55555b); --ch-sep: #45454b; --ch-key-line: #4a4a50; --ch-bar-off: #38383e; --ch-meter: #2e2e33; --ch-btn: #26262b; --ch-btn-hover: #303036; --ch-fav: #87afd7; --ch-file: #87d7ff; --ch-code-bg: var(--well, #131315); --ch-pic-bg: var(--well, #131315); --ch-pre-bg: var(--well, #131315); --ch-card: var(--card, #1b1b1e); --ch-menu-bg: var(--menu, #202023); --ch-well: var(--well, #131315); --ch-on-accent: var(--on-accent, #0b1a2b); --ch-fam-tools: #7fb2e5; --ch-fam-think: #8a8a91; --ch-fam-write: #e2c08d; --ch-fam-app: #7d8794; }
+:root { --t-say: 14px; --t-step: 13px; --t-meta: 12px; --t-code: 12.5px; --t-tiny: 11px; --t-head: 15px; --t-big: 20px; --in: 14px; --mute: #6d6d74; --colw: 1060px; }
 .ch7 { max-width: var(--colw); font: var(--t-step)/1.55 var(--sans); color: var(--ch-body); }
 /* a part's head: ▶ (turned while open), the model's line (two lines while folded, whole when open), what it came to */
 .hd7 { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 6px var(--in); cursor: pointer; }
@@ -18,7 +18,7 @@
 .hd7 .ti { font: 500 var(--t-step)/1.55 var(--sans); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .ch7.shut .hd7 .ti { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hd7 .ti.plan { color: var(--dim); }
-.hd7 .ti code { font: 12px var(--mono); background: var(--raise2); border-radius: 4px; padding: 0 4px; }
+.hd7 .ti code { font: var(--t-meta) var(--mono); background: var(--raise2); border-radius: 4px; padding: 0 4px; }
 .hd7 .oc { display: flex; gap: 6px; font-size: var(--t-meta); line-height: 20px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hd7 .oc .sep { color: var(--mute); } .hd7 .oc .ed { color: var(--dim); }
 /* a part's file: its name up to 220 px, and in a narrow column (a file open beside the chat) only its counts, so the
@@ -58,7 +58,7 @@
 .sub7 { display: flex; gap: 8px; padding: 0 var(--in) 4px calc(var(--in) + 24px); color: var(--faint); font-size: var(--t-meta); min-width: 0; }
 .sub7 .k { color: var(--mute); flex-shrink: 0; } .sub7 .v { min-width: 0; overflow-wrap: anywhere; }
 .l7.bad + .sub7 .v { color: var(--ch-bad-soft); }
-.grp7 { margin: 0 var(--in) 2px calc(var(--in) + 24px); } .gl7 { padding: 0 6px; border-radius: 5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
+.grp7 { margin: 0 var(--in) 2px calc(var(--in) + 24px); } .gl7 { padding: 0 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
 .gl7:hover { background: rgba(255, 255, 255, .035); } .gl7 .nm { color: var(--ch-body); }
 /* the step under way: the spinner line */
 .l7.live { cursor: pointer; grid-template-columns: 14px auto minmax(0, 1fr) auto; } .l7.live:hover { background: transparent; }
@@ -66,11 +66,11 @@
 .l7.live .mt { padding-left: 12px; color: var(--dim); font-size: var(--t-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* the step under way as a card (4 Dec 2026, the owner's pick "Inline card (Claude Code)"): its line, then the words as the
    model writes them, newest at the bottom; the details are the strip at the chat box (ui.html) */
-.cd7 { margin: 6px 0 4px; border: 1px solid var(--hair2); border-radius: 10px; background: var(--ch-card); overflow: hidden; }
+.cd7 { margin: 6px 0 4px; border: 1px solid var(--hair2); border-radius: 12px; background: var(--ch-card); overflow: hidden; }
 .cd7 > .l7.live { padding: 7px 12px 6px 10px; border-radius: 0; }
 .cd7 .bd7 { border-top: 1px solid var(--hair); background: var(--ch-well); padding: 6px 0 7px; }
 .cd7 .bd7 .tail7 { margin: 0 14px; }
-.code7 { max-height: 15.5em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font: 12px/1.55 var(--mono); color: var(--ch-body); }
+.code7 { max-height: 15.5em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font: var(--t-meta)/1.55 var(--mono); color: var(--ch-body); }
 .code7 > div { flex-shrink: 0; }
 .code7.diff > div { display: flex; white-space: pre; padding-right: 12px; } .code7 .n { color: var(--ch-mute2); width: 46px; flex-shrink: 0; text-align: right; padding-right: 10px; user-select: none; }
 .code7 .add { background: rgba(0, 135, 95, .2); } .code7 .add .t::before { content: '+'; color: var(--ch-add); } .code7 .del { background: rgba(175, 0, 0, .22); } .code7 .del .t::before { content: '−'; color: var(--ch-del); } .code7 .t::before { content: ' '; display: inline-block; width: 14px; }
@@ -83,13 +83,13 @@
 @keyframes hb7 { 50% { opacity: .25; } } @media (prefers-reduced-motion: reduce) { .hb7 { animation: none; } }
 .warn7 { margin: 5px 14px 0; font: var(--t-meta)/1.6 var(--sans); color: var(--ch-slow); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .warn7 .sep { color: var(--ch-mute2); }
 .warn7 kbd { font: var(--t-tiny) var(--mono); color: var(--text); border: 1px solid var(--ch-key-line); border-radius: 4px; padding: 0 5px; }
-.else7 { font: 12px var(--sans); color: var(--text); background: var(--ch-btn); border: 1px solid var(--ch-key-line); border-radius: 6px; padding: 2px 9px; cursor: pointer; } .else7:hover { background: var(--ch-btn-hover); }
+.else7 { font: var(--t-meta) var(--sans); color: var(--text); background: var(--ch-btn); border: 1px solid var(--ch-key-line); border-radius: 6px; padding: 2px 9px; cursor: pointer; } .else7:hover { background: var(--ch-btn-hover); }
 /* a reply's bar, the box's top: its tool calls and time, Open all · Close all */
 .th8 { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 var(--in); font: var(--t-meta) var(--sans); color: var(--faint); font-variant-numeric: tabular-nums; }
 .th8 b, .th8 .v { color: var(--dim); font-weight: 500; } .th8 .sp { flex: 1; }
-.lk8 { background: none; border: 0; padding: 0 2px; color: var(--faint); font: var(--t-meta) var(--sans); cursor: pointer; } .lk8:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.lk8 { background: none; border: 0; padding: 5px 4px; margin: -5px -2px; border-radius: 6px; color: var(--faint); font: var(--t-meta) var(--sans); cursor: pointer; } .lk8:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 /* the to-dos under it: two rows at most */
-.plan7 { padding: 0 var(--in) 4px calc(var(--in) + 24px); font-size: 12px; color: var(--faint); }
+.plan7 { padding: 0 var(--in) 4px calc(var(--in) + 24px); font-size: var(--t-meta); color: var(--faint); }
 .plan7 > div { display: flex; gap: 8px; white-space: nowrap; overflow: hidden; } .plan7 span { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
 .plan7 .k { color: var(--ch-mute2); width: 12px; flex-shrink: 0; } .plan7 .done, .plan7 .sep { color: var(--ch-mute2); flex-shrink: 0; } .plan7 .now { color: var(--text); font-weight: 600; flex-shrink: 0; max-width: 60%; }
 /* what streams: ten whole lines at most (10 × its line height), its newest at the bottom; it grows with its text */
@@ -99,18 +99,18 @@
 /* what opens under a step */
 .det7 { margin: 2px var(--in) 6px calc(var(--in) + 24px); max-height: 320px; overflow: auto; font-size: var(--t-meta); }
 .dt { font: var(--t-meta)/1.5 var(--mono); color: var(--ch-body); }
-.dt .cmd { color: var(--text); background: var(--ch-code-bg); border: 1px solid var(--hair); border-radius: 7px; padding: 5px 10px; white-space: pre-wrap; word-break: break-word; margin-bottom: 5px; }
+.dt .cmd { color: var(--text); background: var(--ch-code-bg); border: 1px solid var(--hair); border-radius: 8px; padding: 5px 10px; white-space: pre-wrap; word-break: break-word; margin-bottom: 5px; }
 .dt .cmd::before { content: '$ '; color: var(--faint); } .dt .cmd.bad { color: var(--ch-bad-cmd); } .dt .cmd.bad::before { content: ''; }
-.dt .out, .dt .diff { background: var(--ch-code-bg); border: 1px solid var(--hair); border-radius: 7px; padding: 4px 0; overflow: auto; }
+.dt .out, .dt .diff { background: var(--ch-code-bg); border: 1px solid var(--hair); border-radius: 8px; padding: 4px 0; overflow: auto; }
 .dt .out div { padding: 0 10px; white-space: pre; min-height: 1.5em; } .dt .out .hot { color: var(--ch-bad-soft); background: rgba(255, 107, 107, .07); } .dt .out .gap { color: var(--faint); font-style: italic; }
 .dt .diff div { padding: 0 10px 0 0; white-space: pre; display: flex; } .dt .diff .n { color: var(--ch-mute2); width: 44px; flex-shrink: 0; text-align: right; padding-right: 10px; user-select: none; }
 .dt .diff .add { background: rgba(0, 135, 95, .22); } .dt .diff .add .t::before { content: '+'; color: var(--ch-add); } .dt .diff .del { background: rgba(175, 0, 0, .22); } .dt .diff .del .t::before { content: '−'; color: var(--ch-del); } .dt .diff .t::before { content: ' '; display: inline-block; width: 14px; }
-.dt .prose { font: 13px/1.6 var(--sans); color: var(--ch-prose); white-space: pre-wrap; overflow-wrap: anywhere; }
+.dt .prose { font: var(--t-step)/1.6 var(--sans); color: var(--ch-prose); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dt .prose.md { white-space: normal; } .dt .prose.md p { margin: 0 0 7px; } .dt .prose.md ul, .dt .prose.md ol { margin: 0 0 7px; padding-left: 20px; } .dt .prose.md code { font: var(--t-meta) var(--mono); background: var(--raise2); border-radius: 4px; padding: 0 4px; }
 .dt .memo { padding: 2px 0; } .dt .todo { padding: 1px 0; } .dt .todo.done { color: var(--faint); text-decoration: line-through; } .dt .todo.now { color: var(--accent); } .dt .ans { color: var(--accent); margin-top: 4px; }
 .chip7 { font: var(--t-tiny) var(--mono); border-radius: 6px; padding: 0 6px; background: var(--raise2); color: var(--dim); }
 /* a web search's sources: a line each, under its line */
-.src7 { display: grid; grid-template-columns: 16px 150px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 0 var(--in) 0 calc(var(--in) + 18px); padding: 2px 6px; border-radius: 5px; font-size: var(--t-meta); color: var(--ch-body); text-decoration: none; }
+.src7 { display: grid; grid-template-columns: 16px 150px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 0 var(--in) 0 calc(var(--in) + 18px); padding: 2px 6px; border-radius: 4px; font-size: var(--t-meta); color: var(--ch-body); text-decoration: none; }
 .src7:hover { background: rgba(255, 255, 255, .04); } .src7:hover .st { color: var(--accent); }
 .src7 .fav { width: 16px; height: 16px; border-radius: 4px; background: var(--raise2); color: var(--ch-fav); font: 600 9.5px var(--sans); display: grid; place-items: center; }
 .src7 .host { color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .src7 .st { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .src7 .age { color: var(--ch-mute2); font-size: var(--t-tiny); }
@@ -118,7 +118,7 @@
 /* a long answer (a whole file pasted into it) folds to its first lines */
 .reply7 .rb { max-height: 15em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
 .reply7.open .rb { max-height: none; -webkit-mask-image: none; mask-image: none; }
-.more7 { margin: 2px 0 6px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); border-radius: 7px; padding: 2px 10px; font: var(--t-meta) var(--sans); cursor: pointer; } .more7:hover { color: var(--text); }
+.more7 { margin: 2px 0 6px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); border-radius: 8px; padding: 2px 10px; font: var(--t-meta) var(--sans); cursor: pointer; } .more7:hover { color: var(--text); }
 /* Copy in the corner of a code block, an output, a change, a thought */
 .cpw { position: relative; }
 /* a thought's text wraps short of the Copy button instead of running under it */
