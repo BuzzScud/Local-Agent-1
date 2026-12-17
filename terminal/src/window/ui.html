@@ -105,7 +105,8 @@ button { font: inherit; color: inherit; }
 .dot.off { background: #55555c; } .dot.busy { background: var(--sand); }
 /* the Claude API's usage, beside the model (12 Oct 2026): what is left of the month, as the terminal's footer said it */
 .upill { height: 28px; border-radius: 14px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); padding: 0 12px 0 10px; display: inline-flex; align-items: center; gap: 7px; font: 12.5px var(--sans); cursor: pointer; white-space: nowrap; }
-.upill:hover, .upill.open { border-color: rgba(255,255,255,.22); color: var(--text); }
+.upill.plain { cursor: default; }
+.upill:not(.plain):hover, .upill.open { border-color: rgba(255,255,255,.22); color: var(--text); }
 .upill b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .upill .of { color: var(--faint); font-variant-numeric: tabular-nums; }
 .upill svg { flex-shrink: 0; }
@@ -293,11 +294,31 @@ button { font: inherit; color: inherit; }
    the chat box keeps the scroll bar's 8 px on its right, as the conversation does. Narrower than the column: as before. */
 .body:not(.homepage) #top, .body:not(.homepage) #items, .body:not(.homepage) #live { max-width: var(--colw, 1060px); margin-left: auto; margin-right: auto; }
 .body:not(.homepage) #pframe, .body:not(.homepage) .modes, .body:not(.homepage) .tray, .body:not(.homepage) .menu { margin-left: max(0px, calc((100% - 8px - var(--colw, 1060px)) / 2)); margin-right: calc(max(0px, calc((100% - 8px - var(--colw, 1060px)) / 2)) + 8px); }
-.pframe.on { border: 1px solid var(--hair2); border-radius: 10px; overflow: hidden; }
-.pframe.on .prompt { border: 0; border-radius: 0; margin-top: 0; }
-.pframe.on .status { flex-direction: column; align-items: stretch; gap: 2px; padding: 7px 14px; min-height: 0; border-bottom: 1px solid var(--hair); background: #1b1b1e; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
-.pframe.on .status .ac { font-size: 12.5px; }
-.pframe.on .status .ln { flex-wrap: wrap; row-gap: 2px; } /* a narrow column (the editor open beside it): a part goes to the next row, never cut */
+.body.homepage .pframe.on { border: 1px solid var(--hair2); border-radius: 10px; overflow: hidden; }
+.body.homepage .pframe.on .prompt { border: 0; border-radius: 0; margin-top: 0; }
+.body.homepage .pframe.on .status { flex-direction: column; align-items: stretch; gap: 2px; padding: 7px 14px; min-height: 0; border-bottom: 1px solid var(--hair); background: #1b1b1e; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.body.homepage .pframe.on .status .ac { font-size: 12.5px; }
+.body.homepage .pframe.on .status .ln { flex-wrap: wrap; row-gap: 2px; }
+/* One line over the chat box (16 Dec 2026, the owner's pick "earlier 1 · One line" in the working strip's design round,
+   their screenshot of "Reading… reading 9.4k" over "hearth 4.0 on Poseidon-seats" twice on screen): the verb once and
+   its numbers, then the to-do, the request's clock and esc, always in the same places. The model and where it runs are
+   the row under the box's, the context the title bar's pill. A narrow column drops the bar and the to-do first (.n1),
+   then the secondary numbers (.n2); the verb, the clock and esc stay. */
+.status { container-type: inline-size; }
+.body:not(.homepage) .pframe.on .status { padding: 8px 4px 6px; min-height: 0; font-variant-numeric: tabular-nums; }
+.status .ln.one { gap: 12px; width: 100%; }
+.status .ln.one .g { gap: 0; white-space: pre; } /* a number and its words read as one: "9.4k of 9.5k tokens" */
+.status .ln.one .sp { flex: 1; min-width: 8px; }
+.status .ln.one .clk { color: var(--faint); flex-shrink: 0; }
+.status .ln.one .dt { color: #55555c; flex-shrink: 0; }
+.status .ln.one .esc { color: var(--faint); flex-shrink: 0; }
+.status .ln.one .mtr.rd { width: 110px; }
+.status .ln.warn .ac, .status .slow { color: var(--warn); }
+.status .mtr.w i { background: var(--warn); }
+.status .else7 { flex-shrink: 0; font: 600 12px var(--sans); color: var(--warn); background: rgba(255,175,95,.10); border: 1px solid rgba(255,175,95,.45); border-radius: 6px; padding: 1px 10px; }
+.status .else7:hover { background: rgba(255,175,95,.18); }
+@container (max-width: 720px) { .status .ln.one .n1 { display: none; } }
+@container (max-width: 520px) { .status .ln.one .n2 { display: none; } }
 .status .g { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .status .sepv { width: 1px; height: 12px; background: var(--hair2); flex-shrink: 0; }
 .status .est { color: var(--sand); }
@@ -923,19 +944,13 @@ function whereHtml(st) {
 const kTok = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n ?? 0)));
 const mmssOf = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const nowMs = () => Date.now() - (S.skew || 0);
-function ctxHtml(st) {
-  const ctx = st?.stats?.ctx, used = st?.stats?.ctxUsed;
-  if (!ctx || used == null) return '';
-  const pct = Math.max(0, Math.min(100, Math.round((used / ctx) * 100)));
-  return '<span class="sepv"></span><span class="g">context <span class="v">' + pct + '%</span> of ' + Math.round(ctx / 1024) + 'k <span class="mtr"><i style="width:' + pct + '%"></i></span></span>';
-}
 // the to-do under way: done ticked, its words, which of how many
 function todoHtml(st) {
   const items = st?.todos ?? [];
   if (!items.length) return '';
   const done = (t) => t.status === 'done' || t.status === 'completed';
   const i = items.findIndex((t) => !done(t));
-  return '<span class="sepv"></span><span class="todo"><span class="bx">' + items.slice(0, 12).map((t) => (done(t) ? '<span class="d">☒</span>' : '☐')).join('') + '</span>' + (i < 0 ? '<span class="now">All to-dos done</span>' : '<span class="now">' + esc(items[i].text) + '</span><span>' + (i + 1) + ' of ' + items.length + '</span>') + '</span>';
+  return '<span class="todo n1"><span class="bx">' + items.slice(0, 12).map((t) => (done(t) ? '<span class="d">☒</span>' : '☐')).join('') + '</span>' + (i < 0 ? '<span class="now">All to-dos done</span>' : '<span class="now">' + esc(items[i].text) + '</span><span>' + (i + 1) + ' of ' + items.length + '</span>') + '</span>';
 }
 // the speed line: the step's speed a quarter second at a time while words stream, a gap while none do
 const speeds = { turn: null, vals: [] };
@@ -956,37 +971,43 @@ function statusHtml(L) {
   if (L.phase === 'working' && S.last?.perm) return '<div class="ln"><span class="ac" style="color:var(--warn)">Waiting for your answer below</span></div>';
   const st = S.last;
   if (L.phase === 'working') {
-    // the strip at the chat box: what it does now and how it goes, then who answers, the context and the to-do
+    // the strip over the chat box, one line: what it does now and its numbers; the to-do, the request's clock and esc on the right
     const ls = typeof tlLive === 'function' ? tlLive(L) : { k: 'wait', verb: ['Working', ''], since: L.stepStart };
     const hp = typeof tlHelpers === 'function' ? tlHelpers(L) : null;
     const t = nowMs(), stream = ls.k === 'think' || ls.k === 'said' || ls.k === 'writing';
     const glyph = STILL.matches ? '✻' : STRIP_GLYPHS[Math.floor(t / 120) % STRIP_GLYPHS.length];
-    let a = '<span class="g ac">' + glyph + ' ' + esc(ls.verb[0]) + '…</span>' + (L.turnStart ? '<span class="g">request <span class="v">' + mmssOf(t - L.turnStart) + '</span></span>' : '') + '<span class="sepv"></span>';
+    // Past its usual time and 15 s more (steps-page.js liveStepOf "over"): amber, how long it usually takes, and another server
+    const slow = ls.k === 'read' && ls.over;
+    let a = '<span class="g ac">' + glyph + ' ' + esc(ls.verb[0]) + '</span>';
     if (ls.k === 'wait' && L.queued) a += '<span class="g">in line · ' + esc(L.queued) + '</span>';
-    else if (ls.k === 'read' && L.readSecs == null) a += '<span class="g">reading ' + (L.readTok ? '<span class="v">' + kTok(L.readTok) + '</span> tokens' : 'what is new') + ' · no usual time yet</span>';
     else if (ls.k === 'read') {
-      // past its usual time the bar stays near full and the strip says how long it usually takes (16 Dec 2026)
-      const gone = (t - (L.stepStart ?? t)) / 1000, p = Math.max(0, Math.min(0.99, gone / Math.max(0.001, L.readSecs))), left = Math.ceil(L.readSecs - gone);
-      a += '<span class="g">reading ' + (L.readTok ? '<span class="v">' + kTok(L.readTok * p) + '</span> of ' + kTok(L.readTok) + ' tokens ' : 'what is new ') + '<span class="mtr rd"><i style="width:' + Math.round(p * 100) + '%"></i></span> ' + (left > 0 ? 'about <span class="v">' + left + ' s</span> left' : 'usually <span class="v">' + Math.max(1, Math.round(L.readSecs)) + ' s</span>') + '</span>';
+      const gone = (t - (L.stepStart ?? t)) / 1000, usual = L.readSecs != null ? Math.max(1, Math.round(L.readSecs)) : null;
+      const p = usual != null ? Math.max(0, Math.min(0.99, gone / Math.max(0.001, L.readSecs))) : null, left = usual != null ? Math.ceil(L.readSecs - gone) : 0;
+      a += '<span class="g n2">' + (L.readTok ? (p != null ? '<span class="v">' + kTok(L.readTok * p) + '</span> of ' + kTok(L.readTok) : '<span class="v">' + kTok(L.readTok) + '</span>') + ' tokens' : 'what is new') + '</span>'
+        + (p != null ? '<span class="mtr rd n1' + (slow ? ' w' : '') + '"><i style="width:' + Math.round(p * 100) + '%"></i></span>' : '')
+        + (slow ? '<span class="g slow">slower than usual' + (usual != null ? '<span class="n2"> · usually ' + usual + ' s</span>' : '') + '</span>'
+          : usual == null ? '<span class="g n2">no usual time yet</span>'
+          : '<span class="g n2">' + (left > 0 ? 'about <span class="v">' + left + ' s</span> left' : 'usually <span class="v">' + usual + ' s</span>') + '</span>')
+        + (slow && L.elsewhere ? '<button class="else7" data-else7="1">' + (L.elsewhere === 'backup' ? 'Send to the backup server' : 'Try another server') + '</button>' : '');
     } else if (ls.k === 'whole') {
-      const { est, slow } = typeof tlEst === 'function' ? tlEst(ls) : { est: null, slow: false };
-      a += '<span class="g">' + (est != null ? '<span class="est">~' + kTok(est) + '</span> this step · ' : '') + '<span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>'
-        + (ls.tps > 0 ? '<span class="g">' + (slow ? 'slower than its last reply' : '<span class="est">~' + Math.round(ls.tps) + '</span> tok/s') + '</span>' : '');
+      const { est, slow: behind } = typeof tlEst === 'function' ? tlEst(ls) : { est: null, slow: false };
+      a += '<span class="g n2">' + (est != null ? '<span class="est">~' + kTok(est) + '</span> this step · ' : '') + '<span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>'
+        + (ls.tps > 0 ? '<span class="g n1">' + (behind ? 'slower than its last reply' : '<span class="est">~' + Math.round(ls.tps) + '</span> tok/s') + '</span>' : '');
     } else if (ls.k === 'tool' && hp) {
       // helpers at work (8 Dec 2026, the owner, on "running 0:00 · 0 tokens" here while an explore helper took its 30th
       // step: "i see no progress // or is it working?"): their time, steps and tokens, and the step that came last
       const last = hp.last.length > 60 ? hp.last.slice(0, 59) + '…' : hp.last;
-      a += '<span class="g">' + (hp.n === 1 ? 'helper' : hp.n + ' helpers') + ' <span class="v">' + mmssOf(t - hp.since) + '</span></span><span class="g"><span class="v">' + hp.steps + '</span> step' + (hp.steps === 1 ? '' : 's') + '</span><span class="g"><span class="v">' + kTok(hp.tokens) + '</span> tokens</span>'
-        + (last ? '<span class="g">' + esc(last) + '</span>' : '');
-    } else if (ls.k === 'tool') a += '<span class="g">running <span class="v">' + mmssOf(t - (ls.since ?? t)) + '</span></span><span class="g"><span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>';
+      a += '<span class="g">' + (hp.n === 1 ? 'helper' : hp.n + ' helpers') + ' <span class="v">' + mmssOf(t - hp.since) + '</span></span><span class="g n2"><span class="v">' + hp.steps + '</span> step' + (hp.steps === 1 ? '' : 's') + '</span><span class="g n2"><span class="v">' + kTok(hp.tokens) + '</span> tokens</span>'
+        + (last ? '<span class="g n1">' + esc(last) + '</span>' : '');
+    } else if (ls.k === 'tool') a += '<span class="g">running <span class="v">' + mmssOf(t - (ls.since ?? t)) + '</span></span><span class="g n2"><span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>';
     else if (stream || L.firstTokenAt) {
-      a += '<span class="g"><span class="v">' + kTok(L.stepTokens ?? 0) + '</span> this step · <span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>'
-        + '<span class="g"><span class="v">' + (L.tps > 0 ? Math.round(L.tps) : '–') + '</span> tok/s ' + speedLine() + '</span>'
-        + (L.firstTokenAt && L.stepStart ? '<span class="g">first word <span class="v">' + Math.max(0, (L.firstTokenAt - L.stepStart) / 1000).toFixed(1) + ' s</span></span>' : '');
-    } else a += '<span class="g">waiting for the first word</span>';
-    a += '<span class="g r">esc to interrupt</span>';
+      a += '<span class="g n2"><span class="v">' + kTok(L.stepTokens ?? 0) + '</span> this step · <span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>'
+        + '<span class="g n2"><span class="v">' + (L.tps > 0 ? Math.round(L.tps) : '–') + '</span> tok/s <span class="n1">' + speedLine() + '</span></span>'
+        + (L.firstTokenAt && L.stepStart ? '<span class="g n1">first word <span class="v">' + Math.max(0, (L.firstTokenAt - L.stepStart) / 1000).toFixed(1) + ' s</span></span>' : '');
+    } else a += '<span class="g n2">waiting for the first word</span>';
+    a += '<span class="sp"></span>' + todoHtml(st) + (L.turnStart ? '<span class="clk" title="This request so far">' + mmssOf(t - L.turnStart) + '</span><span class="dt">·</span>' : '') + '<span class="esc">esc<span class="n2"> to interrupt</span></span>';
     const queued = st?.queued ? '<div class="ln"><span style="color:var(--sand)">⏵ Queued: ' + esc(st.queued.slice(0, 60)) + '</span></div>' : '';
-    return '<div class="ln">' + a + '</div><div class="ln">' + whereHtml(st) + ctxHtml(st) + todoHtml(st) + '</div>' + queued;
+    return '<div class="ln one' + (slow ? ' warn' : '') + '">' + a + '</div>' + queued;
   }
   // At rest (14 Dec 2026, the chat redesign): Ready is the line under the box's, and the last answer's time and tool calls are
   // its box's; the strip shows only what has to be said (a model loading or off, a message queued, a notice).
@@ -1254,6 +1275,14 @@ function meterPill(m) {
   const tone = worst(ctxTone(m.pct), macTone(m.mac), spills(m.gpu) ? 'warn' : null);
   return '<span class="upill free' + (tone ? ' ' + tone : '') + (S.usageCard ? ' open' : '') + '" data-act="usage">' + parts.join('<span class="sepv"></span>') + '</span>';
 }
+// The context alone, where no other pill says it (the Claude API, not paused): it left the working strip for the title
+// bar (16 Dec 2026, the owner's pick "One line"), so it is said here and nowhere twice.
+function ctxPill(st) {
+  const ctx = st?.stats?.ctx, used = st?.stats?.ctxUsed;
+  if (!ctx || used == null) return '';
+  const pct = Math.max(0, Math.min(100, Math.round((used / ctx) * 100))), tone = ctxTone(pct);
+  return '<span class="upill free plain' + (tone ? ' ' + tone : '') + '" title="The context this conversation uses">' + ctxBar(pct, '44px') + '<span>ctx <b' + (tone ? ' class="' + tone + '"' : '') + '>' + pct + '%</b><span class="of"> of ' + Math.round(ctx / 1024) + 'k</span></span></span>';
+}
 function usageCardHtml(u, live) {
   const now = Date.now() - S.skew;
   // The month's dollars spent, never what is "left" (19 Nov 2026, the owner: "remove the balance overall").
@@ -1332,7 +1361,7 @@ function meterCardHtml(m) {
 function renderUsage(st) {
   const slot = document.getElementById('uslot');
   const u = st?.usage, m = st?.meter;
-  const h = u ? usagePill(u, st.live?.phase === 'working') : m ? meterPill(m) : '';
+  const h = (u ? usagePill(u, st.live?.phase === 'working') : m ? meterPill(m) : '') || ctxPill(st);
   // The account box left of the model: on the Claude API with a key of the list (bridge.mjs usageOf keys).
   const aslot = document.getElementById('aslot'), ah = accountBoxHtml(u, st?.acct);
   let moved = false;

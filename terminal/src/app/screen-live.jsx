@@ -92,7 +92,12 @@ export function Spinner({ app }) {
   // tokens so far" on hearth, whose steps write 3k at most).
   const guess = quiet >= 15 && live.wholeTps > 0 ? Math.round(quiet * live.wholeTps) : 0;
   const sofar = !guess ? '' : live.room > 0 && guess > live.room ? `, slower than its last reply: the server is slow or busy (${fmtTok(live.room)} tokens at most)` : `, about ${fmtTok(guess)} tokens so far`;
-  const pace = busy ? busy : live.waiting && live.queued ? ` · in hearth's line: ${live.queued}` : !live.rail ? '' : live.task ? ` · ${live.task}` : live.waiting && quiet < 15 ? ' · reading' : quiet >= 15 ? ` · writing its next step, sent whole when done (${fmtSecs(quiet)}${sofar})` : live.liveTps ? ` · ↓ ${live.liveTps.toFixed(1)} tok/s` : '';
+  // Reading what is new (16 Dec 2026, the window's strip "One line"): how much, and past its usual time and 15 s more,
+  // slower than usual (the window's steps-page.js liveStepOf "over"; there a button sends it to another server).
+  const reading = live.waiting && live.stepStart ? (now - live.stepStart) / 1000 : 0;
+  const slowRead = live.waiting && !live.queued && !live.whole && (live.readSecs != null ? reading > live.readSecs + 15 : reading > 60);
+  const readWords = slowRead ? ` · reading, slower than usual${live.readSecs != null ? ` (usually ${Math.max(1, Math.round(live.readSecs))} s)` : ''}` : ` · reading${live.readTok > 0 ? ` ${fmtTok(live.readTok)} tokens` : ''}`;
+  const pace = busy ? busy : live.waiting && live.queued ? ` · in hearth's line: ${live.queued}` : !live.rail ? '' : live.task ? ` · ${live.task}` : slowRead || (live.waiting && quiet < 15) ? readWords : quiet >= 15 ? ` · writing its next step, sent whole when done (${fmtSecs(quiet)}${sofar})` : live.liveTps ? ` · ↓ ${live.liveTps.toFixed(1)} tok/s` : '';
   const doing = live.rail ? '' : doingWords(live);
   // The tokens: every one written since the window opened, this request's as they stream. In a
   // narrow window " this session" goes first, then the count, so "esc to interrupt" stays whole.

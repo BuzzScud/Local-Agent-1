@@ -150,9 +150,11 @@ html:has(#rail.slim) { --railw: 52px; }
 .hunk .hh { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--raise); color: var(--faint); font-size: 11.5px; }
 .hunk .hh > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .hunk.kept { border-color: rgba(79,181,154,.4); } .hunk.kept .hh { color: var(--ok); } .hunk .hs { color: var(--ok); font-size: 11.5px; }
-.ln { display: grid; grid-template-columns: 48px minmax(0, 1fr); white-space: pre-wrap; word-break: break-all; color: #cfcfd4; }
-.ln span:first-child { color: var(--faint); text-align: right; padding-right: 12px; user-select: none; }
-.ln.a { background: var(--add-bg); } .ln.d { background: var(--del-bg); } .ln.nl, .ln.cut { color: var(--faint); font-style: italic; }
+/* a diff's lines, only in Review's hunks (16 Dec 2026: bare ".ln" also caught the chat's working strip and the Connections
+   cards, whose lines are .ln too: a 48 px number column and a faint first part there) */
+.hunk .ln { display: grid; grid-template-columns: 48px minmax(0, 1fr); white-space: pre-wrap; word-break: break-all; color: #cfcfd4; }
+.hunk .ln span:first-child { color: var(--faint); text-align: right; padding-right: 12px; user-select: none; }
+.hunk .ln.a { background: var(--add-bg); } .hunk .ln.d { background: var(--del-bg); } .hunk .ln.nl, .hunk .ln.cut { color: var(--faint); font-style: italic; }
 /* Git */
 .git { padding: 16px 24px 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-content: start; }
 .box { border: 1px solid var(--hair2); border-radius: 10px; background: var(--raise); min-width: 0; overflow: hidden; }

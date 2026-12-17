@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Working strip: 2 designs</title>
+<style>
+:root {
+  color-scheme: dark;
+  --win: #161618; --raise: #1f1f22; --raise2: #29292d; --hair: rgba(255,255,255,.07); --hair2: rgba(255,255,255,.12);
+  --text: #e8e8ea; --dim: #a0a0a7; --faint: #96969d; --label: #8c8c93;
+  --accent: #5fafff; --accent-bg: rgba(95,175,255,.11); --accent-line: rgba(95,175,255,.5);
+  --ok: #4fb59a; --bad: #ff6b6b; --sand: #e2c08d; --warn: #ffaf5f; --warn-bg: rgba(255,175,95,.10); --warn-line: rgba(255,175,95,.45);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  --page: #0e0e10;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--text); font: 13px/1.5 var(--sans); }
+body { padding: 22px 20px 40px; }
+.wrap { max-width: 1100px; margin: 0 auto; }
+h1 { font: 650 20px/1.3 var(--sans); margin: 0 0 4px; }
+.sub { color: var(--dim); margin: 0 0 16px; max-width: 900px; }
+.ctlrow { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin: 0 0 18px; }
+.ctl { display: flex; align-items: center; gap: 8px; }
+.ctl .lbl { color: var(--faint); font: 500 12px var(--sans); }
+.seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--raise); border: 1px solid var(--hair); flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; color: var(--dim); font: 600 12px var(--sans); height: 26px; padding: 0 11px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--raise2); color: var(--text); }
+
+/* the window */
+.win { border: 1px solid var(--hair2); border-radius: 12px; overflow: hidden; background: var(--win); box-shadow: 0 8px 32px rgba(0,0,0,.45); margin: 0 auto; transition: max-width .25s; }
+.tb { height: 44px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; padding: 0 14px 0 86px; border-bottom: 1px solid var(--hair); position: relative; }
+.tb::before { content: ""; position: absolute; left: 14px; top: 16px; width: 52px; height: 12px;
+  background: radial-gradient(circle 6px at 6px 50%, #ff5f57 6px, transparent 7px), radial-gradient(circle 6px at 26px 50%, #febc2e 6px, transparent 7px), radial-gradient(circle 6px at 46px 50%, #28c840 6px, transparent 7px); }
+.tb > div { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tb .r { justify-content: flex-end; }
+.pill { height: 28px; border-radius: 14px; border: 1px solid var(--accent-line); color: var(--accent); background: var(--accent-bg); padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; font: 500 12.5px var(--sans); white-space: nowrap; }
+.pill .d { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.pill .car { color: var(--faint); font-size: 10px; }
+.cpill { height: 28px; border-radius: 14px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); padding: 0 12px 0 10px; display: inline-flex; align-items: center; gap: 7px; font: 12.5px var(--sans); white-space: nowrap; }
+.cpill b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cpill .of { color: var(--faint); font-variant-numeric: tabular-nums; }
+.cpill .mtr { width: 34px; }
+.kbtn { height: 28px; border-radius: 8px; border: 1px solid var(--hair2); background: transparent; color: var(--faint); font: 12px var(--sans); padding: 0 10px; white-space: nowrap; }
+.chat { padding: 18px 18px 6px; min-height: 230px; display: flex; flex-direction: column; gap: 12px; }
+.you { align-self: flex-end; background: var(--raise2); border-radius: 12px; padding: 8px 12px; max-width: 70%; }
+.step { color: var(--dim); font: 12.5px var(--sans); display: flex; gap: 8px; align-items: center; }
+.step .ok { color: var(--ok); }
+.step .t { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
+.foot { padding: 0 18px; }
+.prompt { border: 1px solid var(--hair2); border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 14px; }
+.prompt .m { color: var(--accent); font-weight: 700; }
+.prompt .t { flex: 1; color: #5d5d64; font: 14px/1.5 var(--sans); white-space: nowrap; overflow: hidden; }
+.prompt .t::before { content: ""; display: inline-block; width: 2px; height: 16px; background: var(--accent); vertical-align: -3px; margin-right: 2px; }
+.send { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); display: grid; place-items: center; }
+.modes { display: flex; align-items: center; gap: 10px; padding: 8px 15px 12px; font: 12px/1.5 var(--sans); color: var(--faint); white-space: nowrap; overflow: hidden; }
+.modes .mode { color: var(--sand); } .modes .sep { color: #55555c; } .modes .sp { flex: 1; } .modes .mn { color: var(--dim); }
+
+/* shared bits */
+.v { color: var(--text); font-variant-numeric: tabular-nums; }
+.mtr { width: 54px; height: 4px; border-radius: 2px; background: #2e2e33; overflow: hidden; display: inline-block; flex-shrink: 0; }
+.mtr i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .25s linear; }
+.warn .mtr i, .mtr.w i { background: var(--warn); }
+.glyph { color: var(--accent); width: 12px; display: inline-block; text-align: center; }
+.todo { display: inline-flex; gap: 7px; align-items: baseline; min-width: 0; overflow: hidden; }
+.todo .bx { color: #5d5d64; letter-spacing: 1px; } .todo .bx .d { color: var(--ok); }
+.todo .now { color: var(--text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.btn { height: 24px; border-radius: 6px; border: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn); font: 600 12px var(--sans); padding: 0 10px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.btn:hover { background: rgba(255,175,95,.18); }
+.kbd { font: 11px var(--sans); color: var(--faint); border: 1px solid var(--hair2); border-radius: 4px; padding: 0 5px; }
+svg.spk { display: block; }
+
+/* ===== Now (today's strip, as in the screenshot) ===== */
+.now-st { padding: 9px 2px; color: var(--dim); font: 12.5px/1.5 var(--sans); white-space: nowrap; overflow: hidden; }
+.now-st .ln { display: flex; align-items: center; gap: 4px 14px; overflow: hidden; }
+.now-st .g { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.now-st .ac { color: var(--accent); font-weight: 600; }
+.now-st .sepv { width: 1px; height: 12px; background: var(--hair2); flex-shrink: 0; }
+.now-st .r { margin-left: auto; color: var(--faint); }
+.now-st .mtr.rd { width: 90px; }
+
+/* ===== Design 1 · One line over the box ===== */
+.d1 { display: flex; align-items: center; gap: 12px; padding: 10px 4px 8px; font: 12.5px/1.5 var(--sans); color: var(--dim); white-space: nowrap; overflow: hidden; min-height: 40px; }
+.d1 .verb { color: var(--accent); font-weight: 600; display: inline-flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.d1 .g { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.d1 .dot { color: #55555c; flex-shrink: 0; }
+.d1 .sp { flex: 1; min-width: 8px; }
+.d1 .clock { color: var(--faint); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.d1 .esc { color: var(--faint); flex-shrink: 0; }
+.d1.warn .verb, .d1.warn .verb .glyph { color: var(--warn); }
+.d1.warn .slow { color: var(--warn); }
+.d1 .mtr { width: 110px; }
+
+/* ===== Design 2 · The box's own header ===== */
+.d2box { border: 1px solid var(--hair2); border-radius: 10px; overflow: hidden; margin-top: 10px; position: relative; }
+.d2box.warn { border-color: var(--warn-line); }
+.d2edge { position: absolute; left: 0; top: 0; height: 2px; background: var(--accent); transition: width .25s linear; }
+.d2box.warn .d2edge { background: var(--warn); }
+.d2edge.run { width: 30% !important; animation: slide 1.6s ease-in-out infinite; }
+@keyframes slide { 0% { left: -30%; } 100% { left: 100%; } }
+.d2head { display: flex; align-items: center; gap: 14px; padding: 8px 12px 8px 14px; background: var(--raise); border-bottom: 1px solid var(--hair); font: 12.5px/1.5 var(--sans); color: var(--dim); white-space: nowrap; overflow: hidden; min-height: 38px; }
+.d2box.warn .d2head { background: linear-gradient(0deg, var(--warn-bg), var(--warn-bg)), var(--raise); }
+.track { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.track .s { font: 600 11.5px var(--sans); color: #5d5d64; padding: 1px 8px; border-radius: 999px; }
+.track .s.done { color: var(--ok); }
+.track .s.on { color: var(--accent); background: var(--accent-bg); }
+.d2box.warn .track .s.on { color: var(--warn); background: var(--warn-bg); }
+.track .ar { color: #46464c; font-size: 10px; }
+.d2head .g { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.d2head .sp { flex: 1; min-width: 8px; }
+.d2head .clock { color: var(--text); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.d2head .slow { color: var(--warn); }
+.d2box .prompt { border: 0; border-radius: 0; }
+
+/* narrow: what drops first */
+.win.narrow .n1 { display: none !important; }
+.win.narrow .n2 { display: none !important; }
+.win.narrow .track .s:not(.on), .win.narrow .track .ar { display: none; }
+.win.narrow .modes .mn { display: none; }
+
+.notes { max-width: 1100px; margin: 18px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.card { background: var(--raise); border: 1px solid var(--hair); border-radius: 10px; padding: 12px 14px; color: var(--dim); }
+.card h3 { margin: 0 0 6px; font: 650 13.5px var(--sans); color: var(--text); }
+.card ul { margin: 0; padding-left: 18px; } .card li { margin: 3px 0; }
+.card.on { border-color: var(--accent-line); }
+.sample { color: var(--faint); font-size: 12px; margin: 10px auto 0; max-width: 1100px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The working strip: 2 designs</h1>
+  <p class="sub">Both follow your picks: one line, the model shown once (in the row under the box), context in the title-bar pill, and an amber "slower than usual" state with <b>Try another server</b>. Design 1 keeps the strip as a quiet line above the box. Design 2 makes it the box's own header, with the stages as a track and progress drawn on the box's top edge. Pick a state to see each stage. The clocks run.</p>
+  <div class="ctlrow">
+    <div class="ctl"><span class="lbl">Design</span><span class="seg" id="segD">
+      <button data-v="now">Now</button><button data-v="1">1 · One line</button><button data-v="2">2 · Box header</button></span></div>
+    <div class="ctl"><span class="lbl">State</span><span class="seg" id="segS">
+      <button data-v="read">Reading</button><button data-v="slow">Reading, slow</button><button data-v="think">Thinking</button><button data-v="write">Writing</button><button data-v="tool">Running a tool</button><button data-v="subs">Sub-agents</button><button data-v="line">In line</button></span></div>
+    <div class="ctl"><span class="lbl">Width</span><span class="seg" id="segW">
+      <button data-v="wide">Wide</button><button data-v="narrow">Narrow (560 px)</button></span></div>
+  </div>
+
+  <div class="win" id="win">
+    <div class="tb">
+      <div></div>
+      <div><span class="pill"><span class="d"></span>hearth 4.0<span class="car">▾</span></span><span id="cpTop"></span></div>
+      <div class="r"><button class="kbtn">Search or run a command ⌘K</button></div>
+    </div>
+    <div class="chat">
+      <div class="you">can you redesign the working strip?</div>
+      <div class="step"><span class="ok">✓</span> Read <span class="v">terminal/src/window/ui.html</span><span class="t">1.2 s</span></div>
+      <div class="step"><span class="ok">✓</span> Searched <span class="v">"esc to interrupt"</span> · 14 matches<span class="t">0.4 s</span></div>
+    </div>
+    <div class="foot" id="foot"></div>
+    <div class="modes" id="modes"></div>
+  </div>
+  <p class="sample">Sample step and numbers only, to show each state. The words, numbers and buttons come from the same fields the window reads today (<code>tlLive</code>, <code>L.readTok</code>, <code>L.readSecs</code>, <code>ls.over</code>, the sub-agent counts).</p>
+
+  <div class="notes">
+    <div class="card" id="c1"><h3>1 · One line</h3><ul>
+      <li>A quiet line above the box. The verb says the stage, and its numbers follow it without repeating it ("Reading 9.4k of 9.5k tokens").</li>
+      <li>On the right: the to-do chip, the request clock, then esc. Each always sits in the same place.</li>
+      <li>Slow: the verb and bar turn amber, "slower than usual · usually 1 s", plus the button.</li>
+      <li>Narrow: the bar and to-do go first, then the token numbers. The verb, clock and esc stay.</li></ul></div>
+    <div class="card" id="c2"><h3>2 · Box header</h3><ul>
+      <li>The strip becomes the input box's top band, so it reads as part of the box and not a stray line.</li>
+      <li>A track shows the step's stages: <b>Read › Think › Write</b> (or <b>Run</b>). Finished stages turn green and the live one is lit.</li>
+      <li>Progress runs along the box's top edge. With no known end (a tool or the server queue), a light slides along it.</li>
+      <li>Slow: the whole header and the box border turn amber, with the button inside it.</li></ul></div>
+  </div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const GLY = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
+const P = new URLSearchParams(location.search);
+const st = { d: P.get('d') || '1', s: P.get('s') || 'read', w: P.get('w') || 'wide', t0: Date.now() };
+const k = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n)));
+const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sparkVals = [];
+function spark() {
+  const v = sparkVals, w = 54, h = 14, top = Math.max(1, ...v) * 1.15;
+  const d = v.map((x, i) => (i ? 'L' : 'M') + ((i / 29) * w).toFixed(1) + ' ' + (h - 1 - (x / top) * (h - 2)).toFixed(1)).join('');
+  return '<svg class="spk" width="' + w + '" height="' + h + '"><path d="' + d + '" fill="none" stroke="#5fafff" stroke-width="1.4"/></svg>';
+}
+const TODO = '<span class="todo n1"><span class="bx"><span class="d">☒</span><span class="d">☒</span>☐☐</span><span class="now">Redesign the strip</span><span>3 of 4</span></span>';
+const CTX = '<span class="cpill"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 2"/></svg>Context <b>4%</b><span class="of n2">of 256k</span><span class="mtr n1"><i style="width:4%"></i></span></span>';
+
+// what each state knows, at `e` seconds since the state started
+function model(e) {
+  const s = st.s, req = 10 + e; // the request has been going 10 s before the step began
+  if (s === 'read') { const p = Math.min(.99, e / 4); return { verb: 'Reading', stage: 'read', p, req: e, nums: '<span class="v">' + k(9500 * p) + '</span> of 9.5k tokens', tail: e < 4 ? 'about <span class="v">' + Math.ceil(4 - e) + ' s</span> left' : 'usually <span class="v">4 s</span>' }; }
+  if (s === 'slow') return { verb: 'Reading', stage: 'read', p: .99, req: 10 + e, slow: true, nums: '<span class="v">9.4k</span> of 9.5k tokens', tail: '<span class="slow">slower than usual<span class="n2"> · usually 1 s</span></span>' };
+  if (s === 'think') return { verb: 'Thinking', stage: 'think', req: 14 + e, nums: '<span class="v">' + k(40 * e + 120) + '</span> tokens', rate: true };
+  if (s === 'write') return { verb: 'Writing', stage: 'write', req: 22 + e, nums: '<span class="v">' + k(38 * e + 210) + '</span> this step · <span class="v">' + k(6800 + 38 * e) + '</span> total', rate: true, first: '1.4 s' };
+  if (s === 'tool') return { verb: 'Running', stage: 'run', req: 31 + e, nums: '<code style="color:var(--text)">bun run check</code>', since: e + 3, slide: true };
+  if (s === 'subs') return { verb: 'Sub-agents', stage: 'run', req: 72 + e, nums: '<span class="v">2</span> at work · <span class="v">' + (14 + Math.floor(e / 3)) + '</span> steps · <span class="v">' + k(22300 + 180 * e) + '</span> tokens', last: 'Read steps-page.js', slide: true };
+  return { verb: 'In line', stage: 'send', req: e, nums: '<span class="v">2nd</span> of 3 at Poseidon-seats', slide: true };
+}
+
+function nowStrip(m, g) {
+  // today's two lines, as drawn by statusHtml
+  let a = '<span class="g ac">' + g + ' ' + m.verb + '…</span><span class="g">request <span class="v">' + mmss(m.req) + '</span></span><span class="sepv"></span>';
+  if (st.s === 'read' || st.s === 'slow') a += '<span class="g">reading ' + m.nums + ' <span class="mtr rd"><i style="width:' + Math.round((m.p ?? 0) * 100) + '%"></i></span> ' + (st.s === 'slow' ? 'usually <span class="v">1 s</span>' : m.tail) + '</span>';
+  else if (st.s === 'line') a += '<span class="g">in line · 2nd of 3</span>';
+  else if (st.s === 'subs') a += '<span class="g">2 helpers <span class="v">' + mmss(m.req) + '</span></span><span class="g">' + m.nums.split(' · ').slice(1).join('</span><span class="g">') + '</span>';
+  else if (st.s === 'tool') a += '<span class="g">running <span class="v">' + mmss(m.since) + '</span></span><span class="g"><span class="v">6.8k</span> tokens</span>';
+  else a += '<span class="g">' + m.nums + '</span><span class="g"><span class="v">' + (sparkVals.at(-1) | 0) + '</span> tok/s ' + spark() + '</span>';
+  a += '<span class="g r">esc to interrupt</span>';
+  const b = '<span class="g">hearth 4.0 on <span class="v">Poseidon-seats</span></span><span class="sepv"></span><span class="g">context <span class="v">4%</span> of 256k <span class="mtr"><i style="width:4%"></i></span></span><span class="sepv"></span>' + TODO.replace(' n1', '');
+  return '<div class="now-st"><div class="ln">' + a + '</div><div class="ln">' + b + '</div></div>' + prompt();
+}
+function prompt() { return '<div class="prompt"><span class="m">❯</span><span class="t">Try "explain what this project does"</span><span class="send">↑</span></div>'; }
+function extras(m) {
+  let x = '';
+  if (m.p != null && !m.slow) x += '<span class="mtr n1"><i style="width:' + Math.round(m.p * 100) + '%"></i></span>';
+  if (m.slow) x += '<span class="mtr w n1"><i style="width:99%"></i></span>';
+  if (m.tail) x += '<span class="g' + (m.slow ? '' : ' n2') + '">' + m.tail + '</span>';
+  if (m.rate) x += '<span class="g n2"><span class="v">' + (sparkVals.at(-1) | 0) + '</span> tok/s <span class="n1">' + spark() + '</span></span>';
+  if (m.first) x += '<span class="g n1">first word <span class="v">' + m.first + '</span></span>';
+  if (m.since != null) x += '<span class="g n2">for <span class="v">' + mmss(m.since) + '</span></span>';
+  if (m.last) x += '<span class="g n1" style="color:var(--faint)">' + esc(m.last) + '</span>';
+  return x;
+}
+function d1(m, g) {
+  const dot = '<span class="dot">·</span>';
+  return '<div class="d1' + (m.slow ? ' warn' : '') + '"><span class="verb"><span class="glyph">' + g + '</span>' + m.verb + '</span>'
+    + '<span class="g n2">' + m.nums + '</span>' + extras(m)
+    + (m.slow ? '<button class="btn" onclick="tried()">Try another server</button>' : '')
+    + '<span class="sp"></span>' + (st.s !== 'line' ? TODO : '') + '<span class="clock">' + mmss(m.req) + '</span>' + dot + '<span class="esc">esc to interrupt</span></div>' + prompt();
+}
+function d2(m, g) {
+  const order = st.s === 'tool' || st.s === 'subs' ? ['read', 'think', 'run'] : st.s === 'line' ? ['send', 'read', 'think', 'write'] : ['read', 'think', 'write'];
+  const names = { send: 'In line', read: 'Read', think: 'Think', write: 'Write', run: st.s === 'subs' ? 'Sub-agents' : 'Run' };
+  const at = order.indexOf(m.stage);
+  const track = '<span class="track">' + order.map((s, i) => '<span class="s' + (i < at ? ' done' : i === at ? ' on' : '') + '">' + (i < at ? '✓ ' : i === at ? g + ' ' : '') + names[s] + '</span>').join('<span class="ar">›</span>') + '</span>';
+  const edge = m.slide ? '<div class="d2edge run"></div>' : '<div class="d2edge" style="width:' + Math.round((m.p ?? (st.s === 'think' ? .35 : .7)) * 100) + '%"></div>';
+  const ex = extras(m).replace(/<span class="mtr[^"]*n1"><i[^>]*><\/i><\/span>/, '');
+  return '<div class="d2box' + (m.slow ? ' warn' : '') + '">' + edge + '<div class="d2head">' + track + '<span class="g n2">' + m.nums + '</span>' + ex
+    + (m.slow ? '<button class="btn" onclick="tried()">Try another server</button>' : '')
+    + '<span class="sp"></span>' + (st.s !== 'line' ? TODO : '') + '<span class="clock">' + mmss(m.req) + '</span><span class="kbd">esc</span></div>' + prompt() + '</div>';
+}
+function tried() { st.s = 'line'; st.t0 = Date.now(); sync(); }
+function draw() {
+  const e = (Date.now() - st.t0) / 1000, g = GLY[Math.floor(Date.now() / 120) % GLY.length];
+  const m = model(e);
+  $('#foot').innerHTML = st.d === 'now' ? nowStrip(m, g) : st.d === '1' ? d1(m, g) : d2(m, g);
+  $('#cpTop').innerHTML = st.d === 'now' ? '' : CTX;
+  $('#modes').innerHTML = '<span class="mode">auto mode ▾</span><span class="sep">·</span><span>⑂ sub agents off</span><span class="sp"></span><span class="mn">hearth 4.0 on Poseidon-seats</span><span class="sep mn">·</span><span>~/Desktop</span>';
+}
+function sync() {
+  for (const [id, key] of [['#segD', 'd'], ['#segS', 's'], ['#segW', 'w']]) [...$(id).children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === st[key])));
+  $('#win').classList.toggle('narrow', st.w === 'narrow');
+  $('#win').style.maxWidth = st.w === 'narrow' ? '560px' : '1100px';
+  $('#c1').classList.toggle('on', st.d === '1'); $('#c2').classList.toggle('on', st.d === '2');
+  history.replaceState(null, '', '?d=' + st.d + '&s=' + st.s + '&w=' + st.w);
+  draw();
+}
+for (const [id, key] of [['#segD', 'd'], ['#segS', 's'], ['#segW', 'w']]) $(id).addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  st[key] = b.dataset.v; if (key === 's') st.t0 = Date.now(); sync();
+});
+setInterval(() => { sparkVals.push(30 + Math.random() * 18); if (sparkVals.length > 30) sparkVals.shift(); }, 250);
+setInterval(draw, 120);
+sync();
+</script>
+</body>
+</html>
