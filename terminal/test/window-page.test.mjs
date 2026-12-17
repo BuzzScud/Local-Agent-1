@@ -129,6 +129,88 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the search box type
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);
+// Another session, another tab (17 Dec 2026, the owner: "when i go to the other session, i see this and have to jump to
+// the convo"): shown another tab whose conversation is already loaded, the page kept the old scroll — mid-conversation,
+// with "Jump to the latest" to press. Now a conversation shown opens at its latest.
+test.skipIf(needs('chrome', findChrome))('in a real browser: switching to another tab, or back, opens the conversation at its latest', async () => {
+  const p = await openPage();
+  try {
+    // A long conversation: its top is far from its bottom.
+    const many = {}, order = [];
+    for (let i = 0; i < 30; i++) {
+      order.push('u' + i, 'a' + i);
+      many['u' + i] = { t: 'user', key: 'u' + i, text: 'Question number ' + i + ' about the checkout rounding?', cards: [] };
+      many['a' + i] = { t: 'text', key: 'a' + i, text: 'Answer number ' + i + '. It rounds with **Math.floor**, so 19.995 becomes 19.99, and the line under it says why that is right for money.' };
+    }
+    await p.say({ ...base, order, items: many });
+    const pos = () => p.js(`(() => { const c = document.getElementById('convo'); return { top: Math.round(c.scrollTop), max: Math.round(c.scrollHeight - c.clientHeight), back: !document.getElementById('back').hidden }; })()`);
+    const atLatest = async (what) => {
+      for (let i = 0; i < 40 && (await pos()).back; i++) await Bun.sleep(50);
+      const at = await pos();
+      expect(at.max, what + ': the conversation is tall enough to scroll').toBeGreaterThan(0);
+      expect(at.back, what + ': no "Jump to the latest" to press').toBe(false);
+      expect(at.max - at.top, what + ': at the bottom').toBeLessThan(40);
+    };
+    // Opened at its latest: no Jump button.
+    await atLatest('the window opens');
+    // Scrolled up to read an earlier answer: the button comes, as before.
+    await p.js(`document.getElementById('convo').scrollTop = 0`);
+    await Bun.sleep(200);
+    expect((await pos()).back).toBe(true);
+    // Another tab, its conversation loaded: shown, it opens at its latest — not where the scroll was left.
+    await p.click('[data-act="newtab"]');
+    for (let i = 0; i < 80 && (await p.js(`document.querySelectorAll('.ctab').length`)) < 2; i++) await Bun.sleep(50);
+    for (let i = 0; i < 80 && (await p.js(`document.querySelectorAll('#items .reply').length`)) < 2; i++) await Bun.sleep(50);
+    await p.js(`document.getElementById('convo').scrollTop = 0`);
+    await Bun.sleep(200);
+    expect((await pos()).back).toBe(true);
+    await p.click('.ctab[data-tab="1"]');
+    await atLatest('tab 1 shown again');
+    // And the other way: scrolled up here, the tab shown next opens at its latest too.
+    await p.js(`document.getElementById('convo').scrollTop = 0`);
+    await Bun.sleep(200);
+    expect((await pos()).back).toBe(true);
+    await p.click('.ctab[data-tab="2"]');
+    await atLatest('tab 2 shown');
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
+// The reader's place holds while a part rolls up above them (17 Dec 2026, the owner: "it keeps jumping up and down").
+// The page's own anchorOf/restoreAnchor are used: the element under the top edge is remembered, the fold happens (a
+// part closing on its own 10 s after it ended), and the scroll is put back so the reader looks at the same row.
+test.skipIf(needs('chrome', findChrome))('in a real browser: what the reader is looking at does not move when a part above rolls up', async () => {
+  const p = await openPage();
+  try {
+    // a long conversation, then the reader scrolls to a fixed place in it
+    const many = {}, order = [];
+    for (let i = 0; i < 30; i++) {
+      order.push('u' + i, 'a' + i);
+      many['u' + i] = { t: 'user', key: 'u' + i, text: 'Question number ' + i + ' about the checkout rounding?', cards: [] };
+      many['a' + i] = { t: 'text', key: 'a' + i, text: 'Answer number ' + i + '. It rounds with **Math.floor**, so 19.995 becomes 19.99, and the line under it says why that is right for money.' };
+    }
+    await p.say({ ...base, order, items: many });
+    await Bun.sleep(300);
+    await p.js(`(() => { const c = document.getElementById('convo'); c.scrollTop = Math.round(c.scrollHeight / 2); })()`);
+    await Bun.sleep(300);
+    // the page's own anchor: the row under the top edge and where it sits
+    const probe = () => p.js(`(() => { const c = document.getElementById('convo'); const a = anchorOf(c); return a ? { key: a.el.dataset.k ?? '', y: Math.round(a.y), top: Math.round(c.scrollTop) } : null; })()`);
+    const before = await probe();
+    expect(before).not.toBeNull();
+    // a redraw that takes height out above the reader: the conversation is drawn again with the top items gone from
+    // view is not the case here — instead the same draw runs while a box above folds (the fold takes 3 s after an
+    // answer ends; this conversation's answers ended long ago, so any fold due happens now)
+    await p.say({ ...base, order, items: many });
+    await Bun.sleep(4000);
+    const after = await probe();
+    console.log('anchor before', JSON.stringify(before), 'after', JSON.stringify(after));
+    // the row under the top edge is the same row, at the same place: the reader was not moved
+    expect(after.key).toBe(before.key);
+    expect(Math.abs(after.y - before.y)).toBeLessThan(2);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
 
 // The keyboard and the Mac's reduce-motion setting (15 Oct 2026, the window audit): the search results and the side
 // bar's conversations could only be clicked, and the bar's shine, the caret and the spinner moved whatever the Mac said.

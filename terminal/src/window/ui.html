@@ -471,7 +471,7 @@ function connect() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'hello' || m.t === 'tabs') gotTabs(m);
-    if (m.t === 'hello') { S.items = m.state?.items ?? {}; S.order = m.state?.order ?? []; S.steps = m.state?.steps ?? {}; S.last = m.state; S.bot = m.bot; S.folder = m.folder; wantScreen(); render(); fit(); window.WBHOST?.state?.(m, true); }
+    if (m.t === 'hello') { const was = S.shownTab; S.shownTab = m.active; S.items = m.state?.items ?? {}; S.order = m.state?.order ?? []; S.steps = m.state?.steps ?? {}; S.last = m.state; S.bot = m.bot; S.folder = m.folder; wantScreen(); if (was !== m.active) S.jumpNext = true; render(); fit(); window.WBHOST?.state?.(m, true); }
     else if (m.t === 'state') { window.WBHOST?.state?.(m, false); Object.assign(S.items, m.items); if (m.steps) Object.assign(S.steps, m.steps); if (m.order) { S.order = m.order; const keep = new Set(m.order); for (const k of Object.keys(S.items)) if (!keep.has(k)) delete S.items[k]; } S.last = m; S.skew = Date.now() - m.now; if (m.live?.tps) S.tps = [...S.tps.slice(-40), m.live.tps]; wantScreen(); render(); }
     else if (m.t === 'reset') { S.items = {}; S.order = []; S.steps = {}; S.last = null; wantScreen(); render(); }
     else if (m.t === 'tabs') { if (m.why) toast(m.why); }
@@ -1355,6 +1355,9 @@ function frameOf(kind, html) {
     + '<button class="back" id="back" data-act="latest" hidden>Jump to the latest</button></div>'
     + '<div id="trayat"></div><div id="menuat"></div><div class="pframe" id="pframe"><div class="status" id="status"></div><div id="bottom"></div></div><div id="modes"></div><div id="homeafter"></div><div id="full"></div>';
   document.getElementById('convo').addEventListener('scroll', backButton, { passive: true });
+  // A made-new conversation frame opens at its latest (17 Dec 2026, the owner: coming back from a place or another tab
+  // landed mid-conversation with "Jump to the latest" to press): the first draw scrolls to the bottom, once.
+  S.jumpNext = true;
 }
 // The items in order, each element made again only when its item (or what sits beside it, which decides a task row's
 // corners) changed; the ones kept are left alone, so what you selected in them stays selected.
@@ -1385,6 +1388,24 @@ function itemsInto(list, box) {
   for (const k of drawn.keys()) if (!seen.has(k)) drawn.delete(k);
 }
 const atEnd = (c) => !c || c.scrollHeight - c.scrollTop - c.clientHeight < 40;
+// The element under the conversation's top edge, walked down to the row the reader is actually looking at (see render):
+// a fold happens inside a reply's box, so the container alone would not move and nothing would be held.
+function anchorOf(c) {
+  const ct = () => c.getBoundingClientRect().top;
+  let el = c;
+  for (;;) {
+    let next = null;
+    for (const kid of el.children) { const r = kid.getBoundingClientRect(); if (r.bottom > ct() + 1) { next = kid; break; } }
+    if (!next || next === el) break;
+    el = next;
+  }
+  return { el, y: el.getBoundingClientRect().top - ct() };
+}
+function restoreAnchor(c, a) {
+  if (!a.el.isConnected) return; // the anchor was rewritten away: nothing to hold
+  const dy = (a.el.getBoundingClientRect().top - c.getBoundingClientRect().top) - a.y;
+  if (dy) c.scrollTop += dy;
+}
 // Scrolled up from the newest: a button back to it (the conversation stops following then).
 function backButton() { const b = document.getElementById('back'); if (b) b.hidden = atEnd(document.getElementById('convo')); }
 function render() {
@@ -1411,7 +1432,13 @@ function render() {
   if (!st) return frameOf('screen', '<div class="screen">' + (S.screen ? runsHtml(S.screen.rows) : '<span style="color:var(--faint)">Starting Agentic Coder…</span>') + '</div>');
   if (frame !== 'main') frameOf('main');
   const c = document.getElementById('convo');
+  // Scroll anchoring (17 Dec 2026, the owner: "it keeps jumping up and down"): a part rolling up or a box folding takes
+  // height out of what is already read, and the whole conversation moved. The element under the top edge is the anchor:
+  // after the draw the scroll is put back so it sits where it sat, unless the conversation was pinned to its bottom
+  // (then it stays pinned) or a new conversation was shown (jumpNext). Measured before the draw: the status strip and
+  // the box under it can resize the conversation itself, and that shift is part of what the anchor holds.
   const follow = atEnd(c);
+  const anch = follow || S.jumpNext ? null : anchorOf(c);
   const all = S.order.map((k) => S.items[k]).filter(Boolean);
   const home = st.hold && !all.some((v) => v.t === 'user');
   const top = document.getElementById('top');
@@ -1439,7 +1466,9 @@ function render() {
   document.getElementById('pframe').classList.toggle('on', boxed);
   if (put('modes', modesHtml(st))) fitModes();
   put('full', st.full ? '<div class="full ansi">' + runsHtml(st.full.rows) + '</div>' : '');
-  if (follow) c.scrollTop = c.scrollHeight;
+  // pinned to the bottom while following; and once when a new conversation frame was made or another tab was shown
+  if (S.jumpNext || follow) { S.jumpNext = false; c.scrollTop = c.scrollHeight; }
+  else if (anch) restoreAnchor(c, anch);
   backButton();
   if (bottomChanged) document.getElementById('menu')?.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }

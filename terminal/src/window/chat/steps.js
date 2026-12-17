@@ -584,9 +584,13 @@
   // While it works the times move: the conversation is drawn again five times a second (only what changed is written).
   setInterval(() => {
     if (S.last?.live?.phase !== 'working' || typeof frame === 'undefined' || frame !== 'main') return;
-    const c = document.getElementById('convo'), follow = atEnd(c);
+    const c = document.getElementById('convo');
+    // the same anchoring as render (ui.html): a part rolling up here must not move what the reader is looking at
+    const follow = atEnd(c);
+    const anch = follow || S.jumpNext ? null : anchorOf(c);
     draw(S.order.map((k) => S.items[k]).filter(Boolean), S.last, document.getElementById('items'));
-    if (follow) c.scrollTop = c.scrollHeight;
+    if (S.jumpNext || follow) { S.jumpNext = false; c.scrollTop = c.scrollHeight; }
+    else if (anch) restoreAnchor(c, anch);
   }, 200);
 
   // A press opens a step, folds a part, opens a long answer, shows or hides what streams (on the press: the part under
