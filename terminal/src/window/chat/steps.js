@@ -7,7 +7,7 @@
 // Every part, line and message keeps its element: only what changed is written, and what is new slides in.
 // server.mjs puts this file into ui.html; it uses the page's own esc, md, itemHtml, plural, SPIN, STILL, S and render.
 (() => {
-  const FAM = { tools: '#7fb2e5', think: '#8a8a91', write: '#e2c08d', app: '#7d8794', fail: 'var(--bad)' };
+  const FAM = { tools: 'var(--ch-fam-tools)', think: 'var(--ch-fam-think)', write: 'var(--ch-fam-write)', app: 'var(--ch-fam-app)', fail: 'var(--bad)' };
   const fam = (d) => (d.err || d.k === 'error' ? FAM.fail : d.k === 'think' ? FAM.think : d.k === 'said' || d.k === 'writing' || d.k === 'whole' ? FAM.write : d.k === 'note' || d.k === 'machine' ? FAM.app : FAM.tools);
   const TESTY = /\b(test|tests|pytest|vitest|jest|lake build|check)\b/;
   const base = (p) => String(p ?? '').split('/').pop();

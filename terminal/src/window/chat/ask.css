@@ -1,6 +1,6 @@
 /* A question or a step to allow, as a card of its own in the prompt's place (16 Dec 2026, the owner's pick "B · Its own
    card"): the step under way's card shape (steps-page.css .cd7), one header line, the chat's sizes only. */
-.perm { container-type: inline-size; border: 1px solid var(--hair2); border-radius: 10px; background: #1b1b1e; overflow: hidden; margin: 8px 0 10px; font: var(--t-step)/1.55 var(--sans); color: var(--text); }
+.perm { container-type: inline-size; border: 1px solid var(--hair2); border-radius: 10px; background: var(--ch-card); overflow: hidden; margin: 8px 0 10px; font: var(--t-step)/1.55 var(--sans); color: var(--text); }
 /* two edges: the marks' column (?, a number, ❯, ✎) at --in, and every word, code block and key after it at 42 px */
 .perm .ah { display: flex; align-items: center; gap: 10px; padding: 7px var(--in) 6px; border-bottom: 1px solid var(--hair); font: 500 var(--t-step)/1.55 var(--sans); white-space: nowrap; overflow: hidden; }
 .perm .ah .am { width: 18px; flex: none; text-align: center; color: var(--warn); font: 600 var(--t-tiny) var(--sans); }
@@ -10,14 +10,14 @@
 .perm .ah .aw::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); animation: askbeat 1.6s ease-in-out infinite; }
 @keyframes askbeat { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .perm .ah .aw::before { animation: none; } }
-.perm .abd { display: flex; flex-direction: column; gap: 9px; padding: 10px var(--in) 11px calc(var(--in) + 28px); background: #131315; }
+.perm .abd { display: flex; flex-direction: column; gap: 9px; padding: 10px var(--in) 11px calc(var(--in) + 28px); background: var(--ch-well); }
 .perm .q { font: var(--t-say)/1.55 var(--sans); color: var(--text); white-space: pre-wrap; word-break: break-word; }
 .perm .what { font: var(--t-code)/1.55 var(--mono); color: var(--text); background: var(--win); border: 1px solid var(--hair); border-radius: 8px; padding: 7px 10px; white-space: pre-wrap; word-break: break-word; }
 .perm .what .pr { color: var(--mute); user-select: none; }
 .perm .what.path { background: none; border: 0; padding: 0; }
 .perm .diff { font: var(--t-meta)/1.55 var(--mono); background: var(--win); border: 1px solid var(--hair); border-radius: 8px; padding: 4px 0; max-height: 34vh; overflow: auto; }
 .perm .diff div { padding: 0 10px; white-space: pre; } .perm .diff .n { color: var(--mute); display: inline-block; width: 38px; }
-.perm .diff .add { background: rgba(79,181,154,.10); color: #b9ead7; } .perm .diff .del { background: rgba(255,107,107,.09); color: #f3c0c0; }
+.perm .diff .add { background: rgba(79,181,154,.10); color: var(--ch-add-text); } .perm .diff .del { background: rgba(255,107,107,.09); color: var(--ch-del-text); }
 .perm .anote { font: var(--t-meta)/1.5 var(--sans); color: var(--faint); }
 /* the answers: a number, the label, its note faint beside it; the one picked tinted and opened whole */
 .perm .arows { display: flex; flex-direction: column; gap: 1px; margin: 0 -8px 0 -36px; }
@@ -45,4 +45,4 @@
 .aacts .sp { flex: 1; }
 .aacts kbd { font: var(--t-tiny)/1.4 var(--sans); color: var(--dim); border: 1px solid var(--hair2); border-radius: 4px; padding: 0 5px; margin: 0 1px; }
 .abtn { height: 26px; border: 1px solid var(--hair2); background: transparent; color: var(--dim); border-radius: 7px; padding: 0 12px; font: 500 var(--t-meta) var(--sans); cursor: pointer; }
-.abtn:hover { color: var(--text); border-color: rgba(255,255,255,.22); } .abtn.go { background: var(--accent); border-color: var(--accent); color: #0b1a2b; }
+.abtn:hover { color: var(--text); border-color: rgba(255,255,255,.22); } .abtn.go { background: var(--accent); border-color: var(--accent); color: var(--ch-on-accent); }
