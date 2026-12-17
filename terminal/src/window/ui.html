@@ -1479,7 +1479,19 @@ function render() {
   if (bottomChanged) document.getElementById('menu')?.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }
 // the status line, not there at all while it is empty (the part under way says the rest)
-function putStatus(html) { put('status', html); const el = document.getElementById('status'); if (el) el.hidden = !html; }
+// The conversation's scroll is held across it (17 Dec 2026, the owner's screen recording: "the chat ui is jumping"): in
+// the window's WebKit a status line written again (container-type: inline-size, for its narrow-column words) pulled the
+// conversation up 18 px with nothing changed in its size, four times a second while it worked, until the next draw
+// pinned it back. Pinned to the bottom it stays pinned; scrolled up, it stays where the reader left it.
+function putStatus(html) {
+  const c = document.getElementById('convo');
+  const follow = c ? atEnd(c) : false, top = c?.scrollTop;
+  put('status', html);
+  const el = document.getElementById('status'); if (el) el.hidden = !html;
+  if (!c) return;
+  if (follow) c.scrollTop = c.scrollHeight;
+  else if (c.scrollTop !== top) c.scrollTop = top;
+}
 setInterval(() => {
   const L = S.last?.live;
   if (L?.phase !== 'working' || frame !== 'main') return;

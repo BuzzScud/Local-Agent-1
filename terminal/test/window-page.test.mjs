@@ -212,6 +212,39 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: what the reader is 
 }, 60_000);
 
 
+// The status line written again keeps the conversation where it was (17 Dec 2026, the owner's screen recording: "the
+// chat ui is jumping"). In the window's WebKit each status write (four times a second while it works) pulled a
+// conversation pinned to its bottom up 18 px until the next draw pinned it back. Chrome does not do that by itself, so
+// here the status line's write moves the scroll the way WebKit did, through the page's own putStatus: pinned, it stays
+// pinned; scrolled up, it stays where the reader left it.
+test.skipIf(needs('chrome', findChrome))('in a real browser: the status line written again never moves the conversation', async () => {
+  const p = await openPage();
+  try {
+    const many = {}, order = [];
+    for (let i = 0; i < 20; i++) {
+      order.push('u' + i, 'a' + i);
+      many['u' + i] = { t: 'user', key: 'u' + i, text: 'Question number ' + i + ' about the checkout rounding?', cards: [] };
+      many['a' + i] = { t: 'text', key: 'a' + i, text: 'Answer number ' + i + '. It rounds with **Math.floor**, so 19.995 becomes 19.99.' };
+    }
+    await p.say({ ...base, order, items: many, live: { phase: 'working', turnStart: Date.now(), tokens: 5, thinking: 'Reading the cart.' } });
+    await Bun.sleep(400);
+    // WebKit's move, made by hand: the status line's write scrolls the conversation up 18 px
+    const write = (n) => p.js(`(() => {
+      const c = document.getElementById('convo');
+      const was = window.put;
+      window.put = (id, html) => { const r = was(id, html); if (id === 'status') c.scrollTop -= 18; return r; };
+      try { putStatus('<div class="ln one"><span class="g ac">Thinking</span><span class="g">${n} tokens</span></div>'); } finally { window.put = was; }
+      return { gap: Math.round(c.scrollHeight - c.clientHeight - c.scrollTop), top: Math.round(c.scrollTop) };
+    })()`);
+    // pinned to the bottom: still at the bottom after each write
+    for (let n = 1; n <= 3; n++) expect((await write(n)).gap).toBe(0);
+    // scrolled up to read: the place holds
+    const at = await p.js(`(() => { const c = document.getElementById('convo'); c.scrollTop = 200; return Math.round(c.scrollTop); })()`);
+    expect((await write(9)).top).toBe(at);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
 // The keyboard and the Mac's reduce-motion setting (15 Oct 2026, the window audit): the search results and the side
 // bar's conversations could only be clicked, and the bar's shine, the caret and the spinner moved whatever the Mac said.
 test.skipIf(needs('chrome', findChrome))('in a real browser: Enter and Tab work in the search box and the side bar, the row you are on shows a ring, and reduce motion stills the window', async () => {
