@@ -10,8 +10,7 @@ import { join, extname } from 'node:path';
 import { homedir } from 'node:os';
 import { execFile, spawn } from 'node:child_process';
 import UI_PAGE from './ui.html' with { type: 'text' };
-import STEPS_JS from './steps-page.js' with { type: 'text' };
-import STEPS_CSS from './steps-page.css' with { type: 'text' };
+import { withChat } from './chat/index.mjs';
 import WB_KIT_JS from './workbench-kit.js' with { type: 'text' };
 import WB_JS from './workbench.js' with { type: 'text' };
 import WB_CSS from './workbench.css' with { type: 'text' };
@@ -29,10 +28,11 @@ import { staticFile, workbenchRoute, makeShells, watchFolder } from './workbench
 import { sourcesOf, siteFile, listPorts, testsOf, makeTestRuns } from './workbench-run.mjs';
 import { makeDebugger } from './workbench-debug.mjs';
 
-// The page with its timeline (steps-page.js and .css, 27 Oct 2026) put in where it says, so each file stays small.
+// The page with its chat (chat/: the timeline of 27 Oct 2026, the chat box, the question's card; one folder since 17 Dec 2026, so
+// hearth's staff chat can be the same) put in where it says, so each file stays small.
 // The workbench the same way (workbench.js and .css, 26 Nov 2026), then the window's own side of it (workbench-host.js).
 // The rail, the Agents board, Review, Git, the hub's pages and ⌘K (places.js and .css, 11 Dec 2026) the same way.
-const UI = UI_PAGE.replace('<!--places-->', () => `<style>\n${PLACES_CSS}</style>\n<script>\n${PLACES_JS}</script>`).replace('<!--steps-page-->', () => `<style>\n${STEPS_CSS}</style>\n<script>\n${STEPS_JS}</script>`)
+const UI = withChat(UI_PAGE).replace('<!--places-->', () => `<style>\n${PLACES_CSS}</style>\n<script>\n${PLACES_JS}</script>`)
   .replace('<!--workbench-->', () => `<style>\n${WB_CSS}</style>\n<script>\n${WB_ICONS_JS}</script>\n<script>\n${WB_KIT_JS}</script>\n<script>\n${WB_JS}</script>\n${[WB_AI_JS, WB_LANG_JS, WB_TESTS_JS, WB_DEBUG_JS, WB_WEB_JS].map((js) => `<script>\n${js}</script>`).join('\n')}\n<script>\n${WB_HOST_JS}</script>`);
 import { VtScreen } from './vt.mjs';
 import { cellRows, xterm } from './view.mjs';
