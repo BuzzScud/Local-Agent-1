@@ -1,7 +1,7 @@
 <!-- map of AGENTS-DETAILS.md: made by bun run rules-map; terminal/test/rules-map.test.mjs keeps it in step -->
 # AGENTS-DETAILS.md, by section
 
-AGENTS-DETAILS.md holds how each part of the app works and why (307k characters). It is not read
+AGENTS-DETAILS.md holds how each part of the app works and why (311k characters). It is not read
 whole at the start. Before you change one of the parts below, open its section in AGENTS-DETAILS.md (search for the heading)
 and read it; AGENTS.md says which parts need that.
 
@@ -78,3 +78,4 @@ and read it; AGENTS.md says which parts need that.
 - The window redone: one rail, the places, sleeping tabs (11 Dec 2026) (5k)
 - A page that says what is so (13 Dec 2026) (4k)
 - Switches, hidden errors and the rules map (14 Dec 2026) (8k)
+- Commit, push and send: signing set up, Send and /powers (17 Dec 2026) (4k)

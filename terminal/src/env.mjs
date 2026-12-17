@@ -117,6 +117,7 @@ export const SWITCHES = {
   AGENTIC_SECOND_LOOK: { for: 'tests', about: 'off: no second look at an answer.' },
   AGENTIC_SEED: { for: 'you', about: 'off: no saved services are seeded.' },
   AGENTIC_SEEDED: { for: 'process', about: 'Set once the saved services were seeded.' },
+  AGENTIC_SEND: { for: 'you', about: 'off: the Send tool (push, pull request, labels) is never offered.' },
   AGENTIC_SERVICES_REPAIR: { for: 'tests', about: 'off: saved services are not repaired at start.' },
   AGENTIC_SESSIONS: { for: 'tests', about: 'off: the app runs in its own window, not inside a keeper.' },
   AGENTIC_SIGNIN_FOLLOW: { for: 'tests', about: '1: an MCP sign-in page is followed by the app itself.' },

@@ -15,7 +15,7 @@ import { diffLines } from '../tools/edit.mjs';
 import { runCommand } from '../tools/run.mjs';
 import { fenceBlocked, sandboxAvailable } from '../tools/sandbox.mjs';
 import { took } from '../tools/jobs.mjs';
-import { keysReady, loginAnswer, signHint, signingReady, sshHint, sshLogin, usesSsh } from '../tools/ssh.mjs';
+import { forgetSigning, keysReady, loginAnswer, signFailure, signHint, signingReady, signsWithGit, sshHint, sshLogin, usesSsh } from '../tools/ssh.mjs';
 import { listFiles, searchFiles } from '../tools/fs.mjs';
 import { hideBuilt as studioHidden, realBuilt as studioReal } from './studio.mjs';
 import { hideBase, realBase } from './design-system.mjs';
@@ -36,7 +36,7 @@ import { cut, webFetch, webSearch } from './tools-web.mjs';
 const READ_WHOLE_MAX = 50_000_000;
 import { writeWhole } from './write-whole.mjs';
 export { arrivedNote, display, needsText, normalizeArgs, parseArgs, patchOps, sentArgs } from './tools-args.mjs';
-export { AGENT_TOOL_DEF, agentToolDef, APP_NOT, APP_TOOL_DEF, EXPLORE_TOOLS, HEARTH_WRITE_DEF, MODEL_TOOL_DEFS, oldSteps, TOOL_DEFS, toolDefs, toolNameOf, toolSchemas, WHOLE_MAX } from './tools-defs.mjs';
+export { AGENT_TOOL_DEF, agentToolDef, APP_NOT, APP_TOOL_DEF, EXPLORE_TOOLS, HEARTH_WRITE_DEF, MODEL_TOOL_DEFS, oldSteps, SEND_TOOL_DEF, TOOL_DEFS, toolDefs, toolNameOf, toolSchemas, WHOLE_MAX } from './tools-defs.mjs';
 export { findEdit, pageScriptError, stripLineNumbers, syntaxError } from './tools-edit.mjs';
 export { didYouMean, resolvePath, settlePath } from './tools-paths.mjs';
 export { desktopDefault, plainFetch, plainRead, wallOf } from './tools-web.mjs';
@@ -471,15 +471,29 @@ export async function execute(name, args, prepared, env) {
       // A wait the model chose ("sleep 115; grep … run.log") ends early when a message of yours comes in.
       const wait = env.heard && waitsFirst(args.command);
       const signal = wait ? AbortSignal.any([env.signal, env.heard].filter(Boolean)) : env.signal;
-      let r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', ...(sandbox === null ? {} : { sandbox }) });
+      const runOnce = (fence) => runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', ...(fence === null ? {} : { sandbox: fence }) });
+      let r = await runOnce(sandbox);
       // Turned away by the fence, outside Bypass: one question, run it once outside the sandbox (as Claude Code asks), with
       // no change of mode. Only where someone can answer (env.askOutside: not a helper, not coding -p with nobody there).
       let ranOutside = false;
       if (!bypass && r.code !== 0 && !signal?.aborted && env.askOutside && sandboxAvailable()) {
         const why = fenceBlocked(r.lines.join('\n'), args.command);
         if (why && await env.askOutside(args.command, why)) {
-          r = await runCommand(commandWithScripts(login?.command ?? args.command, env.cwd), { cwd: env.cwd, timeoutMs, maxLines: env.bash?.maxLines ?? 80, signal, squeeze: env.rulesSet === 'remote', sandbox: false });
+          r = await runOnce(false);
           ranOutside = true;
+        }
+      }
+      // A signed commit the agent could not sign: its key's passphrase is not in the Keychain, so the app could not give
+      // the agent the key (signingReady). One question with the line for the user's own Terminal (agent-step.mjs
+      // signingAsker); on Done the key is looked for again and the command runs once more. Nothing was committed the
+      // first time ("failed to write commit object"), and signing is never turned off to get past it (17 Dec 2026).
+      if (r.code !== 0 && !signal?.aborted && env.askSigning && signsWithGit(args.command)) {
+        const failed = signFailure(r.lines.join('\n'));
+        if (failed?.reason === 'not-in-agent' && await env.askSigning(failed.path)) {
+          forgetSigning();
+          await signingReady(args.command, env.cwd);
+          r = await runOnce(ranOutside ? false : sandbox);
+          r.lines.unshift(r.code === 0 ? '(The user loaded the signing key in their Terminal; the command ran again.)' : '(The user said the signing key was loaded; the command ran again and failed again:)');
         }
       }
       if (scripts) r.lines = r.lines.map(outputWithScripts);
@@ -509,6 +523,14 @@ export async function execute(name, args, prepared, env) {
     }
     case 'Jobs': return jobsTool(args, env, max);
     case 'App': return appTool(args, env, max);
+    case 'Send': {
+      // tools/send.mjs: push, the pull request, its labels. The key stays in git's credential helper and the call.
+      const { send } = await import('../tools/send.mjs');
+      const labels = Array.isArray(args.labels) ? args.labels.map(String) : typeof args.labels === 'string' && args.labels.trim() ? args.labels.split(',').map((l) => l.trim()) : null;
+      const r = await send({ cwd: env.cwd, title: args.title ?? '', body: args.body ?? '', base: args.base || null, labels });
+      if (!r.ok) return { text: `Not sent: ${r.why}`, error: true, view: { kind: 'error', message: r.why.split('\n')[0] } };
+      return { text: `Sent. ${r.said}\nGive the user this link and stop.`, view: { kind: 'app', what: r.pr ? `pull request #${r.pr.number}` : `pushed ${r.branch}`, lines: [r.said] } }; // drawn as the App tool's
+    }
     case 'WebSearch': return webSearch(args, env);
     case 'WebFetch': return webFetch(args, env, max);
     case 'LSP': {

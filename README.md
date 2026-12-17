@@ -91,6 +91,12 @@ you changed). `AGENTIC_NO_PULL=1 coding` skips asking GitHub. A launcher from be
 last `bun run install-cli`. `coding status` (or `/status` in the app) shows what runs against
 GitHub's main: this app, the `coding` command, the window, the door, this folder's own changes and
 your other Macs, and what happens next for any that is not main.
+**Commit, push and send:** `coding powers` (or `/powers`) checks what it can do from the folder: signed
+commits, the ssh agent and servers, git push, git's sign-in, pull requests and Send, with the fix for
+any that is missing. `coding powers signing <key>` points git at a signing key you have (it never makes
+one or asks for a passphrase). The Send tool, and `coding send`, push the branch and open its pull
+request on the repo's own host, GitHub or Gitea, with git's own sign-in (no `gh`), labelled as
+`git config agentic.send.labels` says. A push asks first, but in Bypass.
 **Its own window:** with Rust installed (`rustup.rs`), `coding` builds Agentic Coder's Mac window by
 itself, in the background (a few minutes the first time), and opens in it from the next start; it
 builds it again whenever GitHub's main changes it. Without Rust, `coding` runs in the terminal and

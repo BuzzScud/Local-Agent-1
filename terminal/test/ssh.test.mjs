@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 process.env.AGENTIC_HOME ??= mkdtempSync(join(tmpdir(), 'agentic-ssh-home-'));
 process.env.AGENTIC_MEMORY_SAVE = 'off';
-const { usesSsh, destOf, sshLogin, loginAnswer, sshHint, sshNamed, sshNote, keysReady, forgetKeys, signsWithGit, signingKey, signingReady, forgetSigning, signHint, LOGIN_CHECK } = await import('../src/tools/ssh.mjs');
+const { usesSsh, destOf, sshLogin, loginAnswer, sshHint, sshNamed, sshNote, keysReady, forgetKeys, signsWithGit, signingKey, signingReady, forgetSigning, signHint, signFailure, signingStatus, signingKeys, configureSigning, signingAdvice, publicLine, LOGIN_CHECK } = await import('../src/tools/ssh.mjs');
 const { execute } = await import('../src/agent/tools.mjs');
 const { Agent } = await import('../src/agent/agent.mjs');
 const { systemPrompt } = await import('../src/agent/prompt.mjs');
@@ -196,6 +196,94 @@ test('a commit that still could not be signed says why and what to ask, and neve
   expect(signHint("error: Couldn't load public key /x/y.pub: No such file or directory\n", { home })).toBe(''); // not a commit's failure
 });
 
+// Why a commit is not signed, and pointing git at a key the user has (17 Dec 2026). git's global settings are a file
+// of the test's own (GIT_CONFIG_GLOBAL), so the real ~/.gitconfig is never read or written.
+test('signing status: each reason from real git settings, and the agent asked for public halves only', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-signstat-'));
+  const home = join(dir, 'home'), repo = join(dir, 'repo');
+  mkdirSync(join(home, '.ssh'), { recursive: true });
+  mkdirSync(repo);
+  const was = process.env.GIT_CONFIG_GLOBAL;
+  process.env.GIT_CONFIG_GLOBAL = join(dir, 'global.gitconfig');
+  try {
+    const git = (...a) => spawnSync('git', ['-C', repo, ...a], { encoding: 'utf8' });
+    git('init', '-q');
+    const body = 'AAAAC3NzaC1lZDI1NTE5AAAAIMadeUpKeyBody0123456789';
+    writeFileSync(join(home, '.ssh', 'sign'), 'PRIVATE\n');
+    writeFileSync(join(home, '.ssh', 'sign.pub'), `ssh-ed25519 ${body} me@mac\n`);
+    const addFile = join(dir, 'ssh-add');
+    const agent = (held, code) => { writeFileSync(join(dir, 'held'), held); writeFileSync(addFile, `#!/bin/sh\necho "$@" >> ${JSON.stringify(join(dir, 'calls'))}\ncat ${JSON.stringify(join(dir, 'held'))}\nexit ${code}\n`); chmodSync(addFile, 0o755); };
+    const status = () => signingStatus(repo, { home, sshAdd: addFile });
+    agent('', 1);
+    expect(await status()).toEqual({ ok: false, reason: 'no-config' });
+    git('config', 'gpg.format', 'ssh'); git('config', 'commit.gpgsign', 'true');
+    expect(await status()).toEqual({ ok: false, reason: 'no-config' }); // no key named
+    git('config', 'user.signingkey', '~/.ssh/gone.pub');
+    expect(await status()).toEqual({ ok: false, reason: 'missing-file', path: join(home, '.ssh', 'gone.pub') });
+    git('config', 'user.signingkey', 'key::ssh-ed25519 ' + body);
+    expect(await status()).toEqual({ ok: true, inline: true });
+    git('config', 'user.signingkey', '~/.ssh/sign.pub');
+    expect(await status()).toEqual({ ok: false, reason: 'not-in-agent', path: join(home, '.ssh', 'sign') });
+    agent(`ssh-ed25519 ${body} another comment\n`, 0);
+    expect(await status()).toEqual({ ok: true, key: join(home, '.ssh', 'sign'), pub: join(home, '.ssh', 'sign.pub'), agent: true });
+    agent('', 2);
+    expect((await status()).reason).toBe('no-agent');
+    expect(readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n').every((l) => l === '-L')).toBe(true); // only ever the list
+    // the key's file is there, its public half is not
+    writeFileSync(join(home, '.ssh', 'lonely'), 'PRIVATE\n');
+    git('config', 'user.signingkey', '~/.ssh/lonely');
+    expect(await status()).toEqual({ ok: false, reason: 'no-pubkey', path: join(home, '.ssh', 'lonely.pub') });
+    // the words for each, never a passphrase, never "turn it off"
+    for (const r of ['no-config', 'missing-file', 'no-pubkey', 'not-in-agent', 'no-agent']) {
+      const said = signingAdvice({ ok: false, reason: r, path: join(home, '.ssh', 'sign') }, { home });
+      expect(said).not.toMatch(/passphrase|gpgsign=false|no-gpg-sign/);
+    }
+    expect(signingAdvice({ ok: false, reason: 'not-in-agent', path: join(home, '.ssh', 'sign') }, { home })).toContain('ssh-add --apple-use-keychain ~/.ssh/sign');
+  } finally { if (was === undefined) delete process.env.GIT_CONFIG_GLOBAL; else process.env.GIT_CONFIG_GLOBAL = was; }
+});
+
+test('the keys that could sign, and pointing git at one: an existing key only, nothing written when it is not whole', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-signset-'));
+  const home = join(dir, 'home'), repo = join(dir, 'repo');
+  mkdirSync(join(home, '.ssh'), { recursive: true });
+  mkdirSync(repo);
+  const was = process.env.GIT_CONFIG_GLOBAL;
+  process.env.GIT_CONFIG_GLOBAL = join(dir, 'global.gitconfig');
+  try {
+    spawnSync('git', ['-C', repo, 'init', '-q']);
+    const ssh = (n, t) => writeFileSync(join(home, '.ssh', n), t);
+    ssh('id_ed25519', 'PRIVATE\n'); ssh('id_ed25519.pub', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeyOne me@mac\n');
+    ssh('only.pub', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeyTwo\n'); // no key beside it
+    ssh('id_ed25519-cert.pub', 'ssh-ed25519-cert-v01 AAAA cert\n');
+    ssh('known_hosts', 'x\n'); ssh('notakey', 'PRIVATE\n'); ssh('notakey.pub', 'not a key\n');
+    expect(signingKeys({ home })).toEqual([{ key: join(home, '.ssh', 'id_ed25519'), pub: join(home, '.ssh', 'id_ed25519.pub'), kind: 'ssh-ed25519', comment: 'me@mac' }]);
+    expect(publicLine(join(home, '.ssh', 'id_ed25519.pub'))).toBe('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeyOne me@mac');
+    const get = (k, where = []) => spawnSync('git', ['-C', repo, 'config', ...where, '--get', k], { encoding: 'utf8' }).stdout.trim();
+    // not whole: nothing is written
+    expect((await configureSigning({ keyPath: '~/.ssh/nothere', cwd: repo, home })).ok).toBe(false);
+    expect((await configureSigning({ keyPath: '~/.ssh/only.pub', cwd: repo, home })).ok).toBe(false);
+    expect((await configureSigning({ keyPath: 'key::ssh-ed25519 AAAA', cwd: repo, home })).ok).toBe(false);
+    expect((await configureSigning({ keyPath: '', cwd: repo, home })).ok).toBe(false);
+    expect(get('user.signingkey')).toBe('');
+    // this repo only
+    const local = await configureSigning({ keyPath: '~/.ssh/id_ed25519', cwd: repo, global: false, home });
+    expect(local).toEqual({ ok: true, scope: 'repo', pub: join(home, '.ssh', 'id_ed25519.pub'), line: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeyOne me@mac' });
+    expect([get('gpg.format', ['--local']), get('user.signingkey', ['--local']), get('commit.gpgsign', ['--local'])]).toEqual(['ssh', join(home, '.ssh', 'id_ed25519.pub'), 'true']);
+    expect(get('user.signingkey', ['--global'])).toBe('');
+    // every repo: the global file (the test's own)
+    expect((await configureSigning({ keyPath: join(home, '.ssh', 'id_ed25519.pub'), cwd: repo, home })).scope).toBe('global');
+    expect(readFileSync(join(dir, 'global.gitconfig'), 'utf8')).toContain('gpgsign = true');
+    expect(await signingKey(repo, { home })).toEqual({ key: join(home, '.ssh', 'id_ed25519'), pub: join(home, '.ssh', 'id_ed25519.pub') });
+  } finally { if (was === undefined) delete process.env.GIT_CONFIG_GLOBAL; else process.env.GIT_CONFIG_GLOBAL = was; }
+});
+
+test('a failed signed commit, read: which failure and which key; the hint carries the same as a tag', () => {
+  expect(signFailure('error: No private key found for "/Users/someone/.ssh/sign.pub"?\nfatal: failed to write commit object')).toEqual({ reason: 'not-in-agent', path: '/Users/someone/.ssh/sign' });
+  expect(signFailure("error: Couldn't load public key /k/s.pub: No such file or directory?\n\nfatal: failed to write commit object\n")).toEqual({ reason: 'no-pubkey', path: '/k/s.pub' });
+  expect(signFailure('nothing to commit')).toBe(null);
+  expect(signHint('error: No private key found for "/Users/someone/.ssh/sign"\nfatal: failed to write commit object', { home: '/Users/someone' })).toStartWith('\n[signing:not-in-agent] (');
+});
+
 // The Bash tool with a stand-in ssh on PATH: what it was given, and what the model is told.
 const bin = mkdtempSync(join(tmpdir(), 'agentic-ssh-bin-'));
 writeFileSync(join(bin, 'ssh'), `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > ${JSON.stringify(join(bin, 'args.txt'))}\ncat ${JSON.stringify(join(bin, 'reply.txt'))}\nexit $(cat ${JSON.stringify(join(bin, 'code.txt'))})\n`);
@@ -204,6 +292,28 @@ process.env.PATH = `${bin}:${process.env.PATH}`;
 const reply = (text, code = 0) => { writeFileSync(join(bin, 'reply.txt'), text); writeFileSync(join(bin, 'code.txt'), String(code)); };
 const given = () => readFileSync(join(bin, 'args.txt'), 'utf8').trim().split('\n');
 const bash = (command, mode = 'bypass') => execute('Bash', { command }, {}, { cwd: mkdtempSync(join(tmpdir(), 'agentic-ssh-proj-')), permissionsNow: () => ({ mode }), bash: { maxLines: 80 } });
+
+// Case B (17 Dec 2026): a commit the agent could not sign asks the user once, and Done runs it again; Not now leaves it.
+// git here is a shell function in the command that fails as git does the first time, so no real git runs.
+test('Bash: a commit whose key the agent lacks asks once, and Done runs it again; no answer, nothing more', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-signask-'));
+  const flag = join(dir, 'loaded');
+  const command = `git() { if [ -f ${JSON.stringify(flag)} ]; then echo "[main abc1234] x"; else echo 'error: No private key found for "/Users/someone/.ssh/sign"' >&2; echo 'fatal: failed to write commit object' >&2; return 128; fi; }; git commit -m x`;
+  const asked = [];
+  const run = (answer, mode = 'bypass') => execute('Bash', { command }, {}, { cwd: dir, permissionsNow: () => ({ mode }), bash: { maxLines: 80 }, askSigning: async (key) => { asked.push(key); if (answer) writeFileSync(flag, ''); return answer; } });
+  const no = await run(false);
+  expect(asked).toEqual(['/Users/someone/.ssh/sign']);
+  expect(no.text).toContain('[signing:not-in-agent]');
+  expect(no.text).not.toContain('ran again');
+  const yes = await run(true);
+  expect(asked.length).toBe(2);
+  expect(yes.text).toContain('(The user loaded the signing key in their Terminal; the command ran again.)');
+  expect(yes.text).toContain('[main abc1234] x');
+  expect(yes.error).toBeFalsy();
+  // a command that does not sign, or one that failed some other way: never asked
+  await execute('Bash', { command: 'echo \'No private key found for "/x"\' >&2; exit 1' }, {}, { cwd: dir, permissionsNow: () => ({ mode: 'bypass' }), bash: { maxLines: 80 }, askSigning: async (k) => { asked.push(k); return true; } });
+  expect(asked.length).toBe(2);
+});
 
 test('Bash: a bare ssh logs in, says so, and says every command goes through ssh', async () => {
   reply('root\nbox\nLinux 6.8.0\n/root\n');

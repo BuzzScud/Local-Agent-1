@@ -260,7 +260,7 @@ export class StepPart {
     if (call.name === 'Read' && !this.canSee && this.visionOn && needsSight(this.cwd, args)) { try { await this.visionOn(); } catch { /* Read says why it cannot see */ } }
     if ((call.name === 'Screen' || (call.name === 'Browser' && args.action === 'shot')) && !this.canSee && this.visionOn) { try { await this.visionOn(); } catch { /* the picture goes with a line saying it cannot be seen */ } }
     // checks: the lsp helper also checks JSX, TypeScript and a page's scripts before an edit lands.
-    const env = { cwd: this.cwd, home: this.home, jobs: this.jobs, app: this.isHelper ? null : this.app ?? null, rulesSet: this.rulesSetUsed ?? 'local', notes: () => this.notesView(), rewrite: (abs) => this.readFiles.has(abs), agents: this.agentsOffered(), mcp: this.mcpOn(), permissionsNow: () => ({ mode: this.mode, rules: this.savedRules(), session: this.allowedPrefixes, self: this.selfOn(), own: this.ownOn() }), signal, maxResultChars: this.maxResultChars, bash: this.bash, read: this.model?.harness?.read, canSee: Boolean(this.canSee), onScreenSetup: () => this.emit('screen-setup', {}), web: { search: this.web?.search, key: () => searchKey(this.web?.search) }, request: this.turn?.request ?? '', searches: this.turn?.searches ?? [], blocked: this.hook('blocked'), workFolder: this.turn?.workFolder ?? null, checks: this.helpers.has('lsp'), setTodos: (t) => { this.todos = t; this.emit('todos', t); }, todos: () => this.todos, outsideOk: (name, abs) => this.mode === 'bypass' || this.desktopOpen(name, abs), askOutside: this.outsideAsker(signal) };
+    const env = { cwd: this.cwd, home: this.home, jobs: this.jobs, app: this.isHelper ? null : this.app ?? null, rulesSet: this.rulesSetUsed ?? 'local', notes: () => this.notesView(), rewrite: (abs) => this.readFiles.has(abs), agents: this.agentsOffered(), mcp: this.mcpOn(), permissionsNow: () => ({ mode: this.mode, rules: this.savedRules(), session: this.allowedPrefixes, self: this.selfOn(), own: this.ownOn() }), signal, maxResultChars: this.maxResultChars, bash: this.bash, read: this.model?.harness?.read, canSee: Boolean(this.canSee), onScreenSetup: () => this.emit('screen-setup', {}), web: { search: this.web?.search, key: () => searchKey(this.web?.search) }, request: this.turn?.request ?? '', searches: this.turn?.searches ?? [], blocked: this.hook('blocked'), workFolder: this.turn?.workFolder ?? null, checks: this.helpers.has('lsp'), setTodos: (t) => { this.todos = t; this.emit('todos', t); }, todos: () => this.todos, outsideOk: (name, abs) => this.mode === 'bypass' || this.desktopOpen(name, abs), askOutside: this.outsideAsker(signal), askSigning: this.signingAsker(signal) };
     // A new file goes to the Desktop unless the request says where (tools.mjs desktopDefault); a new code
     // file at the top of a code project is asked about once a message. AGENTIC_DESKTOP_DEFAULT=off: as before (the tests).
     // The page the request names, not read yet (Look before answering; 5 Oct 2026: asked to scrape a link, Qwen3.6
@@ -665,6 +665,26 @@ export class StepPart {
       this.emit('tool-ask', { id, name: 'Bash', ...shown });
       const answer = await this.ask({ id, name: 'Bash', args: { command }, prepared: {}, ...shown, once: true, outside: `Blocked: ${why}. Run it once outside the sandbox?` });
       return !signal?.aborted && (answer?.choice === 'yes' || answer?.choice === 'always');
+    };
+  }
+
+  // A commit the agent could not sign (tools/ssh.mjs signFailure: its key's passphrase is not in the Keychain, so the
+  // agent was not given it): one question with the line to run in the user's own Terminal, and Done runs the commit again
+  // (tools.mjs). The passphrase stays in their Terminal and the Keychain: it is never asked for here. Only where someone
+  // can answer: not a helper, not Don't ask; Bypass asks too, as this one needs the user's own hands.
+  signingAsker(signal) {
+    if (this.isHelper || typeof this.ask !== 'function' || this.mode === DONT_ASK) return null;
+    return async (key) => {
+      const id = `signing_${Date.now()}`;
+      const at = this.tilde(key);
+      const q = { question: `The commit could not be signed: this Mac's ssh agent does not hold ${at}. Run this once in your own Terminal (it asks for the key's passphrase and keeps it in the Keychain), then choose Done:\nssh-add --apple-use-keychain ${at}`, header: 'Signing', options: [{ label: 'Done', about: 'The key is loaded: run the commit again' }, { label: 'Not now', about: 'Leave the commit unmade' }], recommended: 0 };
+      const shown = { label: 'Ask', arg: 'Signing key not loaded' };
+      this.emit('tool-ask', { id, name: 'Ask', ...shown });
+      const answer = await this.ask({ id, name: 'Ask', args: this.ask.together ? { ...q, questions: [q] } : q, prepared: {}, ...shown });
+      const text = String(answer?.choice === 'answers' ? answer.answers?.[0] ?? '' : answer?.text ?? '').trim();
+      const yes = !signal?.aborted && answer?.choice !== 'no' && /^done\b/i.test(text);
+      this.emit('tool', { id, name: 'Ask', ...shown, view: yes ? { kind: 'answer', question: q.question, text } : { kind: 'declined', feedback: answer?.feedback }, error: !yes });
+      return yes;
     };
   }
 

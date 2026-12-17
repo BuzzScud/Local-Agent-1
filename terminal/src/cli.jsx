@@ -344,6 +344,34 @@ if (process.argv[2] === 'status') {
   process.stdout.write(`${statusText(s)}\n`);
   process.exit(0);
 }
+// coding powers [signing <key> [here]]: what it can do from this folder, each checked; signing points git at a key you
+// have (app/powers.mjs, tools/ssh.mjs configureSigning, 17 Dec 2026). The command line is your own Terminal: a push
+// there is yours (mode 'terminal').
+if (process.argv[2] === 'powers') {
+  const a = process.argv.slice(3);
+  if (/^sign(?:ing)?$/.test(a[0] ?? '')) {
+    const { configureSigning, signingKeys } = await import('./tools/ssh.mjs');
+    if (!a[1]) { const keys = signingKeys(); process.stdout.write(keys.length ? `Keys you have:\n${keys.map((k) => `  ${k.key}  ${k.kind} ${k.comment}`).join('\n')}\ncoding powers signing <key> signs every repo's commits with one; add "here" for this repo only.\n` : 'No key in ~/.ssh with its .pub beside it. Make one (ssh-keygen -t ed25519), then coding powers signing <key>.\n'); process.exit(0); }
+    const r = await configureSigning({ keyPath: a[1], cwd: process.cwd(), global: !/^(here|repo)$/.test(a[2] ?? '') });
+    process.stdout.write(r.ok ? `Signing is on for ${r.scope === 'global' ? 'every repo' : 'this repo'}. Its public key, for GitHub → Settings → SSH and GPG keys → New SSH key → Signing key:\n${r.line}\n` : `${r.why}\n`);
+    process.exit(r.ok ? 0 : 1);
+  }
+  const { powersRows, powersText } = await import('./app/powers.mjs');
+  const p = await powersRows({ cwd: process.cwd(), mode: 'terminal' });
+  process.stdout.write(`${powersText(p)}\n`);
+  process.exit(p.rows.some((r) => r.mark === '!') ? 1 : 0);
+}
+// coding send [--title t] [--body b] [--base branch] [--label l]…: push this branch, open its pull request on the repo's
+// own host and add its labels (tools/send.mjs), as the Send tool does. Commits nothing.
+if (process.argv[2] === 'send') {
+  const a = process.argv.slice(3);
+  const opt = (name) => { const i = a.indexOf(`--${name}`); return i >= 0 ? a[i + 1] ?? '' : null; };
+  const labels = a.flatMap((w, i) => (w === '--label' && a[i + 1] ? a[i + 1].split(',').map((l) => l.trim()).filter(Boolean) : []));
+  const { send } = await import('./tools/send.mjs');
+  const r = await send({ cwd: process.cwd(), title: opt('title') ?? '', body: opt('body') ?? '', base: opt('base') || null, labels: labels.length ? labels : null });
+  process.stdout.write(`${r.ok ? r.said : `Not sent: ${r.why}`}\n`);
+  process.exit(r.ok ? 0 : 1);
+}
 // coding door [on|off|new-key]: let your other Macs open the sessions here, over Tailscale, with a key (app/door.mjs).
 if (process.argv[2] === 'door') {
   const { doorCli, runDoor } = await import('./app/door.mjs');

@@ -231,6 +231,15 @@ const SCREEN_TOOL_DEF = {
   description: "Take a picture of the user's screen to look at: one app's window (app: its name, like Safari, Mail or TextEdit), or the whole screen (no app). It only looks; nothing is clicked or typed. When the user asks about an app, a window or what is on their screen, use this first: other apps' files are outside the project and cannot be read. If that app has no window open, the answer lists the apps that do. The user is asked before you see an app the first time.",
   parameters: { type: 'object', properties: { app: str("Optional: the app whose front window to look at (Safari, TextEdit, Google Chrome…); leave it out for the whole screen") }, required: [] },
 };
+// Send (tools/send.mjs, 17 Dec 2026, the owner: "so it can commit and push and send stuff to the factory"): push the
+// branch, open a pull request on the repo's own host and add its labels. Offered in a folder of a repo with an origin
+// (agent.mjs sendOn); it asks as a push does (permissions.mjs).
+export const SEND_TOOL_DEF = {
+  name: 'Send',
+  description: "Send this repo's work: push the branch, open a pull request on the repo's own host (GitHub or Gitea, from git's origin, with git's own sign-in; no gh needed) and add the labels the repo is set to get (git config agentic.send.labels; for hearth that is factory-ready, which is \"send it to the factory\"). It commits nothing: commit with Bash first, by path. A pull request already open from the branch is the one used. On the branch pull requests go into, it only pushes. Use it when the user says send it, open a pull request, or send it to the factory; then report the link it gives and stop. To set up signed commits with a key the user has, run coding powers signing <key> with Bash (never make a key).",
+  parameters: { type: 'object', properties: { title: str("Optional: the pull request's title (else the last commit's)"), body: str('Optional: what it changes and how it was tested (else the commits, one a line)'), base: str('Optional: the branch it goes into (else the repo\'s agentic.send.base, else its default branch)'), labels: { type: 'array', items: { type: 'string' }, description: "Optional: labels to add instead of the repo's own" } }, required: [] },
+};
+
 // Agentic Coder itself (self.mjs; the owner's pick, 8 Oct 2026): offered only when the app works on
 // itself (Bypass permissions on the Claude API, permissions.mjs isSelf). command runs a slash command
 // as the user would type it; setting reads or changes one key of settings.json; restart starts the
@@ -275,7 +284,7 @@ const SEARCH_MANY = {
 // screen: the Screen tool joins them (a model that can look at pictures, on a Mac).
 // self: the App tool joins them (the app works on itself, permissions.mjs isSelf).
 // sizes: on hearth, the Agent tool with its three helpers (agentToolDef).
-export const toolDefs = (way = 'app', web = null, { agents = false, screen = false, helpers = [], self = false, sizes = false } = {}) => [...(way === 'model' ? [READ_MANY, ...TOOL_DEFS.slice(1).map((d) => (d === SEARCH_DEF ? SEARCH_MANY : d)), ...MODEL_TOOL_DEFS] : TOOL_DEFS), JOBS_TOOL_DEF, ...webDefs(web), ...(screen ? [SCREEN_TOOL_DEF] : []), ...(agents ? [agentToolDef(helpers, { sizes })] : []), ...(self ? [APP_TOOL_DEF] : [])];
+export const toolDefs = (way = 'app', web = null, { agents = false, screen = false, helpers = [], self = false, sizes = false, send = false } = {}) => [...(way === 'model' ? [READ_MANY, ...TOOL_DEFS.slice(1).map((d) => (d === SEARCH_DEF ? SEARCH_MANY : d)), ...MODEL_TOOL_DEFS] : TOOL_DEFS), JOBS_TOOL_DEF, ...webDefs(web), ...(screen ? [SCREEN_TOOL_DEF] : []), ...(agents ? [agentToolDef(helpers, { sizes })] : []), ...(self ? [APP_TOOL_DEF] : []), ...(send ? [SEND_TOOL_DEF] : [])];
 export const toolSchemas = (way = 'app', web = null, opts = {}) => toolDefs(way, web, opts).map((d) => ({ type: 'function', function: d }));
 
 // Other agents' names for a tool here that takes the same arguments (Claude Code's Glob, Grep and
@@ -323,4 +332,4 @@ export const HEARTH_WRITE_DEF = {
 };
 
 // A tool's definition, on either way (Read's own takes paths only on Model).
-export const defOf = (name, way = 'app') => [...toolDefs(way), ...WEB_TOOL_DEFS, SCREEN_TOOL_DEF, AGENT_TOOL_DEF, APP_TOOL_DEF].find((d) => d.name === name);
+export const defOf = (name, way = 'app') => [...toolDefs(way), ...WEB_TOOL_DEFS, SCREEN_TOOL_DEF, AGENT_TOOL_DEF, APP_TOOL_DEF, SEND_TOOL_DEF].find((d) => d.name === name);

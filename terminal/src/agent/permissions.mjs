@@ -393,6 +393,14 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
   if (name === 'TodoWrite' || name === 'Ask') return { decision: 'allow', why: 'it changes nothing' };
   // The app itself (tools.mjs APP_TOOL_DEF): in Bypass (the tool is offered on the Claude API and on hearth).
   if (name === 'App') return bypass ? { decision: 'allow', why: 'Bypass permissions is on: the app may drive itself', self: true } : { decision: 'deny', reason: 'the App tool runs only in Bypass permissions' };
+  // Send (tools/send.mjs, 17 Dec 2026): a push and a pull request, judged as a push is: Bypass runs it, plan refuses
+  // it, every other mode asks each time (no "don't ask again"); it waits for the repo's full check as a push does.
+  if (name === 'Send') {
+    if (mode === 'plan') return { decision: 'deny', reason: 'plan mode is on, so nothing may be sent' };
+    if (cwd) { const held = pushGate(cwd, { bypass }); if (held) return { decision: 'deny', reason: held }; }
+    if (bypass) return { decision: 'allow', why: 'Bypass permissions is on: it pushes and opens the pull request' };
+    return { decision: 'ask', once: true, why: 'it pushes your branch and opens a pull request, so it always asks' };
+  }
   // A background command's output, or a stop of it: the command itself was asked about when it started.
   if (name === 'Jobs') return { decision: 'allow', why: 'it reads or stops a command you already let run' };
   // The model's own tools when it decides (agent/way.mjs): two read, one writes to the memory,

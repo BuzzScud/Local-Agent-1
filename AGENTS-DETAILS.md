@@ -2995,3 +2995,44 @@ hearth (its key, /remote hearth) asks hearth's door for its tasks every 15 s wit
   (window/bridge.mjs `feed`, attached in app-agent.mjs; `{ t: 'feed', e }`), and its page keeps the newest 2,000
   (`S.feed`): the page still draws from the screen's state; drawing it from the feed is the next step. `--loop-events`
   is unchanged. `terminal/test/feed.test.mjs` fails for an event the agent emits that the feed does not list.
+
+## Commit, push and send: signing set up, Send and /powers (17 Dec 2026)
+
+- **What and why.** The owner, with the signing-key build plan: "can we add this to the agentic coder? … i want to
+  give it everything i can, so it can commit and push and send stuff to the factory and anything else i tell it to
+  do". Their picks: the full set; a push with no question in Bypass (it already was: `judge`; only the words said
+  "always"); pull requests on the folder's own repo, whatever its host; existing keys only (nothing makes a key);
+  this Mac and the M2.
+- **Why a commit is not signed** (`tools/ssh.mjs` `signingStatus`): one reason the app and the model branch on,
+  `no-config`, `missing-file`, `no-pubkey`, `not-in-agent` or `no-agent`, from git's settings, the public half and
+  `ssh-add -L` (public halves only); never a key's own file. `signFailure` reads the same from a failed commit's
+  output, and `signHint` starts with a tag (`[signing:not-in-agent]`, `[signing:no-pubkey]`).
+- **A key the agent could not be given** (Case B): the Bash tool asks once (agent-step.mjs `signingAsker`, the Ask
+  card: the `ssh-add --apple-use-keychain <key>` line for the user's own Terminal, Done or Not now). Done:
+  `forgetSigning`, `signingReady`, and the command runs once more, saying so. The passphrase stays in their Terminal and
+  the Keychain; signing is never turned off to get past it. Not for a helper or Don't ask.
+- **Signing set up** (Case C, `configureSigning`): `gpg.format ssh`, `user.signingkey` (the `.pub`), `commit.gpgsign
+  true`, global or `--local` ("here"); nothing is written unless the key and its `.pub` are both there. `signingKeys`
+  lists the keys in `~/.ssh` that could sign. From `/powers signing <key> [here]` and `coding powers signing <key>`;
+  the model runs the latter with Bash (the Send tool's description says so; no tool of its own, which would cost every
+  request its words).
+- **Send** (`tools/send.mjs`, the `Send` tool, `coding send`): push the branch (`-u origin`), open a pull request on
+  the host from origin (GitHub's REST, or Gitea's `/api/v1`), or use the one open from the branch, and add the
+  repo's labels. The base and labels are the repo's own git config, `agentic.send.base` and `agentic.send.labels`
+  (hearth: `graphite-ui`, `factory-ready`); else the repo's default branch, no labels. A label the repo lacks is said,
+  never made. It commits nothing (another session's files in the folder are never swept in; it says how many stayed
+  behind). On the base branch it only pushes. The key comes from git's credential helper (`GIT_TERMINAL_PROMPT=0`),
+  stays in memory, and is taken out of any error; the host's certificate from `http.sslCAInfo`. Offered only in a repo
+  with an origin, to the main agent (agent.mjs `sendOn`, once a folder; `AGENTIC_SEND=off`), last in the list.
+  Judged as a push (permissions.mjs): Bypass runs it, plan refuses it, every other mode asks each time, and it waits
+  for the repo's full check (`pushGate`).
+- **/powers and `coding powers`** (`app/powers.mjs`): a row each, as /status: signed commits (a key not held yet is
+  given to the agent first, as before a commit), the keys you have, the ssh agent, the servers `~/.ssh/config` names,
+  this repo, git push in this mode, the sign-in (whether git has one; never shown), pull requests (the host's own
+  answer: can it push), and Send's base and labels. In the / menu where there is room, the first to go; not in
+  /settings, which fills an 80 × 24 window exactly.
+- **Tests**: `terminal/test/ssh.test.mjs` (each reason from real git settings, with git's global settings in a file of
+  the test's own; the keys and setting up; Case B through the Bash tool, git a shell function), `send.test.mjs` (a
+  stand-in Gitea and GitHub on a free port, the push to a bare repo; nothing pushed when the sign-in is refused; the
+  key in no answer), `powers.test.mjs`.
+

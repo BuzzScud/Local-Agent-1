@@ -124,8 +124,8 @@ test('the panels number the lists, say where each rule applies, and the picker r
   const never = perms.section('never', proj);
   expect(never.title).toMatch(/^Never runs · 12 fixed · 1 yours$/);
   expect(never.rows.map((r) => r[1]).filter(Boolean)).toContain('a force push rewrites what is already on GitHub');
-  expect(never.rows.map((r) => r[1])).toContain('a git push always asks first');
-  expect(never.rows.map((r) => r[1])).toContain('a git commit always asks first');
+  expect(never.rows.map((r) => r[1])).toContain('a git push always asks first, but in Bypass (it still waits for the full check)');
+  expect(never.rows.map((r) => r[1])).toContain('a git commit always asks first, but in Bypass');
   expect(perms.section('protect', proj).rows.map((r) => r[0]).find((t) => t.startsWith('Built in:'))).toContain('.env  .env.*');
   const folders = perms.section('folders', proj);
   expect(folders.title).toBe('Trusted folders · 2');

@@ -16,6 +16,7 @@ import { hasDatabase } from '../tools/database.mjs';
 import { LEAN_AUTO, LEAN_AUTO_NOTE, OPT_IN_HOOKS, hooksOn, leanForModel, leanPrompt, wayOf, wayPrompt } from './way.mjs';
 import { SeenFiles } from './seen.mjs';
 import { MCP_GROUP, groupOfTool, groupsOffered, moreToolsAnswer, onDemandOf, onDemandTools } from './tool-groups.mjs';
+import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -298,7 +299,7 @@ export class Agent extends EventEmitter {
   ownTools() {
     const agents = this.agentsOffered();
     // On hearth with its small sizes: the Agent tool names hearth 3.0's three helpers (tools-defs.mjs agentToolDef).
-    const all = toolSchemas(this.way, this.webTools(), { agents, screen: this.screenOn(), helpers: agents ? this.helperAgents() : [], self: this.ownOn() && !this.isHelper, sizes: agents && Boolean(this.hearthUse('lookup')) });
+    const all = toolSchemas(this.way, this.webTools(), { agents, screen: this.screenOn(), helpers: agents ? this.helperAgents() : [], self: this.ownOn() && !this.isHelper, sizes: agents && Boolean(this.hearthUse('lookup')), send: this.sendOn() });
     // CodeSearch only when it can run (4 Oct 2026: qwen3-coder-next called it twice, was told twice
     // "the code search is off here", and those two errors helped stop it at five in a row).
     // The same for the four never called in 40 runs on a service (5 Oct 2026): Map not in the home
@@ -412,6 +413,17 @@ export class Agent extends EventEmitter {
   // The App tool (permissions.mjs isOwnOpen; the owner's pick, 25 Nov 2026): as Self, and in Bypass permissions on hearth
   // too. Since 7 Dec 2026 every Bypass opens everything else (permissions.mjs judge).
   ownOn() { return this.selfOn() || isOwnOpen(this.mode, endpointOf(this.url)); }
+  // Send (tools/send.mjs, 17 Dec 2026): in a folder of a git repo with an origin, for the main agent only (a helper
+  // never pushes). Looked at once a folder, so the list of tools does not move under a conversation.
+  // AGENTIC_SEND=off: never offered.
+  sendOn() {
+    if (this.isHelper || process.env.AGENTIC_SEND === 'off') return false;
+    if (this.sendPlace?.cwd !== this.cwd) {
+      const r = spawnSync('git', ['-C', this.cwd ?? '.', 'remote', 'get-url', 'origin'], { encoding: 'utf8', timeout: 3000 });
+      this.sendPlace = { cwd: this.cwd, on: r.status === 0 && Boolean(r.stdout.trim()) };
+    }
+    return this.sendPlace.on;
+  }
   // Working alone (agent-checks.mjs answerAlone): in Bypass permissions on hearth the model answers its own Ask.
   // "alone": false in settings.json, or AGENTIC_ALONE=off, puts every question to you again; a helper never asks.
   aloneOn() { return this.mode === 'bypass' && canOf(this).aloneInBypass && this.alone !== false && process.env.AGENTIC_ALONE !== 'off'; }

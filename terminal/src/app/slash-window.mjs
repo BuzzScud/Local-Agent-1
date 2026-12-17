@@ -1,11 +1,11 @@
-// The slash commands of the window: /meters, /home, /steps, /bot, /mouse, /update, /quit (app-slash.mjs sends each its own).
+// The slash commands of the window: /meters, /home, /steps, /bot, /mouse, /update, /status, /powers, /quit (app-slash.mjs sends each its own).
 // Moved word for word out of runSlashFn's switch: the same cases, in the same order.
 import { HOME_LOOKS, lookOf, nextLook } from './home-nav.mjs';
 import { botAllowed, STEPS } from './screen-switches.mjs';
 import { saveSettings } from './store.mjs';
 import { noted } from '../quiet.mjs';
 
-export const WINDOW_COMMANDS = ['meters', 'home', 'steps', 'bot', 'mouse', 'update', 'status', 'exit', 'quit'];
+export const WINDOW_COMMANDS = ['meters', 'home', 'steps', 'bot', 'mouse', 'update', 'status', 'powers', 'exit', 'quit'];
 
 export function slashWindow(self) {
   return async (cmd, arg, busy, line) => {
@@ -67,6 +67,30 @@ export function slashWindow(self) {
         const { statusRows, statusText } = await import('./status.mjs');
         const s = await statusRows().catch((e) => ({ head: `The status could not be had: ${e.message}`, rows: [] }));
         self.push({ type: 'note', text: statusText(s), tone: s.rows.some((r) => r.mark === '!') ? 'warn' : 'dim' });
+        break;
+      }
+      case 'powers': {
+        // /powers (17 Dec 2026): what it can do from this folder, each checked (powers.mjs). /powers signing <key>:
+        // point git at a key you have, for every repo (/powers signing <key> here: this repo only); never makes one.
+        const m = /^sign(?:ing)?\s+(\S+)(?:\s+(here|repo|global))?\s*$/i.exec(arg.trim());
+        if (/^sign(?:ing)?\s*$/i.test(arg.trim())) {
+          const { signingKeys } = await import('../tools/ssh.mjs');
+          const { homedir } = await import('node:os');
+          const h = homedir();
+          const keys = signingKeys();
+          self.push({ type: 'note', text: keys.length ? `Keys you have: ${keys.map((k) => (k.key.startsWith(`${h}/`) ? `~${k.key.slice(h.length)}` : k.key)).join(', ')}\n/powers signing <key> signs every repo's commits with it; add "here" for this repo only.` : 'No key in ~/.ssh with its .pub beside it. Make one in your own Terminal (ssh-keygen -t ed25519), then /powers signing <key>.', tone: 'dim' });
+          break;
+        }
+        if (m) {
+          const { configureSigning } = await import('../tools/ssh.mjs');
+          const r = await configureSigning({ keyPath: m[1], cwd: self.cwd, global: !/^(here|repo)$/i.test(m[2] ?? '') });
+          self.push({ type: 'note', text: r.ok ? `Signing is on for ${r.scope === 'global' ? 'every repo' : 'this repo'}, with ${m[1]}. Its public key, for GitHub → Settings → SSH and GPG keys → New SSH key → Signing key:\n${r.line}` : r.why, tone: r.ok ? 'dim' : 'warn' });
+          break;
+        }
+        self.push({ type: 'note', text: 'Checking what it can do from here…', tone: 'dim' });
+        const { powersRows, powersText } = await import('./powers.mjs');
+        const p = await powersRows({ cwd: self.cwd, mode: self.agent?.mode }).catch((e) => ({ head: `The powers could not be checked: ${e.message}`, rows: [] }));
+        self.push({ type: 'note', text: `${powersText(p)}\n/powers signing <key> points git at a key you have.`, tone: p.rows.some((r) => r.mark === '!') ? 'warn' : 'dim' });
         break;
       }
       case 'exit':

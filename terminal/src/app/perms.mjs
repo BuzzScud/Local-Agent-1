@@ -88,8 +88,9 @@ export function section(what, cwd, { session } = {}) {
       ...broken,
       ['Fixed, in every mode; no rule can lift them:'],
       ...FIXED.map((why) => ['', why]),
-      ['', 'a git commit always asks first'],
-      ['', 'a git push always asks first'],
+      // Bypass lets both run (permissions.mjs judge, 7 Dec 2026); the words said "always" (17 Dec 2026).
+      ['', 'a git commit always asks first, but in Bypass'],
+      ['', 'a git push always asks first, but in Bypass (it still waits for the full check)'],
       ['Yours, in every mode too (also `coding -p --yes`):'],
       ...(list.length ? list : [['', 'none yet: /permissions never <command>']]),
       ['/permissions never <command> · /permissions remove never <n> · /permissions everywhere never <n>'],
