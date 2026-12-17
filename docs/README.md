@@ -8,10 +8,16 @@ files with nothing loaded from outside; download one and open it in a browser to
 
 | File | Kind | Title | Size | Saved |
 |---|---|---|---|---|
-| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 932 KB | 2026-12-16 |
+| [tests/agentic-coder-test-record.html](tests/agentic-coder-test-record.html) | page | Agentic Coder test record | 945 KB | 2026-12-17 |
+| [design rounds/agentic-coder-ask-box-redesign-2026-12-16.html](design%20rounds/agentic-coder-ask-box-redesign-2026-12-16.html) | page | The question box: 2 designs | 26 KB | 2026-12-17 |
+| [older versions/agentic-coder-working-strip-2-designs-2026-12-16.html](older%20versions/agentic-coder-working-strip-2-designs-2026-12-16.html) | page | Working strip: 2 designs | 22 KB | 2026-12-17 |
+| [older versions/agentic-coder-working-strip-2-designs-2026-12-16-v2.html](older%20versions/agentic-coder-working-strip-2-designs-2026-12-16-v2.html) | page | Working strip: 2 new designs (v2) | 35 KB | 2026-12-17 |
+| [design rounds/agentic-coder-working-strip-2-designs-2026-12-16-v3.html](design%20rounds/agentic-coder-working-strip-2-designs-2026-12-16-v3.html) | page | Working strip: today's lines, tidied (v3) | 39 KB | 2026-12-17 |
+| [design rounds/agentic-coder-pill-top-tidy-working-2026-12-16.html](design%20rounds/agentic-coder-pill-top-tidy-working-2026-12-16.html) | page | Window design: context pill on top, tidied working box | 16 KB | 2026-12-17 |
+| [design rounds/agentic-coder-auto-ask-chat-2026-12-16.html](design%20rounds/agentic-coder-auto-ask-chat-2026-12-16.html) | page | Agentic Coder — the auto-ask, chat style | 29 KB | 2026-12-17 |
+| [reports/agentic-coder-small-model-harness-work-2026-12-15.html](reports/agentic-coder-small-model-harness-work-2026-12-15.html) | page | Small-model harness: what was done, what is left (15 Dec 2026) | 17 KB | 2026-12-16 |
+| [reports/agentic-coder-hearth-small-model-harness-review-2026-12-15.html](reports/agentic-coder-hearth-small-model-harness-review-2026-12-15.html) | page | Agentic Coder + hearth: the harness for small open models (15 Dec 2026) | 39 KB | 2026-12-16 |
 | [design rounds/agentic-coder-agents-lanes-2026-12-15.html](design%20rounds/agentic-coder-agents-lanes-2026-12-15.html) | page | Agents page — new design | 31 KB | 2026-12-15 |
-| [reports/agentic-coder-small-model-harness-work-2026-12-15.html](reports/agentic-coder-small-model-harness-work-2026-12-15.html) | page | Small-model harness: what was done, what is left (15 Dec 2026) | 17 KB | 2026-12-15 |
-| [reports/agentic-coder-hearth-small-model-harness-review-2026-12-15.html](reports/agentic-coder-hearth-small-model-harness-review-2026-12-15.html) | page | Agentic Coder + hearth: the harness for small open models (15 Dec 2026) | 39 KB | 2026-12-15 |
 | [reports/agentic-coder-core-rebuild-before-after-2026-12-14.html](reports/agentic-coder-core-rebuild-before-after-2026-12-14.html) | page | Agentic Coder: the core rebuild, before and after · 14 Dec 2026 | 16 KB | 2026-12-15 |
 | [reports/agentic-coder-architecture-audit-2026-12-14.html](reports/agentic-coder-architecture-audit-2026-12-14.html) | page | Agentic Coder: architecture audit and comparison · 14 Dec 2026 | 25 KB | 2026-12-15 |
 | [tests/agentic-coder-hearth-room-2026-12-14-2040.html](tests/agentic-coder-hearth-room-2026-12-14-2040.html) | page | hearth room check | 11 KB | 2026-12-15 |
