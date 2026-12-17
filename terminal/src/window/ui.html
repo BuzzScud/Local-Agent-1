@@ -959,9 +959,11 @@ function statusHtml(L) {
     const glyph = STILL.matches ? '✻' : STRIP_GLYPHS[Math.floor(t / 120) % STRIP_GLYPHS.length];
     let a = '<span class="g ac">' + glyph + ' ' + esc(ls.verb[0]) + '…</span>' + (L.turnStart ? '<span class="g">request <span class="v">' + mmssOf(t - L.turnStart) + '</span></span>' : '') + '<span class="sepv"></span>';
     if (ls.k === 'wait' && L.queued) a += '<span class="g">in line · ' + esc(L.queued) + '</span>';
+    else if (ls.k === 'read' && L.readSecs == null) a += '<span class="g">reading ' + (L.readTok ? '<span class="v">' + kTok(L.readTok) + '</span> tokens' : 'what is new') + ' · no usual time yet</span>';
     else if (ls.k === 'read') {
-      const p = Math.max(0, Math.min(0.99, (t - (L.stepStart ?? t)) / Math.max(1, L.readSecs * 1000))), left = Math.max(0, Math.ceil(L.readSecs - (t - (L.stepStart ?? t)) / 1000));
-      a += '<span class="g">reading ' + (L.readTok ? '<span class="v">' + kTok(L.readTok * p) + '</span> of ' + kTok(L.readTok) + ' tokens ' : 'what is new ') + '<span class="mtr rd"><i style="width:' + Math.round(p * 100) + '%"></i></span> about <span class="v">' + left + ' s</span> left</span>';
+      // past its usual time the bar stays near full and the strip says how long it usually takes (16 Dec 2026)
+      const gone = (t - (L.stepStart ?? t)) / 1000, p = Math.max(0, Math.min(0.99, gone / Math.max(0.001, L.readSecs))), left = Math.ceil(L.readSecs - gone);
+      a += '<span class="g">reading ' + (L.readTok ? '<span class="v">' + kTok(L.readTok * p) + '</span> of ' + kTok(L.readTok) + ' tokens ' : 'what is new ') + '<span class="mtr rd"><i style="width:' + Math.round(p * 100) + '%"></i></span> ' + (left > 0 ? 'about <span class="v">' + left + ' s</span> left' : 'usually <span class="v">' + Math.max(1, Math.round(L.readSecs)) + ' s</span>') + '</span>';
     } else if (ls.k === 'whole') {
       const { est, slow } = typeof tlEst === 'function' ? tlEst(ls) : { est: null, slow: false };
       a += '<span class="g">' + (est != null ? '<span class="est">~' + kTok(est) + '</span> this step · ' : '') + '<span class="v">' + kTok(L.tokens ?? 0) + '</span> tokens</span>'

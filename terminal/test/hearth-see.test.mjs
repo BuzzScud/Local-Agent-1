@@ -400,3 +400,44 @@ test('a window on hearth starts with no step limit; another service keeps its ow
   expect(steps.def(elsewhere)).toBe(40);
   expect(steps.steps(elsewhere)).toEqual([20, 40, 60, 80, 120]);
 });
+
+// "Try another server" in the window (16 Dec 2026, the owner: the screen looked frozen while hearth read): before the first
+// word, on hearth the step is stopped and sent again, and hearth's door picks the server (auto route); once a step.
+test('on hearth a step asked to go elsewhere before its first word is sent again, with a line saying so', async () => {
+  let let_go;
+  const hold = { model: 'coder:30b', until: new Promise((ok) => { let_go = ok; }) };
+  const svc = await fakeOllama({ hold });
+  setEndpoint(svc.url, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'coder:30b', numCtx: 65536, free: true });
+  try {
+    const a = new Agent({ url: svc.url, model: { ...local, remote: { model: 'coder:30b' } }, cwd: dir, system: 'x', memory: false, flows: false, mode: 'bypass', way: 'model', hooks: [], ctx: 65536 });
+    const waits = [], notes = [];
+    a.on('waiting', (e) => waits.push(e.elsewhere));
+    a.on('note', (e) => notes.push(e.text));
+    const sent = a.send('hello');
+    for (let i = 0; i < 100 && !a.sendElsewhere; i++) await pause(20);
+    expect(waits[0]).toBe('hearth');
+    expect(a.sendElsewhere()).toBe(true);
+    let_go();
+    await sent;
+    expect(notes.some((t) => /Sent this step again at your word; hearth picks the server/.test(t))).toBe(true);
+    expect(svc.chats().filter((b) => b.stream).length).toBeGreaterThanOrEqual(2);
+    // the second try offers no second go, and once it is over nothing is left to press
+    expect(waits[1]).toBe(null);
+    expect(a.sendElsewhere).toBe(null);
+  } finally { dropEndpoint?.(svc.url); await svc.close?.(); }
+});
+
+// The speed a server read at is kept, so the next session's first step has a reading time (16 Dec 2026).
+test('the first step of a new window on a server read before gets a reading time from last session\'s speed', async () => {
+  const svc = await fakeOllama();
+  setEndpoint(svc.url, { remote: true, kind: 'openai', ollama: true, hearth: true, model: 'coder:30b', numCtx: 65536, free: true });
+  try {
+    const make = () => new Agent({ url: svc.url, model: { ...local, remote: { model: 'coder:30b' } }, cwd: dir, system: 'x', memory: false, flows: false, mode: 'bypass', way: 'model', hooks: [], ctx: 65536 });
+    await make().send('hello'); // the fake reads 900 tokens in 1 s: 900 a second, kept
+    const b = make(), seen = [];
+    b.on('waiting', (e) => seen.push(e));
+    await b.send('hello again');
+    expect(seen[0].readSaved).toBe(true);
+    expect(seen[0].readSecs).toBeGreaterThan(0);
+  } finally { dropEndpoint?.(svc.url); await svc.close?.(); }
+});

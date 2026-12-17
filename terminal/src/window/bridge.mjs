@@ -149,6 +149,12 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
     // A click on a question's row or tab (9 Dec 2026): what was clicked, worked out against the question as it is now
     // (keys-pickers.mjs permPick), never ↑/↓ counted from the window's last screen.
     else if (m.do === 'pick') self.permPick?.(m);
+    // "try another server" on a step that has sent nothing past its usual time (16 Dec 2026): to its profile's backup,
+    // or on hearth sent again, where hearth's door picks the server (agent-model.mjs sendElsewhere). Once a step.
+    else if (m.do === 'elsewhere') {
+      if (self.agent?.sendElsewhere?.()) self.setLive?.((l) => ({ ...l, elsewhere: null }));
+      else self.flash?.('It has started answering: too late to send it elsewhere (esc stops it)');
+    }
     // the workbench's review, undo and commit message (bridge-wb.mjs), answered as { t: 'wbx-ai', id }
     else if (typeof m.do === 'string' && m.do.startsWith('wb-')) wbAct(self, m, send);
   }
@@ -260,7 +266,7 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
         // a service that sends a tool call in one piece (steps-page.js 'whole'): since when it has been quiet, and the last reply's speed
         whole: Boolean(live.whole), lastTokenAt: live.lastTokenAt ?? null, wholeTps: live.wholeTps ?? null, readSecs: live.readSecs ?? null, queued: live.queued ?? null, room: live.room ?? null,
         // for the strip at the chat box (4 Dec 2026, the owner's pick): this step's tokens, its first word, what it reads first
-        stepTokens: live.streamTokens ?? 0, firstTokenAt: live.firstTokenAt ?? null, readTok: live.readTok ?? null,
+        stepTokens: live.streamTokens ?? 0, firstTokenAt: live.firstTokenAt ?? null, readTok: live.readTok ?? null, readSaved: Boolean(live.readSaved), readAll: Boolean(live.readAll), readWhy: live.readWhy ?? null, elsewhere: live.elsewhere ?? null, wasQueued: Boolean(live.wasQueued),
         // the helpers this request waits for, while they work (8 Dec 2026, the owner: the strip said "running 0:00 · 0
         // tokens" while an explore helper took its 30th step): each one's kind, since when, its steps, tokens and last step
         helpers: helpersOf(live.helpers) },

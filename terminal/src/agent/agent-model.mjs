@@ -12,6 +12,7 @@ import { freshIds } from './tool-ids.mjs';
 import { COOL_MS } from './profile-spill.mjs';
 import { CALL_STOPS, CALL_UNREADABLE, SOCKET_CLOSED, STEP_DOWN_CAP, STEP_STALLED, STUCK_WORD, auto, beforeCall, isLooping, kTok, leakedThinking, replyRoom, tailOf, toolCallInText, tokFor } from './agent-said.mjs';
 import { canOf } from './abilities.mjs';
+import { savedReadSpeed, saveReadSpeed } from './read-speed.mjs';
 import { ledgerOf } from './ledger.mjs';
 
 // The most of a reply's thinking kept when it passed the cap (keepPlan): about 4.5k tokens.
@@ -351,7 +352,18 @@ export class ModelPart {
     const serviceCap = thinking && endpointOf(this.url)?.ollama ? this.model?.thinkingBudget ?? 4096 : 0;
     // readSecs: about how long the service takes to read what is new, at its usual reading speed; past it, a reply that
     // has sent nothing on a service that sends a call whole is writing one (the window's "Writing its next step").
-    this.emit('waiting', { room: maxTokens, thinkCap: !thinking ? 0 : serviceCap ? serviceCap : !this.capsThinking() ? maxTokens : this.steppedDown() ? STEP_DOWN_CAP : thinkCap ?? effortBudget(this.model, effort), whole: Boolean(endpointOf(this.url)?.ollama), tps: usualSpeed(this.stats?.speeds), readSecs: this.stats?.pps > 0 ? fresh / this.stats.pps : null, readTok: fresh });
+    // No reading speed measured in this session yet (its first step): the one this server read at last time (read-speed.mjs),
+    // so the window says how long the read takes from the first step on (16 Dec 2026).
+    const saved = this.stats?.pps > 0 ? null : savedReadSpeed(this.url, this.modelName());
+    const pps = this.stats?.pps > 0 ? this.stats.pps : saved;
+    // This step can go elsewhere at your word while nothing has come (the window's "try another server", 16 Dec 2026): to
+    // its profile's backup, or on hearth sent again, where hearth's door picks a server (auto route). Elsewhere: Esc only.
+    const via = this.turn?.use ? {} : this.profileCall(fresh);
+    const backup = (this.turn?.use ?? via.use)?.spill?.to || via.spill?.to ? (via.spill?.name ?? 'its backup') : null;
+    const elsewhere = backup ? 'backup' : can.resendsStalls && !resent ? 'hearth' : null;
+    const ask = new AbortController();
+    this.sendElsewhere = elsewhere ? () => { if (ask.signal.aborted) return false; turn.elsewhere = true; ask.abort(); if (elsewhere === 'hearth') local.abort(); return true; } : null;
+    this.emit('waiting', { room: maxTokens, thinkCap: !thinking ? 0 : serviceCap ? serviceCap : !this.capsThinking() ? maxTokens : this.steppedDown() ? STEP_DOWN_CAP : thinkCap ?? effortBudget(this.model, effort), whole: Boolean(endpointOf(this.url)?.ollama), tps: usualSpeed(this.stats?.speeds), readSecs: pps > 0 ? fresh / pps : null, readTok: fresh, readSaved: Boolean(saved), all: since === 0, elsewhere });
     // What this step was asked with, for a call of it asked for again (agent-step.mjs rereadCall).
     // On hearth the whole list stays (agent.mjs tools): a step with only the named tools changed the top of the prompt,
     // and hearth read the whole conversation again for it and once more for the step after (3 Dec 2026).
@@ -363,9 +375,10 @@ export class ModelPart {
     try {
       // Text only: the model may still start writing a call out as text, so the server stops there.
       // A turn on a model of its own (the UI design writer, a helper agent's own model) carries its own profile's call.
-      const via = this.turn?.use ? {} : this.profileCall(fresh);
       const sent = this.withTurnNotes(this.messages);
       change = this.sentChange(sent, sentTools, since);
+      // Why it reads more than the step's new lines, when the app knows before the answer: the window's line under "Reading".
+      if (change?.why) this.emit('read-why', { why: change.why });
       // The sub agents switch goes with each step of yours on hearth (X-Hearth-Subagents: on | off), a helper's steps without it.
       // The loop check reads only the last 240 characters (agent-said.mjs isLooping), so it reads a short tail kept as the
       // pieces come (4 Dec 2026). Given the whole text, its slice made Bun copy all of it first (a string grown piece by piece
@@ -374,9 +387,11 @@ export class ModelPart {
       let reasonTail = '';
       let textTail = '';
       const argTails = [];
-      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, subagents: this.isHelper ? undefined : this.subagents !== false ? 'on' : 'off', messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, stopWhy: () => (turn.looping ? 'the app cut it: the reply was repeating itself' : turn.overThought ? 'the app cut it: it thought past its cap' : signal?.aborted ? 'stopped from the window: Esc, a new message or a restart' : null), signal: local.signal, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use, onServed: (served) => this.emit('served', served), onWriting: (c) => this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokFor(this, c.args) }) });
+      const stream = streamChat({ ...via, url: this.url, conversation: this.conversation, subagents: this.isHelper ? undefined : this.subagents !== false ? 'on' : 'off', messages: sent, tools: sentTools, toolChoice: textOnly ? 'none' : 'auto', extra: (() => { const conn = textOnly ? [] : this.mcpConnectors(); return textOnly || conn.length ? { ...(textOnly ? { stop: CALL_STOPS } : {}), ...(conn.length ? { mcpServers: conn } : {}) } : undefined; })(), thinking, effort, model: this.model, sampling, maxTokens, thinkCap, slot: this.slots?.main, stopWhy: () => (turn.looping ? 'the app cut it: the reply was repeating itself' : turn.overThought ? 'the app cut it: it thought past its cap' : signal?.aborted ? 'stopped from the window: Esc, a new message or a restart' : null), signal: local.signal, spillAsk: elsewhere === 'backup' ? ask.signal : undefined, parallel: this.way === 'model' && !textOnly, use: this.turn?.use ?? via.use, onServed: (served) => this.emit('served', served), onWriting: (c) => this.emit('tool-writing', { name: c.name, args: c.args, tokens: tokFor(this, c.args) }) });
       for await (const ev of stream) {
         if (ev.type !== 'done' && ev.type !== 'spill' && firstToken === null) firstToken = Date.now();
+        // Its first words: too late to send it elsewhere (a wait in line or a busy answer is no word).
+        if (this.sendElsewhere && ev.type !== 'queued' && ev.type !== 'busy' && ev.type !== 'spill') this.sendElsewhere = null;
         if (ev.type === 'reasoning') {
           turn.reasoning += ev.text;
           reasonPieces++;
@@ -428,7 +443,7 @@ export class ModelPart {
           if (ev.served?.door) turn.door = ev.served.door;
           if (ev.timings) {
             this.stats.tps = ev.timings.predicted_per_second ?? this.stats.tps;
-            if ((ev.timings.prompt_n ?? 0) > 50) this.stats.pps = ev.timings.prompt_per_second;
+            if ((ev.timings.prompt_n ?? 0) > 50 && ev.timings.prompt_per_second > 0) { this.stats.pps = ev.timings.prompt_per_second; saveReadSpeed(this.url, this.modelName(), this.stats.pps); }
             turn.tokens = ev.timings.predicted_n ?? 0;
           }
           const k = keptOf({ usage: ev.usage, timings: served });
@@ -443,6 +458,12 @@ export class ModelPart {
     } catch (e) {
       if (!turn.looping && !turn.overThought) clock(signal?.aborted ? 'stopped' : 'failed');
       if (turn.looping || turn.overThought) { /* aborted on purpose */ }
+      // You asked for another server while nothing had come (the window's "try another server"): on hearth the step goes
+      // again, and hearth's door picks the server (auto route). A backup took it in client.mjs spilling, with no error here.
+      else if (turn.elsewhere && !signal?.aborted) {
+        this.emit('note', { text: 'Sent this step again at your word; hearth picks the server (auto route).', tone: 'warn' });
+        return this.generate(signal, { retry, textOnly, maxTokens: cap, focus, noThink, resent: true });
+      }
       else if (signal?.aborted) {
         turn.secs = (Date.now() - t0) / 1000;
         turn.thinkSecs = thinkTime();
@@ -507,6 +528,7 @@ export class ModelPart {
       } else throw e;
     } finally {
       signal?.removeEventListener('abort', onAbort);
+      this.sendElsewhere = null;
       this.answering--;
     }
     if (turn.overThought) {

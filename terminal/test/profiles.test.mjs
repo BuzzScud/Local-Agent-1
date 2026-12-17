@@ -223,6 +223,27 @@ test('a server that sends nothing: after the wait the request goes to the backup
   } finally { silent.closeAllConnections?.(); silent.close(); B.close(); dropEndpoint(silentUrl); dropEndpoint(B.url); }
 });
 
+// "Send to the backup server" in the window (16 Dec 2026): before the first word, at your word, the request goes to the
+// backup at once (no waiting out its spill time), with a spill event that says you asked.
+test('asked for another server before the first word: the request goes to the backup at once', async () => {
+  const silent = createServer(() => {});
+  await new Promise((ok) => silent.listen(0, '127.0.0.1', ok));
+  const silentUrl = `http://127.0.0.1:${silent.address().port}`;
+  const B = await startFakeServer([{ text: 'from B' }]);
+  setEndpoint(silentUrl, { remote: true, kind: 'openai', model: 'a1', label: `silent-${silent.address().port}` });
+  setEndpoint(B.url, { remote: true, kind: 'openai', model: 'b1', label: 'b3' });
+  const to = async () => ({ name: 'Spare', url: B.url, use: { url: B.url, model: 'b1', profile: 'Spare' } });
+  const ask2 = new AbortController();
+  try {
+    const t0 = Date.now();
+    setTimeout(() => ask2.abort(), 300);
+    const evs = await collect(streamChat({ url: silentUrl, messages: ask, maxTokens: 50, spillAsk: ask2.signal, spill: { name: 'Main', after: 60, to } }));
+    expect(evs[0]).toMatchObject({ type: 'spill', why: 'you asked for another server' });
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(evs.filter((e) => e.type === 'text').map((e) => e.text).join('')).toBe('from B');
+  } finally { silent.closeAllConnections?.(); silent.close(); B.close(); dropEndpoint(silentUrl); dropEndpoint(B.url); }
+});
+
 test('no backup to go to: the request that is waiting goes on waiting, not sent again from the back of the line', async () => {
   // A server whose first word comes after 1.5 s (a short line ahead of it), one reply per request it gets.
   let asked = 0;

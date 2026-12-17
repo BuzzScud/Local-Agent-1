@@ -70,6 +70,13 @@
 .code7.nonum .n { display: none; } .code7.nonum > div { padding-left: 10px; }
 .code7 .cmd7 { padding: 0 14px; white-space: pre-wrap; word-break: break-word; color: var(--text); } .code7 .cmd7::before { content: '$ '; color: var(--faint); }
 .est7 { margin: 4px 14px 0; font: 12.5px/1.55 var(--sans); color: var(--dim); } .est7 b { color: var(--text); font-weight: 600; }
+/* under "Reading" (16 Dec 2026): the steps to its first word, a beat while the request is open, and past its usual time what to do */
+.stg7 { margin: 2px 14px 2px; display: flex; gap: 6px; font: 11.5px/1.5 var(--sans); color: #5d5d64; } .stg7 .done { color: #6fd3a8; } .stg7 .now { color: var(--text); font-weight: 600; } .stg7 .sep { color: #45454b; }
+.hb7 { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #6fd3a8; vertical-align: 1px; margin-right: 8px; animation: hb7 1.6s ease-in-out infinite; } .hb7.slow { background: #e0a050; }
+@keyframes hb7 { 50% { opacity: .25; } } @media (prefers-reduced-motion: reduce) { .hb7 { animation: none; } }
+.warn7 { margin: 5px 14px 0; font: 12.5px/1.6 var(--sans); color: #e0a050; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .warn7 .sep { color: #5d5d64; }
+.warn7 kbd { font: 11px var(--mono); color: var(--text); border: 1px solid #4a4a50; border-radius: 4px; padding: 0 5px; }
+.else7 { font: 12px var(--sans); color: var(--text); background: #26262b; border: 1px solid #4a4a50; border-radius: 6px; padding: 2px 9px; cursor: pointer; } .else7:hover { background: #303036; }
 /* a reply's bar, the box's top: its tool calls and time, Open all · Close all */
 .th8 { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 var(--in); font: var(--t-meta) var(--sans); color: var(--faint); font-variant-numeric: tabular-nums; }
 .th8 b, .th8 .v { color: var(--dim); font-weight: 500; } .th8 .sp { flex: 1; }

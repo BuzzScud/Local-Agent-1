@@ -86,8 +86,16 @@
     if (hp) return { key: 'live', k: 'tool', since, verb: [hp.kind, hp.last || 'starting'] };
     // waiting in hearth's line, the service reading what is new (its time known), or only waiting
     if (L.waiting && L.queued) return { key: 'live', k: 'wait', since, verb: ['Waiting in line', L.queued] };
-    if (L.waiting && L.readSecs != null && L.stepStart && now() - L.stepStart < L.readSecs * 1000) return { key: 'live', k: 'read', since, verb: ['Reading what is new', ''] };
-    return { key: 'live', k: 'wait', since, verb: ['Waiting', L.waiting ? 'for the model to read what is new' : ''] };
+    // Reading what is new (16 Dec 2026, the owner: "can we change the ui to include what its actually doing? instead of it
+    // looking like its frozen?"): how much it reads and about how long that takes, the whole time, never a bare "Waiting…".
+    // Past its usual time and 15 s more ("over"), the card says so and offers Esc or another server (readCardHtml).
+    if (L.waiting) {
+      const secs = L.stepStart ? (now() - L.stepStart) / 1000 : 0, est = L.readSecs != null && L.readSecs >= 0 ? L.readSecs : null;
+      const what = L.readTok > 0 ? ktok(L.readTok) + ' tokens' + (L.readAll ? ' of conversation' : ' of new text') : 'what is new';
+      const over = est != null ? secs > est + 15 : secs > 60;
+      return { key: 'live', k: 'read', since, est, saved: Boolean(L.readSaved), over, verb: ['Reading', what + (est != null ? ' · about ' + Math.max(1, Math.round(est)) + ' s' : '')] };
+    }
+    return { key: 'live', k: 'wait', since, verb: ['Waiting', ''] };
   }
 
   // what opens under a step: the change with its line numbers, the command and what it printed (the failing lines red),
@@ -217,7 +225,9 @@
   }
   function cardHtml(ls) {
     const [vb, tg] = ls.verb;
-    const line = '<div class="l7 live" data-tail7="1" style="--c:' + fam(ls) + '"><span class="b7 ac">' + (STILL.matches ? '✻' : GLYPHS[Math.floor(now() / 120) % GLYPHS.length]) + '</span><span class="nm vb">' + esc(vb) + '…</span>' + (tg ? '<span class="ar">' + esc(cut(tg, 160)) + '</span>' : '') + '<span class="mt">' + dur(now() - ls.since) + '</span></div>';
+    // the request is open while nothing has come: a dot that beats beside the time, so a long read is not a frozen screen
+    const beat = ls.k === 'read' || ls.k === 'wait' ? '<span class="hb7' + (ls.over ? ' slow' : '') + '" title="The request is open: the server has it"></span>' : '';
+    const line = '<div class="l7 live" data-tail7="1" style="--c:' + fam(ls) + '"><span class="b7 ac">' + (STILL.matches ? '✻' : GLYPHS[Math.floor(now() / 120) % GLYPHS.length]) + '</span><span class="nm vb">' + esc(vb) + '…</span>' + (tg ? '<span class="ar">' + esc(cut(tg, 160)) + '</span>' : '') + '<span class="mt">' + beat + dur(now() - ls.since) + '</span></div>';
     const body = tailOpen ? bodyHtml(ls) : '';
     return '<div class="cd7">' + line + (body ? '<div class="bd7">' + body + '</div>' : '') + '</div>';
   }
@@ -253,8 +263,25 @@
       return (ls.text ? tailHtml(ls) : '') + '<div class="est7">hearth sends a call <b>whole</b> once it is written: ' + esc(said) + '</div>';
     }
     if (ls.k === 'writing') return wordsHtml(ls.words);
+    if (ls.k === 'read' || (ls.k === 'wait' && ls.verb[0] === 'Waiting in line')) return readBodyHtml(ls);
     if (ls.k === 'tool' && ls.cmd) return '<div class="code7"><div class="cmd7">' + esc(ls.cmd) + '</div></div>';
     return '';
+  }
+  // Under "Reading" and "Waiting in line": the steps to its first word (In line › Reading › Writing), why it reads more
+  // than the step's new lines, where the time comes from, and past its usual time what you can do: Esc stops it, and on
+  // hearth or a profile with a backup, "try another server" (bridge.mjs 'elsewhere', agent-model.mjs sendElsewhere).
+  let liveL = null;
+  function readBodyHtml(ls) {
+    const L = liveL ?? {}, inLine = ls.k === 'wait';
+    const stages = [(inLine || L.wasQueued) ? ['In line', inLine ? 'now' : 'done'] : null, ['Reading', inLine ? '' : 'now'], ['Writing', '']].filter(Boolean);
+    const strip = '<div class="stg7">' + stages.map(([n, c]) => '<span class="' + c + '">' + (c === 'done' ? '✓ ' : '') + n + '</span>').join('<span class="sep">›</span>') + '</div>';
+    const why = L.readWhy ? 'It reads more than the new lines: ' + L.readWhy + '.' : !inLine && L.readAll && L.readTok > 8000 ? 'The whole conversation: the first step on this server since it opened.' : '';
+    const from = !inLine && ls.est != null && ls.saved ? 'Time from this server’s reading speed last session.' : !inLine && ls.est == null ? 'No reading speed known for this server yet: it shows after this reply.' : '';
+    const lines = [why, from].filter(Boolean).map((t) => '<div class="est7">' + esc(t) + '</div>').join('');
+    const usual = ls.est != null ? ', usually about ' + Math.max(1, Math.round(ls.est)) + ' s' : '';
+    const warn = ls.over ? '<div class="warn7">⚠ Taking longer than usual: ' + esc(dur(now() - ls.since)) + esc(usual) + ' <span class="sep">·</span> <kbd>Esc</kbd> stops it'
+      + (L.elsewhere ? ' <span class="sep">·</span> <button class="else7" data-else7="1">' + (L.elsewhere === 'backup' ? 'Send to the backup server' : 'Try another server') + '</button>' : '') + '</div>' : '';
+    return strip + lines + warn;
   }
   window.tlLive = (L) => liveStepOf(L);
   window.tlEst = estOf;
@@ -421,6 +448,7 @@
     let ls = null, hp = null;
     if (working) {
       ls = liveStepOf(st.live);
+      liveL = st.live;
       hp = helpersOf(st.live);
       if (held?.t === 'live' && held.parts) { let live = false; for (const p of held.parts) { blocks.push({ part: p, live: Boolean(p.now) }); live ||= Boolean(p.now); } if (!live) blocks.push({ part: { key: 'p:live', title: held.line ?? '', said: Boolean(held.line), keys: [] }, live: true }); }
       else if (held) blocks.push({ old: true });
@@ -533,6 +561,7 @@
   // way is drawn again five times a second); a click copies.
   document.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    if (e.target.closest('[data-else7]')) { e.preventDefault(); if (typeof send === 'function') send({ t: 'act', do: 'elsewhere' }); return; }
     const el = e.target.closest('[data-r7],[data-o7],[data-fold7],[data-tail7],[data-apps7],[data-all7]');
     if (!el) return;
     if (el.dataset.all7) {

@@ -144,15 +144,26 @@ async function* spilling(args, sp) {
   const it = streamChat({ ...args, spill: null, use: args.use?.spill ? { ...args.use, spill: undefined } : args.use, profile: args.profile ?? args.use?.profile, signal: ctl.signal })[Symbol.asyncIterator]();
   let timer = null;
   const late = sp.after > 0 ? new Promise((ok) => { timer = setTimeout(() => ok({ late: true }), sp.after * 1000); timer.unref?.(); }) : null;
-  const next = it.next();
+  // You asked for another server before the first word (the window's "try another server", agent-model.mjs sendElsewhere).
+  const asked = args.spillAsk ? new Promise((ok) => { if (args.spillAsk.aborted) ok({ late: true, asked: true }); else args.spillAsk.addEventListener('abort', () => ok({ late: true, asked: true }), { once: true }); }) : null;
+  let next = it.next();
   next.catch(() => {});
   let first;
-  try { first = await (late ? Promise.race([next, late]) : next); } catch (e) {
+  try {
+    first = await Promise.race([next, late, asked].filter(Boolean));
+    // A wait in the service's line is no word yet: passed on, and you can still send the step elsewhere.
+    while (asked && !first.late && !first.done && first.value?.type === 'queued') {
+      yield first.value;
+      next = it.next();
+      next.catch(() => {});
+      first = await Promise.race([next, asked]);
+    }
+  } catch (e) {
     if (args.signal?.aborted || !isBusy(e)) { clearTimeout(timer); args.signal?.removeEventListener('abort', onAbort); throw e; }
     first = { busy: e };
   }
   clearTimeout(timer);
-  const why = first.late ? `no first word in ${sp.after} s` : first.busy || first.value?.type === 'busy' ? 'its server said it is busy' : null;
+  const why = first.asked ? 'you asked for another server' : first.late ? `no first word in ${sp.after} s` : first.busy || first.value?.type === 'busy' ? 'its server said it is busy' : null;
   // No backup to go to (it is the same, or it cannot be reached): this request goes on waiting where it is,
   // not sent again from the back of the line.
   const to = why ? await sp.to(why).catch(() => null) : null;

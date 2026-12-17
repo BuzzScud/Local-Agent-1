@@ -9,7 +9,7 @@ export const FEED_VERSION = 1;
 // Every event the Agent emits (agent.mjs and its parts), in the order a turn meets them. A new event is added here; the
 // feed test fails for one the agent emits that is not listed.
 export const FEED_TYPES = [
-  'turn-start', 'sorted', 'route', 'context', 'memory', 'waiting', 'queued', 'busy', 'served', 'profile-route',
+  'turn-start', 'sorted', 'route', 'context', 'memory', 'waiting', 'read-why', 'queued', 'busy', 'served', 'profile-route',
   'reasoning', 'text', 'tool-writing', 'reply-dropped', 'assistant', 'tool-ask', 'auto-check', 'tool-running', 'tool',
   'todos', 'flow-step', 'tries-done', 'steered', 'helper', 'note', 'timing', 'stats', 'compacted', 'jobs-waiting',
   'turn-end', 'settled', 'mode', 'way', 'lean', 'cwd', 'state', 'screen-setup', 'end',

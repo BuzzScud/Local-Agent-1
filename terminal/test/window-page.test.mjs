@@ -816,22 +816,71 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a step that has sen
     const live = await p.js(LIVE);
     expect(live).toEqual(['Writing its next step…', 'sent in one piece when it is done', expect.stringMatching(/^2m 0\ds$/)]);
     expect(await p.js(`document.querySelector('.ch7.live .est7').textContent`)).toContain('about 1.1k tokens so far');
-    // Inside its reading time: reading what is new, with how far and how long left at the chat box.
+    // Inside its reading time: reading, how much and about how long, on the line; how far and how long left at the chat box.
     await p.say(step({ stepStart: Date.now() - 2_000, readSecs: 5, readTok: 5100 }));
-    expect((await p.js(LIVE))[0]).toBe('Reading what is new…');
+    expect((await p.js(LIVE)).slice(0, 2)).toEqual(['Reading…', '5.1k tokens of new text · about 5 s']);
     expect((await p.js(STRIP))[0]).toMatch(/reading 2\.\dk of 5\.1k tokens\s+about [34] s left/);
-    // Past it (and 15 s more not yet): waiting for the model to read what is new.
-    await p.say(step({ stepStart: Date.now() - 12_000, readSecs: 5 }));
-    expect(await p.js(LIVE)).toEqual(['Waiting…', 'for the model to read what is new', expect.any(String)]);
+    // Past it (and 15 s more not yet): still reading, the strip says how long it usually takes; never a bare "Waiting…".
+    await p.say(step({ stepStart: Date.now() - 12_000, readSecs: 5, readTok: 5100 }));
+    expect((await p.js(LIVE)).slice(0, 2)).toEqual(['Reading…', '5.1k tokens of new text · about 5 s']);
+    expect((await p.js(STRIP))[0]).toContain('usually 5 s');
+    expect(await p.js(`document.querySelector('.ch7.live .warn7')`)).toBe(null);
     // Waiting in hearth's line: says so, and why at the chat box; no reading speed known, or a service that streams its
     // calls: as before.
     await p.say(step({ stepStart: Date.now() - 125_000, readSecs: 5, queued: 'Poseidon is busy' }));
     expect((await p.js(LIVE)).slice(0, 2)).toEqual(['Waiting in line…', 'Poseidon is busy']);
     expect((await p.js(STRIP))[0]).toContain('in line · Poseidon is busy');
     await p.say(step({ stepStart: Date.now() - 125_000, readSecs: null }));
-    expect((await p.js(LIVE))[0]).toBe('Waiting…');
+    expect((await p.js(LIVE))[0]).toBe('Reading…');
     await p.say(step({ stepStart: Date.now() - 125_000, readSecs: 5, whole: false }));
-    expect((await p.js(LIVE))[0]).toBe('Waiting…');
+    expect((await p.js(LIVE))[0]).toBe('Reading…');
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
+
+// What it does while nothing has come (16 Dec 2026, the owner: "can we change the ui to include what its actually doing?
+// instead of it looking like its frozen?"): the steps to its first word, why it reads so much, where its time comes from,
+// a beat while the request is open, and past its usual time a warning with Esc and another server, which goes to the app.
+test.skipIf(needs('chrome', findChrome))('in a real browser: a long read says what it reads, why, and offers another server past its usual time', async () => {
+  const p = await openPage();
+  try {
+    const turnStart = Date.now() - 60_000;
+    const step = (more) => ({ ...base, live: { phase: 'working', turnStart, tokens: 30, waiting: true, whole: false, ...more } });
+    const card = `(() => { const c = document.querySelector('.ch7.live .cd7'); return c ? { stages: c.querySelector('.stg7')?.textContent ?? null, est: [...c.querySelectorAll('.est7')].map((e) => e.textContent), warn: c.querySelector('.warn7')?.textContent ?? null, button: c.querySelector('[data-else7]')?.textContent ?? null, beat: Boolean(c.querySelector('.hb7')) } : null; })()`;
+    // The first step of a session, its time from last session's speed, the whole conversation read.
+    await p.say(step({ stepStart: Date.now() - 3_000, readSecs: 13, readTok: 42_000, readSaved: true, readAll: true, wasQueued: true }));
+    expect((await p.js(LIVE)).slice(0, 2)).toEqual(['Reading…', '42.0k tokens of conversation · about 13 s']);
+    let c = await p.js(card);
+    expect(c.stages).toBe('✓ In line›Reading›Writing');
+    expect(c.est).toEqual(['The whole conversation: the first step on this server since it opened.', 'Time from this server’s reading speed last session.']);
+    expect(c.warn).toBe(null);
+    expect(c.beat).toBe(true);
+    // Why it reads again, when the app knows.
+    await p.say(step({ stepStart: Date.now() - 3_000, readSecs: 19, readTok: 61_000, readWhy: 'the tool list changed' }));
+    expect((await p.js(card)).est).toEqual(['It reads more than the new lines: the tool list changed.']);
+    // Past its usual time and 15 s more, on hearth: the warning, Esc, and "Try another server"; pressed, it goes to the app.
+    await p.say(step({ stepStart: Date.now() - 45_000, readSecs: 12, readTok: 42_000, elsewhere: 'hearth' }));
+    c = await p.js(card);
+    expect(c.warn).toMatch(/^⚠ Taking longer than usual: 4\d s, usually about 12 s · Esc stops it · Try another server$/);
+    expect(c.button).toBe('Try another server');
+    await p.js(`document.querySelector('[data-else7]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))`);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(p.got().some((m) => m.from === 'socket' && m.t === 'act' && m.do === 'elsewhere')).toBe(true);
+    // With a profile's backup it says so; with neither, Esc only.
+    await p.say(step({ stepStart: Date.now() - 45_000, readSecs: 12, readTok: 42_000, elsewhere: 'backup' }));
+    expect((await p.js(card)).button).toBe('Send to the backup server');
+    await p.say(step({ stepStart: Date.now() - 45_000, readSecs: 12, readTok: 42_000 }));
+    c = await p.js(card);
+    expect(c.button).toBe(null);
+    expect(c.warn).toContain('Esc stops it');
+    // No speed known at all: says so, and warns after a minute.
+    await p.say(step({ stepStart: Date.now() - 20_000, readSecs: null, readTok: 9_000 }));
+    c = await p.js(card);
+    expect(c.est).toEqual(['No reading speed known for this server yet: it shows after this reply.']);
+    expect(c.warn).toBe(null);
+    expect((await p.js(STRIP))[0]).toContain('reading 9.0k tokens · no usual time yet');
+    await p.say(step({ stepStart: Date.now() - 70_000, readSecs: null, readTok: 9_000 }));
+    expect((await p.js(card)).warn).toMatch(/^⚠ Taking longer than usual: 1m 1\ds · Esc stops it$/);
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 60_000);
