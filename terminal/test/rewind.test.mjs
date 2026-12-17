@@ -274,7 +274,7 @@ test('the picker\'s words: each row, the choices there are, and what they do', (
   ]);
 });
 
-test('a message that moves to another folder ("Work in <project>?") copies that folder before anything in it changes', async () => {
+test('a move to another folder copies that folder before anything in it changes, so /rewind can put the old files back', async () => {
   const { base, cwd, home } = project();
   const other = join(base, 'other');
   mkdirSync(other);

@@ -214,7 +214,7 @@ test('Plan for several asks: no TodoWrite by the third step, and the line asks f
   expect(planned.results.some((x) => x.includes('several asks'))).toBe(false);
 }, 30_000);
 
-test('the folder a request names, from the home folder: offered, and the checks use it when you stay', async () => {
+test('the folder a request names, from the home folder: no offer and no move; the home-folder checks use the start folder (17 Dec 2026)', async () => {
   const { dir, work } = folder();
   expect(foldersNamed(`check '${work}' please`, dir, dir)).toEqual([work]);
   expect(foldersNamed(`and ${work}/${REPORT}`, dir, dir)).toEqual([]); // a path with spaces, unquoted: its first word is no folder
@@ -228,7 +228,8 @@ test('the folder a request names, from the home folder: offered, and the checks 
   // The app's own folder is never offered, however the request names it (17 Dec 2026).
   expect(foldersNamed(`fix the thing in ${dir}`, dir, dir, dir)).toEqual([]);
   expect(foldersNamed(`the box in ${dir}/src`, dir, dir, dir)).toEqual([]);
-  // The agent from the "home folder": the question, and No keeps it there with the folder as turn.workFolder.
+  // The agent from the "home folder" (17 Dec 2026): no "Work in …?" question and no move — it stays in the folder
+  // it was started in, and turn.workFolder is null, so the home-folder checks (look-first, real-files, did-you-mean) use cwd.
   const fake = await startFakeServer([{ text: 'Looked.' }], { delayMs: 0 });
   try {
     const a = new Agent({ url: fake.url, model: remote, cwd: dir, home: dir, system: 'x', memory: false, flows: false, verify: false, mode: 'bypass', confirmPlan: false, thinking: false, way: 'model', hooks: [] });
@@ -236,9 +237,9 @@ test('the folder a request names, from the home folder: offered, and the checks 
     a.ask = async (req) => { asked.push(req.args); return { choice: 'answer', text: req.args.options[0] }; };
     a.projects = [];
     await a.send(`can we check the math in '${work}'?`);
-    expect(asked[0]?.question).toMatch(/^Work in .*forecast export work 3OCT\? Agentic Coder then starts there: commands can only change files there, until \/clear\.$/);
-    expect(a.cwd).toBe(dir);
-    expect(a.turn.workFolder).toBe(work);
+    expect(asked.filter((q) => /^Work in /.test(q.question ?? ''))).toEqual([]); // never asks "Work in …?"
+    expect(a.cwd).toBe(dir); // never moves: it stays where it was started
+    expect(a.turn.workFolder).toBeNull();
   } finally { fake.close(); }
 }, 30_000);
 

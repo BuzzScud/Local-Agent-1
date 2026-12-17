@@ -68,22 +68,25 @@ test('the model asked for the restart itself with the App tool: the end of the t
   expect(r.restarts).toEqual(['new.mjs, test passes']);
 }, 30_000);
 
-test('restarted in the home folder: the app\'s own note goes to the model; a request that names the repo still asks "Work in …?" (14 Oct 2026)', async () => {
-  // The window looked frozen after a restart: the note's words "Agentic Coder" named the app's repo, and the window waited on that question.
+test('restarted in the home folder: the app\'s own note goes to the model; a request that names the repo stays in the home folder (17 Dec 2026: never ask "Work in …?", never move)', async () => {
+  // The window looked frozen after a restart: the note's words "Agentic Coder" named the app's repo.
+  // Now Agentic Coder never asks to move and never moves — it always works in the folder it was started in.
   const { RESTARTED_PROMPT } = await import('../src/agent/self.mjs');
   const home = mkdtempSync(join(tmpdir(), 'self-restart-fakehome-'));
   mkdirSync(join(home, 'Desktop', 'PROJECTS', 'agentic-coder'), { recursive: true });
   writeFileSync(join(home, 'Desktop', 'PROJECTS', 'agentic-coder', 'package.json'), '{}');
   const asked = [];
   const ask = async (req) => { asked.push(String(req.args?.question ?? '')); return { choice: 'no' }; };
-  const fake = await startFakeAnthropic([{ text: 'Back on the new code; the window test passes.' }]);
+  const fake = await startFakeAnthropic([{ text: 'Back on the new code; the window test passes.' }, { text: 'Looked at the tests from here.' }]);
   setEndpoint(fake.url, { key: fake.key, kind: 'claude', model: 'claude-opus-5-5' });
   try {
     const agent = new Agent({ url: fake.url, model, cwd: home, home, system: systemPrompt({ cwd: home, git: 'test' }), thinking: false, ctx: 32768, mode: 'bypass', flows: false, way: 'model', verify: false, ask });
     expect(await agent.send(RESTARTED_PROMPT)).toBe('done');
     expect(asked).toEqual([]);
-    expect(await agent.send('run the Agentic Coder tests')).toBe('declined');
-    expect(asked).toEqual([expect.stringMatching(/^Work in ~\/Desktop\/PROJECTS\/agentic-coder\?/)]);
+    // A request naming the repo no longer asks "Work in …?": it stays in the home folder.
+    expect(await agent.send('run the Agentic Coder tests')).toBe('done');
+    expect(asked.filter((q) => /^Work in /.test(q))).toEqual([]);
+    expect(agent.cwd).toBe(home);
   } finally { dropEndpoint(fake.url); await fake.close(); }
 }, 30_000);
 

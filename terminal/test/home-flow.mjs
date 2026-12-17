@@ -42,23 +42,17 @@ const ok = (label, cond) => results.push([label, Boolean(cond)]);
   ok('general question: no "Work in …?" question', asks.length === 0);
   await fake.close();
 }
-// 2 · A named project from home
+// 2 · A named project from home (17 Dec 2026, the owner's pick): no "Work in …?" question and no move —
+// Agentic Coder always works in the folder it was started in, however the request names another project.
 {
   const fake = await startFakeServer([{ text: 'Raised the strip above the legend. Checked by reading the page.' }]);
   const events = [], asks = [];
   const a = make(fake.url, events, asks);
-  const reason = await a.send('the symbol dropdown is hidden behind the legend in MAIN2026, fix it');
-  const notes = events.filter((e) => e.type === 'note').map((e) => e.text);
-  ok('project: asked once "Work in ~/Desktop/MAIN2026?"', asks.filter((q) => q.startsWith('Work in ~/Desktop/MAIN2026?')).length === 1);
-  ok('project: moved in (cwd + event)', realpathSync(a.cwd) === realpathSync(proj) && events.some((e) => e.type === 'cwd'));
-  ok("project: reads MAIN2026's AGENTS.md and home's", a.messages[0].content.includes('MARKER-PROJECT-RULES') && a.messages[0].content.includes('MARKER-HOME-RULES'));
-  ok('project: the home-folder note is gone', !a.messages[0].content.includes('not a project'));
-  ok('project: sorted as a Layout bug', notes.some((n) => /This looks like a Layout bug/.test(n)));
-  ok('project: skipped the test suite, went step by step', notes.some((n) => /(can't see a Layout bug|no page to open in a browser|no browser to check).*step by step/.test(n)));
-  const chat = fake.requests.filter((r) => r.stream).at(-1);
-  const sent = chat?.messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n') ?? '';
-  ok('project: the Layout steps went with the request to the model', sent.includes('How to fix a Layout bug'));
-  ok('project: but are not stored in the conversation', !a.messages.some((m) => typeof m.content === 'string' && m.content.includes('How to fix a Layout bug')));
+  await a.send('the symbol dropdown is hidden behind the legend in MAIN2026, fix it');
+  ok('project from home: no "Work in …?" question', asks.filter((q) => q.startsWith('Work in')).length === 0);
+  ok('project from home: never moves (cwd stays the home folder)', realpathSync(a.cwd) === realpathSync(home));
+  ok('project from home: no move was announced (no cwd event)', !events.some((e) => e.type === 'cwd'));
+  ok('project from home: stays in the home folder (its note is there)', a.messages[0].content.includes('home folder'));
   await fake.close();
 }
 console.log(JSON.stringify(results));

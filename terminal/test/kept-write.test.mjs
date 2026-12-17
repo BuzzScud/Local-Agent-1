@@ -1,10 +1,10 @@
 // A Write with its content but no path (Gemma, 28 Sep, twice in a row): the
 // content is kept, the error says how to send the call again, and a Write that
 // names only the file writes the kept content. Also: /clear goes back to the
-// folder Agentic Coder was started in, and "Work in <project>?" offers staying first.
+// folder Agentic Coder was started in, and a request naming one project stays there.
 import { test, expect } from 'bun:test';
 import { cpSync, mkdtempSync, readFileSync, existsSync } from 'node:fs';
-import { tmpdir, homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Agent } from '../src/agent/agent.mjs';
 import { parseArgs } from '../src/agent/tools.mjs';
@@ -148,16 +148,17 @@ test('/clear goes back to the folder it was started in, and forgets what was kep
   expect(moved).toEqual([repo, home]);
 });
 
-test('"Work in <project>?" offers staying first, so enter keeps you where you are', async () => {
-  const home = homedir();
-  const repo = join(home, 'Desktop', 'agentic-coder');
-  let asked = null;
-  const agent = new Agent({ url: 'http://127.0.0.1:1', model, cwd: home, system: 'test', flows: false, verify: false, ask: async (req) => { asked = req; return { choice: 'answer', text: req.args.options[0] }; } });
-  agent.projects = [repo];
-  const r = await agent.offerProject('rsync -a ~/Desktop/agentic-coder/ ~/worktrees/copy/', null);
-  expect(asked.args.question).toBe('Work in ~/Desktop/agentic-coder? Agentic Coder then uses its tests and its AGENTS.md, and its commands can only change files there, until /clear.');
-  expect(asked.args.options).toEqual(['No, stay in ~', 'Yes, work in agentic-coder']);
-  // The first choice (what enter picks) keeps it home.
-  expect(r).toBeNull();
-  expect(agent.cwd).toBe(home);
+// 17 Dec 2026, the owner (this chat): never ask "Work in <folder>?" and never move — Agentic Coder always
+// works in the folder it was started in, even when the request names another project.
+test('a request naming a project stays put: no "Work in?" question, no move', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'agentic-kept-home-'));
+  const asked = [];
+  const fake = await startFakeServer([{ text: 'Looked at it from here.' }]);
+  try {
+    const agent = new Agent({ url: fake.url, model, cwd: home, system: 'test', thinking: false, flows: false, verify: false, memory: false, ask: async (req) => { asked.push(String(req.args?.question ?? '')); return { choice: 'answer', text: 'here' }; } });
+    const reason = await agent.send('the chart bug in MAIN2026');
+    expect(reason).toBe('done');
+    expect(agent.cwd).toBe(home); // never moves, however the request names a project
+    expect(asked.some((q) => /^Work in /.test(q))).toBe(false); // and never asks "Work in …?"
+  } finally { await fake.close(); }
 });

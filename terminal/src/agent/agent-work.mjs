@@ -5,14 +5,12 @@ import { nestedRules } from './rule-imports.mjs';
 import { sameStepNote, stepMeaning, stepSaid } from './questions.mjs';
 import { oldSteps, parseArgs } from './tools.mjs';
 import { isReadOnly } from './permissions.mjs';
-import { isHomeFolder } from './prompt.mjs';
 import { pickSkill, readSkills } from './prompt-files.mjs';
 import { mathIndex, sortMath } from './expertise.mjs';
 import { routeByRules } from '../flows/index.mjs';
 import { isFollowUp } from '../flows/words.mjs';
 import { isMemoryRequest } from './memory.mjs';
 import { IMAGE_TOKENS } from './images.mjs';
-import { RESTARTED_PROMPT } from './self.mjs';
 import { SUBAGENTS_TIP } from './agent-notes.mjs';
 import { MCP_TOOL, callHint, isMcpCall, mcpCallInText } from './mcp.mjs';
 import { CALL_MARK, EXPLAIN, LOOK_TOOLS, MAX_CALLS, MCP_BACKS, READ_TIP, ROUND_NOTE, SAME_STEP, asksTheUserDirectly, goingRound, auto, bareCallInText, beforeCall, cutCallNote, kTok, keptPart, keptWriteNote, keyLines, safeArgs, toolCallInText, endsReply, OUTSIDE_RESULTS } from './agent-said.mjs';
@@ -58,12 +56,8 @@ export class WorkPart {
       this.emit('turn-end', { reason, secs: (Date.now() - started) / 1000 });
       return reason;
     };
-    // Started outside a project (the home folder, say): a request that names
-    // one goes into it once you say yes (src/agent/projects.mjs). Not the app's own note after a restart
-    // (14 Oct 2026): its words "Agentic Coder" named the app's repo, so a window restarted in the home
-    // folder stopped on "Work in …/agentic-coder?" with the reply's timer running, and looked frozen.
-    const into = text === RESTARTED_PROMPT ? null : await this.offerProject(text, signal);
-    if (into?.stop) return stopNow(into.stop);
+    // No "Work in <folder>?" offer (the owner's pick, 17 Dec 2026, this chat): Agentic Coder always works in
+    // the folder it was started in — it never asks to move there and never moves on its own.
     // A short line that continues the last turn ("can you add it to my
     // desktop?", "why") is clear with the conversation in view and means
     // little without it: no question first and no focused path, which both
@@ -133,8 +127,9 @@ export class WorkPart {
     this.turn = { changed: false, testedAfterChange: false, created: [], asked: [], diffs: '', looked: [], since: Date.now(), planOk: false,
       // What the follow-through checks keep (4 Oct 2026): walls met, files seen only as an outline, the check runs.
       walls: [], outlined: new Set(), checks: [],
-      // From the home folder, the folder the request names (offerProject): look-first, real-files and did-you-mean use it.
-      workFolder: isHomeFolder(this.cwd, this.home) ? this.namedFolder ?? null : null,
+      // Always the folder Agentic Coder was started in (no "Work in <folder>?" move, 17 Dec 2026): the
+      // home-folder checks (look-first, real-files, did-you-mean) use this.cwd.
+      workFolder: null,
       // The request's words steer which lines of a long file a Read shows first.
       request: request === this.messages[asked] ? own : typeof request?.content === 'string' ? request.content : '',
       requestMsg: request,

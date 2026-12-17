@@ -15,8 +15,6 @@ import { addRule, baseCss, fillBase, hasStylesOf, markOffered, offeredBefore, pr
 import { pagePictures } from '../flows/page-pictures.mjs';
 import { findChrome, layoutCheck, layoutNote, needsServer, pagesToCheck } from '../flows/layoutcheck.mjs';
 import { quoteProblems, styleProblems } from '../flows/page-truth.mjs';
-import { findProjects, foldersNamed, projectsNamed } from './projects.mjs';
-import { findRepo } from '../shared/repo.mjs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { wantsDesktop } from '../flows/words.mjs';
@@ -31,49 +29,6 @@ const POLISH_ROUNDS = 2;
 export const BRIEF_MAX_MS = () => Math.max(1000, Number(process.env.AGENTIC_DESIGN_BRIEF_MS) || 25_000);
 
 export class PagesPart {
-  // Outside a project, a request naming one ("the chart bug in MAIN2026") asks
-  // once whether to work there. Each project is offered once a session.
-  async offerProject(text, signal) {
-    const home = this.home ?? homedir();
-    this.namedFolder = null;
-    // Only from the home folder or its Desktop, Documents and Downloads.
-    if (!isHomeFolder(this.cwd, home)) return null;
-    this.projects ??= findProjects(home);
-    this.offered ??= new Set();
-    const projects = projectsNamed(text, this.projects, this.cwd);
-    // A folder the request names by its path, a code project or not (4 Oct 2026, the owner's pick: ask
-    // "Work in that folder?"; either way the checks the home folder turns off work for it: turn.workFolder).
-    // The app's own folder is never offered: it is where Agentic Coder itself lives (17 Dec 2026, a
-    // screenshot of the "Work in …?" box named that folder, and a start that dropped the screenshot asked to move there).
-    const named = projects.length ? projects : foldersNamed(text, this.cwd, home, findRepo());
-    this.namedFolder = named.length === 1 ? named[0] : null;
-    const found = named.filter((d) => !this.offered.has(d));
-    if (!found.length || found.length > 4) return null;
-    for (const d of found) this.offered.add(d);
-    const tilde = (p) => (p === home ? '~' : p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p);
-    const one = found.length === 1;
-    const code = found.some((d) => this.projects.includes(d));
-    const question = `${one ? `Work in ${tilde(found[0])}?` : `Work in which ${code ? 'project' : 'folder'}?`} ${code ? 'Agentic Coder then uses its tests and its AGENTS.md, and its' : 'Agentic Coder then starts there:'} commands can only change files there, until /clear.`;
-    // Staying is the first choice, so enter keeps you where you started: a
-    // pasted command that named the app's own repo once moved it there, and the
-    // next request's page could not reach the Desktop (28 Sep).
-    const options = [`No, stay in ${tilde(this.cwd)}`, ...found.map((d) => (one ? `Yes, work in ${basename(d)}` : tilde(d)))];
-    const id = `project_${Date.now()}`;
-    this.emit('tool-ask', { id, name: 'Ask', label: 'Ask', arg: question });
-    const answer = await this.ask({ id, name: 'Ask', args: { question, options }, prepared: {}, label: 'Ask', arg: question });
-    if (signal?.aborted) return { stop: 'interrupted' };
-    const said = (answer.text ?? answer.feedback ?? '').trim();
-    if (answer.choice === 'no' && !said) return { stop: 'declined' };
-    this.emit('tool', { id, name: 'Ask', label: 'Ask', arg: question, view: { kind: 'answer', question, text: said } });
-    const pick = one ? (/^(yes|y|ok|okay|sure|yep|go)\b/i.test(said) ? found[0] : null) : found.find((d) => said === tilde(d) || said === d);
-    if (!pick) return null;
-    this.moveTo(pick);
-    // /rewind copies the new folder before anything in it changes.
-    try { await this.rewind?.whenMoved(); } catch {}
-    this.emit('note', { text: `Working in ${tilde(pick)} now: its tests and AGENTS.md, and commands can only change files there.`, tone: 'dim' });
-    return { moved: pick };
-  }
-
   // The design studio's build of a page this turn changed: the text for the
   // model, or null (studio off, not a studio turn and never built, or a plain-CSS
   // page). A stock colour it used is said in the same reply.

@@ -98,28 +98,30 @@ test('without a yes (coding -p with no --yes), a general helper’s change is re
   expect(r.events.find((e) => e.type === 'tool' && e.name === 'Agent').view.reason).toBe('you said no');
 });
 
-test('from the home folder, a helper sent to a project moves there ("Work in …?" yes) and works, with /rewind on (7 Oct 2026: it stopped on "this.rewind?.moved is not a function")', async () => {
+test('from the home folder, a helper works in the folder Agentic Coder was started in (17 Dec 2026: never ask "Work in …?", never move)', async () => {
+  // The old behavior asked "Work in ~/shop?" and moved there. Now Agentic Coder always works in the folder it
+  // was started in: no question, no move. A helper changes files by the path it is given, so it works here too.
   const home = mkdtempSync(join(tmpdir(), 'agentic-agents-fakehome-'));
   const cwd = join(home, 'shop');
   mkdirSync(cwd);
   writeFileSync(join(cwd, 'a.mjs'), 'export const a = 1;\n');
   const fake = await startFakeServer([
     { tool: { name: 'Agent', args: { description: 'change a', prompt: `In ${cwd} change a = 1 to a = 2 in a.mjs.`, kind: 'general' } } },
-    { tool: { name: 'Read', args: { path: 'a.mjs' } } },
-    { tool: { name: 'Edit', args: { path: 'a.mjs', old_text: 'export const a = 1;', new_text: 'export const a = 2;' } } },
+    { tool: { name: 'Read', args: { path: `${cwd}/a.mjs` } } },
+    { tool: { name: 'Edit', args: { path: `${cwd}/a.mjs`, old_text: 'export const a = 1;', new_text: 'export const a = 2;' } } },
     { text: 'Changed a.mjs: a = 2.' },
     { text: 'Done: a is 2 now.' },
   ]);
   const rewind = new Rewind({ home: mkdtempSync(join(tmpdir(), 'agentic-agents-rewind-')), session: 's1' });
   const asked = [];
-  // The home folder is a folder of the test's own (Bun's homedir() keeps the real one), given to the Agent, and from it to its helper.
-  const ask = async (req) => { const q = String(req.args?.question ?? ''); asked.push(q); return /^Work in /.test(q) ? { choice: 'yes', text: 'yes' } : { choice: 'yes' }; };
+  const ask = async (req) => { const q = String(req.args?.question ?? ''); asked.push(q); return { choice: 'yes' }; };
   const agent = new Agent({ url: fake.url, model, cwd: home, home, system: systemPrompt({ cwd: home, git: 'test', tests: null }), thinking: false, mode: 'edits', flows: false, verify: false, confirmPlan: false, checkIns: false, way: 'model', rewind, ask });
   const events = [];
   agent.on('tool', (ev) => events.push(ev));
   try {
     const reason = await agent.send('make a 2, with a helper');
-    expect(asked.some((q) => q.startsWith('Work in ~/shop?'))).toBe(true);
+    expect(asked.filter((q) => /^Work in /.test(q))).toEqual([]); // never asks "Work in …?"
+    expect(agent.cwd).toBe(home); // never moves: it stays where it was started
     const step = events.find((e) => e.name === 'Agent');
     expect(step.view.content).not.toContain('It stopped');
     expect(readFileSync(join(cwd, 'a.mjs'), 'utf8')).toBe('export const a = 2;\n');
