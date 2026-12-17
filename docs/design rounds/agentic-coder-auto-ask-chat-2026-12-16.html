@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Coder — the auto-ask, chat style</title>
+<style>/* base: DESIGN/bank/base.css (filled in by Agentic Coder after every save: write your own styles after it, never inside) */ :root { color-scheme: light dark; --paper: #f7f6f2; --surface: #ffffff; --soft: #efede7; --ink: #1c1b18; --muted: #6b675e; --line: #e3dfd5; --accent: #1f66bd; --accent-ink: #ffffff; --accent-soft: #e3edf9; --good: #2f7a4a; --good-soft: #e3f1e7; --wait: #8d570a; --wait-soft: #f8ecd6; --bad: #b8352b; --bad-soft: #f8e1de; --on-bad: #ffffff; --radius: 12px; --radius-sm: 8px; --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --mono: ui-monospace, "SF Mono", Menlo, monospace; } @media (prefers-color-scheme: dark) { :root { --paper: #15161a; --surface: #1d1f24; --soft: #24262c; --ink: #ecebe6; --muted: #a4a19a; --line: #34363e; --accent: #6aa5ec; --accent-ink: #0e1726; --accent-soft: #1d2a3d; --good: #7fcf9a; --good-soft: #1e3326; --wait: #e6b45c; --wait-soft: #3a2f1a; --bad: #ef8a80; --bad-soft: #3d2220; --on-bad: #2a0f0c; } } * { box-sizing: border-box; } [hidden] { display: none !important; } html, body { margin: 0; } body { background: var(--paper); color: var(--ink); font: 400 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; } h1, h2, h3, h4 { margin: 0; font-weight: 650; letter-spacing: -0.01em; } h1 { font-size: 28px; line-height: 1.2; } h2 { font-size: 20px; line-height: 1.3; } h3 { font-size: 17px; line-height: 1.35; } h4 { font-size: 15px; } p { margin: 0; } a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; } img, svg { max-width: 100%; } .muted { color: var(--muted); } .small { font-size: 13px; } .tiny { font-size: 12px; } .num { font-variant-numeric: tabular-nums; } .mono { font-family: var(--mono); font-size: 13px; } .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; } .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px; } .narrow { max-width: 760px; } .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; min-width: 0; } .stack { display: flex; flex-direction: column; gap: 16px; } .stack.tight { gap: 8px; } .row { display: flex; align-items: center; gap: 12px; min-width: 0; } .row.wrapping { flex-wrap: wrap; } .between { justify-content: space-between; } .grid { display: grid; gap: 16px; } .grow { flex: 1; min-width: 0; } .divider { height: 1px; background: var(--line); } .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px var(--font); cursor: pointer; text-decoration: none; white-space: nowrap; } .btn:hover { text-decoration: none; border-color: var(--muted); } .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } .btn.quiet { background: transparent; border-color: transparent; color: var(--muted); } .btn.small { height: 32px; padding: 0 12px; font-size: 13px; } .btn:disabled { background: var(--soft); border-color: var(--line); color: var(--muted); cursor: not-allowed; } .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .tag { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font: 600 12px var(--font); background: var(--soft); color: var(--muted); white-space: nowrap; } .tag.good { background: var(--good-soft); color: var(--good); } .tag.wait { background: var(--wait-soft); color: var(--wait); } .tag.bad { background: var(--bad-soft); color: var(--bad); } .tag.accent { background: var(--accent-soft); color: var(--accent); } .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; } table { width: 100%; border-collapse: collapse; } th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; } th { font-size: 12px; font-weight: 600; color: var(--muted); } tbody tr:last-child td { border-bottom: 0; } th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; } .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .field label { font-size: 13px; font-weight: 600; } .field .hint { font-size: 12px; color: var(--muted); } input, select, textarea { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: 15px var(--font); } textarea { height: auto; min-height: 96px; padding: 10px 12px; resize: vertical; } .check { display: flex; align-items: center; gap: 10px; font-size: 15px; } .check input { width: 18px; height: 18px; accent-color: var(--accent); } .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); } .seg button { border: 0; background: transparent; color: var(--muted); font: 600 13px var(--font); height: 30px; padding: 0 14px; border-radius: 7px; cursor: pointer; } .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); } .bar { height: 8px; border-radius: 999px; background: var(--soft); overflow: hidden; } .bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); } .avatar { width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent-soft); color: var(--accent); font: 650 13px var(--font); flex-shrink: 0; } .btn.danger { background: var(--bad); border-color: var(--bad); color: var(--on-bad); } .btn.danger.quiet { background: transparent; border-color: var(--bad); color: var(--bad); } .err { font-size: 12px; color: var(--bad); } .err:empty { display: none; } [aria-invalid="true"] { border-color: var(--bad); } .toast { position: fixed; left: 50%; bottom: 24px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: var(--radius-sm); background: var(--ink); color: var(--paper); font: 600 14px var(--font); opacity: 0; transform: translate(-50%, 8px); pointer-events: none; transition: opacity 0.15s, transform 0.15s; } .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; } .toast button { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; } dialog { width: min(440px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); } dialog::backdrop { background: rgba(20, 20, 18, 0.4); } dialog form { display: flex; flex-direction: column; gap: 14px; } dialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; } th button.sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; } th button.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } th[aria-sort="ascending"] button.sort::after { content: "↑"; } th[aria-sort="descending"] button.sort::after { content: "↓"; } .none { padding: 32px 16px; text-align: center; color: var(--muted); } @media (prefers-reduced-motion: reduce) { .toast { transition: none; } } @media (max-width: 720px) { .wrap { padding: 20px 16px; } h1 { font-size: 24px; } } /* end base */</style>
+<style id="studio-css">/* built by Agentic Coder from the Tailwind classes: rebuilt after every change, so change the classes, never this line *//*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */@layer properties; @layer theme, base, components, utilities; @layer theme { :root, :host { --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; --spacing: 0.25rem; --font-weight-semibold: 600; --leading-tight: 1.25; --leading-relaxed: 1.625; --radius-md: 0.375rem; --radius-lg: 0.5rem; --radius-xl: 0.75rem; --radius-2xl: 1rem; --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); --default-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --default-mono-font-family: var(--font-mono); } } @layer base { *, ::after, ::before, ::backdrop, ::file-selector-button { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; } html, :host { line-height: 1.5; -webkit-text-size-adjust: 100%; tab-size: 4; font-family: var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"); font-feature-settings: var(--default-font-feature-settings, normal); font-variation-settings: var(--default-font-variation-settings, normal); -webkit-tap-highlight-color: transparent; } hr { height: 0; color: inherit; border-top-width: 1px; } abbr:where([title]) { -webkit-text-decoration: underline dotted; text-decoration: underline dotted; } h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; } a { color: inherit; -webkit-text-decoration: inherit; text-decoration: inherit; } b, strong { font-weight: bolder; } code, kbd, samp, pre { font-family: var(--default-mono-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace); font-feature-settings: var(--default-mono-font-feature-settings, normal); font-variation-settings: var(--default-mono-font-variation-settings, normal); font-size: 1em; } small { font-size: 80%; } sub, sup { font-size: 75%; line-height: 0; position: relative; vertical-align: baseline; } sub { bottom: -0.25em; } sup { top: -0.5em; } table { text-indent: 0; border-color: inherit; border-collapse: collapse; } :-moz-focusring:where(:not(iframe)) { outline: auto; } progress { vertical-align: baseline; } summary { display: list-item; } ol, ul, menu { list-style: none; } img, svg, video, canvas, audio, iframe, embed, object { display: block; vertical-align: middle; } img, video { max-width: 100%; height: auto; } button, input, select, optgroup, textarea, ::file-selector-button { font: inherit; font-feature-settings: inherit; font-variation-settings: inherit; letter-spacing: inherit; color: inherit; border-radius: 0; background-color: transparent; opacity: 1; } :where(select:is([multiple], [size])) optgroup { font-weight: bolder; } :where(select:is([multiple], [size])) optgroup option { padding-inline-start: 20px; } ::file-selector-button { margin-inline-end: 4px; } ::placeholder { opacity: 1; } @supports (not (-webkit-appearance: -apple-pay-button)) or (contain-intrinsic-size: 1px) { ::placeholder { color: currentcolor; @supports (color: color-mix(in lab, red, red)) { color: color-mix(in oklab, currentcolor 50%, transparent); } } } textarea { resize: vertical; } ::-webkit-search-decoration { -webkit-appearance: none; } ::-webkit-date-and-time-value { min-height: 1lh; text-align: inherit; } ::-webkit-datetime-edit { display: inline-flex; } ::-webkit-datetime-edit-fields-wrapper { padding: 0; } ::-webkit-datetime-edit, ::-webkit-datetime-edit-year-field, ::-webkit-datetime-edit-month-field, ::-webkit-datetime-edit-day-field, ::-webkit-datetime-edit-hour-field, ::-webkit-datetime-edit-minute-field, ::-webkit-datetime-edit-second-field, ::-webkit-datetime-edit-millisecond-field, ::-webkit-datetime-edit-meridiem-field { padding-block: 0; } ::-webkit-calendar-picker-indicator { line-height: 1; } :-moz-ui-invalid { box-shadow: none; } button, input:where([type="button"], [type="reset"], [type="submit"]), ::file-selector-button { appearance: button; } ::-webkit-inner-spin-button, ::-webkit-outer-spin-button { height: auto; } [hidden]:where(:not([hidden="until-found"])) { display: none !important; } } @layer utilities { .sticky { position: sticky; } .top-0 { top: 0px; } .bottom-0 { bottom: 0px; } .z-10 { z-index: 10; } .mx-auto { margin-inline: auto; } .mt-3 { margin-top: calc(var(--spacing) * 3); } .mr-2 { margin-right: calc(var(--spacing) * 2); } .mb-0\.5 { margin-bottom: calc(var(--spacing) * 0.5); } .mb-1 { margin-bottom: var(--spacing); } .mb-2 { margin-bottom: calc(var(--spacing) * 2); } .mb-3 { margin-bottom: calc(var(--spacing) * 3); } .block { display: block; } .flex { display: flex; } .grid { display: grid; } .hidden { display: none; } .h-1\.5 { height: calc(var(--spacing) * 1.5); } .h-8 { height: calc(var(--spacing) * 8); } .h-10 { height: calc(var(--spacing) * 10); } .h-14 { height: calc(var(--spacing) * 14); } .max-h-\[140px\] { max-height: 140px; } .min-h-\[40px\] { min-height: 40px; } .min-h-screen { min-height: 100vh; } .w-1\.5 { width: calc(var(--spacing) * 1.5); } .w-8 { width: calc(var(--spacing) * 8); } .w-full { width: 100%; } .max-w-\[85\%\] { max-width: 85%; } .max-w-\[760px\] { max-width: 760px; } .min-w-0 { min-width: 0px; } .shrink-0 { flex-shrink: 0; } .grow { flex-grow: 1; } .cursor-pointer { cursor: pointer; } .resize-none { resize: none; } .flex-col { flex-direction: column; } .flex-wrap { flex-wrap: wrap; } .place-items-center { place-items: center; } .items-baseline { align-items: baseline; } .items-center { align-items: center; } .items-end { align-items: flex-end; } .items-start { align-items: flex-start; } .justify-end { justify-content: flex-end; } .gap-1\.5 { gap: calc(var(--spacing) * 1.5); } .gap-2 { gap: calc(var(--spacing) * 2); } .gap-2\.5 { gap: calc(var(--spacing) * 2.5); } .gap-3 { gap: calc(var(--spacing) * 3); } :where(.space-y-4 > :not(:last-child)) { --tw-space-y-reverse: 0; margin-block-start: calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse)); margin-block-end: calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse))); } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rounded-2xl { border-radius: var(--radius-2xl); } .rounded-full { border-radius: calc(infinity * 1px); } .rounded-lg { border-radius: var(--radius-lg); } .rounded-xl { border-radius: var(--radius-xl); } .rounded-tl-md { border-top-left-radius: var(--radius-md); } .rounded-tr-md { border-top-right-radius: var(--radius-md); } .border { border-style: var(--tw-border-style); border-width: 1px; } .border-t { border-top-style: var(--tw-border-style); border-top-width: 1px; } .border-b { border-bottom-style: var(--tw-border-style); border-bottom-width: 1px; } .border-line { border-color: var(--line); } .bg-accent { background-color: var(--accent); } .bg-accent-soft { background-color: var(--accent-soft); } .bg-muted { background-color: var(--muted); } .bg-paper { background-color: var(--paper); } .bg-subtle { background-color: var(--subtle); } .bg-surface { background-color: var(--surface); } .px-3 { padding-inline: calc(var(--spacing) * 3); } .px-4 { padding-inline: calc(var(--spacing) * 4); } .py-2 { padding-block: calc(var(--spacing) * 2); } .py-2\.5 { padding-block: calc(var(--spacing) * 2.5); } .py-3 { padding-block: calc(var(--spacing) * 3); } .py-3\.5 { padding-block: calc(var(--spacing) * 3.5); } .py-6 { padding-block: calc(var(--spacing) * 6); } .pt-2 { padding-top: calc(var(--spacing) * 2); } .pt-3 { padding-top: calc(var(--spacing) * 3); } .pb-2 { padding-bottom: calc(var(--spacing) * 2); } .text-left { text-align: left; } .text-right { text-align: right; } .font-mono { font-family: var(--font-mono); } .font-sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; } .text-\[12px\] { font-size: 12px; } .text-\[13px\] { font-size: 13px; } .text-\[14px\] { font-size: 14px; } .text-\[15px\] { font-size: 15px; } .leading-relaxed { --tw-leading: var(--leading-relaxed); line-height: var(--leading-relaxed); } .leading-tight { --tw-leading: var(--leading-tight); line-height: var(--leading-tight); } .font-semibold { --tw-font-weight: var(--font-weight-semibold); font-weight: var(--font-weight-semibold); } .break-words { overflow-wrap: break-word; } .whitespace-pre-wrap { white-space: pre-wrap; } .text-accent { color: var(--accent); } .text-accent-ink { color: var(--accent-ink); } .text-ink { color: var(--ink); } .text-muted { color: var(--muted); } .antialiased { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; } .ease-in-out { --tw-ease: var(--ease-in-out); transition-timing-function: var(--ease-in-out); } .select-none { -webkit-user-select: none; user-select: none; } .disabled\:cursor-not-allowed:disabled { cursor: not-allowed; } .disabled\:opacity-50:disabled { opacity: 50%; } @media (width >= 40rem) { .sm\:hidden { display: none; } .sm\:inline-flex { display: inline-flex; } .sm\:px-4 { padding-inline: calc(var(--spacing) * 4); } } } :root { color-scheme: light dark; --paper: #f7f6f2; --surface: #ffffff; --subtle: #f1efe9; --ink: #1c1b18; --muted: #6b675e; --line: #e3dfd5; --accent: #1f66bd; --accent-ink: #ffffff; --accent-soft: #e3eefb; --good: #1f7a3d; --good-soft: #e3f2e7; --wait: #8a5a00; --wait-soft: #fbefd5; --bad: #b42318; --bad-soft: #fbe4e1; } @media (prefers-color-scheme: dark) { :root { --paper: #15161a; --surface: #1d1f24; --subtle: #24262c; --ink: #ecebe6; --muted: #a4a19a; --line: #34363e; --accent: #6aa5ec; --accent-ink: #0e1726; --accent-soft: #1f3350; --good: #6fcf8f; --good-soft: #173523; --wait: #e8b04a; --wait-soft: #3a2c10; --bad: #f28b82; --bad-soft: #3d1a18; } } @property --tw-space-y-reverse { syntax: "*"; inherits: false; initial-value: 0; } @property --tw-border-style { syntax: "*"; inherits: false; initial-value: solid; } @property --tw-leading { syntax: "*"; inherits: false; } @property --tw-font-weight { syntax: "*"; inherits: false; } @property --tw-ease { syntax: "*"; inherits: false; } @layer properties { @supports ((-webkit-hyphens: none) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) { *, ::before, ::after, ::backdrop { --tw-space-y-reverse: 0; --tw-border-style: solid; --tw-leading: initial; --tw-font-weight: initial; --tw-ease: initial; } } }</style>
+</head>
+<body class="min-h-screen bg-paper text-ink font-sans antialiased flex flex-col">
+
+<!-- Top bar: who you are talking to, and the two mode pills -->
+<header class="sticky top-0 z-10 bg-paper border-b border-line">
+  <div class="max-w-[760px] mx-auto w-full px-3 sm:px-4 h-14 flex items-center gap-3">
+    <span class="w-8 h-8 rounded-full bg-accent-soft text-accent grid place-items-center font-semibold text-[13px] shrink-0">AC</span>
+    <div class="min-w-0 grow">
+      <p class="text-[15px] font-semibold leading-tight truncate">Agentic Coder</p>
+      <p class="text-[12px] text-muted leading-tight truncate">hearth 4.0 on Poseidon-seats</p>
+    </div>
+    <span class="tag accent hidden sm:inline-flex">auto mode</span>
+    <span class="tag hidden sm:inline-flex">sub agents off</span>
+  </div>
+</header>
+
+<!-- The thread -->
+<main id="thread" class="grow w-full max-w-[760px] mx-auto px-3 sm:px-4 py-6 space-y-4" aria-live="polite">
+
+  <!-- The agent's step: the command it wants to run -->
+  <div class="flex items-start gap-2.5">
+    <span class="w-8 h-8 rounded-full bg-accent-soft text-accent grid place-items-center font-semibold text-[13px] shrink-0">AC</span>
+    <div class="flex flex-col gap-1.5 min-w-0 max-w-[85%]">
+      <span class="text-[12px] text-muted">Agentic Coder · 8:17 PM</span>
+      <div class="bg-surface border border-line rounded-2xl rounded-tl-md px-4 py-3 text-[14px]">
+        <p class="mb-2">I want to see what is in the memory export, biggest files first:</p>
+        <div class="bg-subtle border border-line rounded-lg px-3 py-2.5 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap"><span class="text-muted select-none">$ </span>cd ~/Desktop/claude-memory-export-2026-12-16 &amp;&amp; for f in *.md; do echo "$f"; done | sort -rn | head -30 &amp;&amp; echo === &amp;&amp; ls ~/Desktop/*.html 2&gt;/dev/null | head &amp;&amp; find . -type f -exec cat {} + | wc -c</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- The ask, as a chat card with answer buttons -->
+  <div class="flex items-start gap-2.5" id="ask-row">
+    <span class="w-8 h-8 rounded-full bg-accent-soft text-accent grid place-items-center font-semibold text-[13px] shrink-0">AC</span>
+    <div class="flex flex-col gap-1.5 min-w-0 max-w-[85%] w-full" id="ask-card">
+      <span class="text-[12px] text-muted">Agentic Coder · 8:17 PM</span>
+      <div class="bg-surface border border-line rounded-2xl rounded-tl-md px-4 py-3.5 text-[14px]">
+        <p class="font-semibold mb-1">Can I run this?</p>
+        <p class="text-muted mb-3">The command executes a complex data analysis pipeline (sorting, counting, finding HTML files, calculating total file sizes) that is not explicitly requested and involves reading every file in the folder.</p>
+        <div class="flex flex-col gap-1.5" id="choices" role="listbox" aria-label="Answer the question">
+          <button class="choice text-left px-3 py-2 rounded-lg border border-line bg-surface text-[14px] cursor-pointer" data-i="0"><span class="text-muted font-mono text-[12px] mr-2">1</span>Yes</button>
+          <button class="choice text-left px-3 py-2 rounded-lg border border-line bg-surface text-[14px] cursor-pointer" data-i="1"><span class="text-muted font-mono text-[12px] mr-2">2</span>Yes, and don't ask again for <span class="font-mono text-[13px]">for f in *.md</span> this session</button>
+          <button class="choice text-left px-3 py-2 rounded-lg border border-line bg-surface text-[14px] cursor-pointer" data-i="2"><span class="text-muted font-mono text-[12px] mr-2">3</span>Yes, and always allow <span class="font-mono text-[13px]">for f in *.md</span> in this folder</button>
+          <button class="choice text-left px-3 py-2 rounded-lg border border-line bg-surface text-[14px] cursor-pointer" data-i="3"><span class="text-muted font-mono text-[12px] mr-2">4</span>No, and tell Agentic Coder what to do differently</button>
+        </div>
+        <p class="text-[12px] text-muted mt-3">↑↓ to choose · enter to answer · esc to say no</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Typing indicator, hidden until something is coming -->
+  <div class="flex items-start gap-2.5" id="typing-row" hidden>
+    <span class="w-8 h-8 rounded-full bg-accent-soft text-accent grid place-items-center font-semibold text-[13px] shrink-0">AC</span>
+    <div class="bg-surface border border-line rounded-2xl rounded-tl-md px-4 py-3 flex items-center gap-1.5" aria-label="Agentic Coder is typing">
+      <i class="tdot w-1.5 h-1.5 rounded-full bg-muted"></i>
+      <i class="tdot w-1.5 h-1.5 rounded-full bg-muted"></i>
+      <i class="tdot w-1.5 h-1.5 rounded-full bg-muted"></i>
+    </div>
+  </div>
+</main>
+
+<!-- The box, and the status line under it -->
+<footer class="sticky bottom-0 bg-paper border-t border-line">
+  <div class="max-w-[760px] mx-auto w-full px-3 sm:px-4 pt-3 pb-2">
+    <form id="send" class="flex items-end gap-2">
+      <textarea id="text" rows="1" placeholder="Tell Agentic Coder what to do" aria-label="Message"
+        class="grow min-h-[40px] max-h-[140px] resize-none rounded-xl border border-line bg-surface text-ink text-[15px] px-3 py-2 leading-relaxed"></textarea>
+      <button id="go" type="submit" disabled
+        class="h-10 px-4 rounded-lg bg-accent text-accent-ink font-semibold text-[14px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0">Send</button>
+    </form>
+    <div class="flex items-center gap-2 flex-wrap pt-2 text-[12px] text-muted">
+      <span class="tag accent sm:hidden">auto mode</span>
+      <span class="tag sm:hidden">sub agents off</span>
+      <span class="font-mono">~/Desktop</span>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .tdot { animation: tblink 1.2s infinite ease-in-out; }
+  .tdot:nth-child(2) { animation-delay: 0.2s; }
+  .tdot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes tblink { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .tdot { animation: none; } }
+  .choice:hover, .choice.on { border-color: var(--accent); background: var(--accent-soft); }
+  .choice.on { outline: none; }
+</style>
+
+<script>
+// The ask works like the terminal's: arrows choose, Enter answers, Esc says no.
+// An answer becomes your message on the right; the agent then acknowledges it here.
+const thread = document.getElementById('thread');
+const askCard = document.getElementById('ask-card');
+const typingRow = document.getElementById('typing-row');
+const text = document.getElementById('text');
+const go = document.getElementById('go');
+const choices = [...document.querySelectorAll('.choice')];
+let at = 0, answered = false;
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const now = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+
+function paint() {
+  choices.forEach((b, i) => b.classList.toggle('on', i === at));
+  choices[at].focus({ preventScroll: true });
+}
+function mark(sel) { choices.forEach((b, i) => b.classList.toggle('on', i === sel)); }
+function say(who, html) {
+  const row = document.createElement('div');
+  row.className = 'flex items-start gap-2.5' + (who === 'me' ? ' justify-end' : '');
+  const time = `<span class="text-[12px] text-muted block text-right mb-0.5">${now()}</span>`;
+  if (who === 'me') {
+    row.innerHTML = `<div class="min-w-0 max-w-[85%]">${time}<div class="bg-accent text-accent-ink rounded-2xl rounded-tr-md px-4 py-2.5 text-[14px] whitespace-pre-wrap break-words">${esc(html)}</div></div>`;
+  } else {
+    row.innerHTML = `<span class="w-8 h-8 rounded-full bg-accent-soft text-accent grid place-items-center font-semibold text-[13px] shrink-0">AC</span><div class="min-w-0 max-w-[85%]"><div class="flex items-baseline gap-1.5 mb-0.5"><span class="text-[12px] font-semibold">Agentic Coder</span><span class="text-[12px] text-muted">${now()}</span></div><div class="bg-surface border border-line rounded-2xl rounded-tl-md px-4 py-3 text-[14px]">${html}</div></div>`;
+  }
+  thread.insertBefore(row, typingRow);
+  typingRow.scrollIntoView({ block: 'nearest' });
+  return row;
+}
+function typing(on) { typingRow.hidden = !on; if (on) typingRow.scrollIntoView({ block: 'nearest' }); }
+function answer(i) {
+  if (answered) return;
+  answered = true;
+  const words = [
+    'Yes',
+    "Yes, and don't ask again for for f in *.md this session",
+    'Yes, and always allow for f in *.md in this folder',
+    'No, and tell Agentic Coder what to do differently',
+  ];
+  askCard.remove();
+  say('me', words[i]);
+  const note = i === 3
+    ? 'Understood. Tell me what you would like instead and I will do that.'
+    : i === 1 ? 'Running it. I will stay quiet about this command for the rest of the session.'
+    : i === 2 ? 'Running it. I will not ask about this command in this folder again.'
+    : 'Running it.';
+  typing(true);
+  setTimeout(() => { typing(false); say('them', note); }, 1200);
+}
+choices.forEach((b, i) => {
+  b.addEventListener('click', () => { at = i; answer(i); });
+  b.addEventListener('mouseenter', () => { if (!answered) mark(i); });
+});
+document.addEventListener('keydown', (e) => {
+  if (answered) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); at = (at + 1) % choices.length; paint(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); at = (at + choices.length - 1) % choices.length; paint(); }
+  else if (e.key === 'Enter') { e.preventDefault(); answer(at); }
+  else if (e.key === 'Escape') { e.preventDefault(); answer(3); }
+});
+
+// The box: Enter sends, Shift+Enter is a new line, Send stays off while it is empty.
+function grow() { text.style.height = '40px'; text.style.height = Math.min(140, text.scrollHeight + 2) + 'px'; go.disabled = !text.value.trim(); }
+text.addEventListener('input', grow);
+text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('send').requestSubmit(); } });
+document.getElementById('send').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = text.value.trim(); if (!v) return;
+  say('me', v);
+  text.value = ''; grow();
+  typing(true);
+  setTimeout(() => { typing(false); say('them', 'Got it — I will pick that up.'); }, 1400);
+});
+paint(); grow();
+</script>
+</body>
+</html>

@@ -409,18 +409,22 @@ button { font: inherit; color: inherit; }
 .kpop .ft { line-height: 1.45; }
 .kpop .kt { padding: 8px 10px; color: var(--dim); font: 12.5px var(--sans); }
 /* a question: a card in the prompt's place */
-.perm { border: 1px solid var(--accent-line); border-radius: 12px; background: #1b1d22; padding: 14px 16px; margin: 8px 0 10px; }
-/* A question waits on you (5 Dec 2026, the owner's pick "1 · Tabs on top"): amber, so it can't sit unseen (one waited 9 h 12 min). */
-.perm.ask, .perm.needs { border-color: var(--warn); background: linear-gradient(0deg, rgba(255,175,95,.07), rgba(255,175,95,.07)), #1b1d22; }
-.perm.ask > .h, .perm.needs > .h { color: var(--warn); }
+.perm { border: 1px solid var(--hair2); border-radius: 12px; background: #1b1d22; padding: 14px 16px; margin: 8px 0 10px; }
+/* The ask as a chat message (16 Dec 2026, the owner's screenshot of the ask: "it looks very out of place"): the agent's
+   avatar and name over the question, the command in its own block, the answers as button rows. The amber that said a
+   question waits (5 Dec 2026, one waited 9 h 12 min) moves into the pill; the tab's dot still flashes while it waits. */
+.perm .who { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.perm .who .av { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); font: 600 11px var(--sans); display: grid; place-items: center; flex: none; }
+.perm .who .nm { font: 600 13px var(--sans); color: var(--text); }
+.perm .who .pill { margin-left: auto; font: 600 11.5px var(--sans); color: var(--warn); background: rgba(255,175,95,.12); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 .perm .h .wt { color: var(--faint); font-weight: 400; }
-.perm .h { font: 600 13px var(--sans); color: var(--text); margin-bottom: 8px; }
-.perm .what { font: 13px var(--mono); white-space: pre-wrap; word-break: break-word; margin-bottom: 8px; color: var(--text); }
+.perm .h { font: 600 13px var(--sans); color: var(--dim); margin-bottom: 8px; }
+.perm .what { font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; margin-bottom: 10px; color: var(--text); background: var(--win); border: 1px solid var(--hair); border-radius: 8px; padding: 8px 10px; }
 .perm .q { font: 14px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; margin-bottom: 10px; color: var(--text); }
 .perm .diff { font: 12px/1.45 var(--mono); background: var(--win); border: 1px solid var(--hair); border-radius: 8px; padding: 6px 0; max-height: 34vh; overflow: auto; margin-bottom: 10px; }
 .perm .diff div { padding: 0 10px; white-space: pre; } .perm .diff .add { background: rgba(0,95,135,.35); } .perm .diff .del { background: rgba(95,0,0,.45); } .perm .diff .n { color: var(--faint); display: inline-block; width: 42px; }
-.perm .opt { display: flex; gap: 8px; padding: 5px 8px; border-radius: 7px; cursor: pointer; } .perm .opt:hover { background: rgba(255,255,255,.04); }
-.perm .opt.on { background: var(--accent-bg); color: var(--accent); }
+.perm .opt { display: flex; gap: 8px; padding: 7px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; font: 13px/1.45 var(--sans); } .perm .opt:hover { background: rgba(255,255,255,.04); border-color: var(--hair2); }
+.perm .opt.on { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
 .perm .foot { color: var(--faint); font-size: 12px; margin-top: 8px; }
 /* the model's questions (askHtml): a tab each, its choices with what each means, a tick box only where several may be
    picked, the row you type into, and Next or Submit as buttons */
@@ -1023,9 +1027,11 @@ function menuHtml(menu) {
 }
 // The model's questions as the box stands (bridge.mjs askBoxOf): a click on a choice picks it (ticks it where several
 // may be picked), a click on the row you type into puts you there, a tab goes to its question.
+// The chat header both boxes wear (16 Dec 2026): the agent's avatar and name, and the amber pill that says it waits on you.
+const WHO_ROW = '<div class="who"><span class="av">AC</span><span class="nm">Agentic Coder</span><span class="pill">needs your answer</span></div>';
 function askHtml(p) {
   const B = p.box, n = B.tabs.length, multi = n > 1, t = B.tabs[B.at];
-  const head = '<div class="h">' + esc(p.title || 'Agentic Coder asks') + askWaited() + (p.helper ? ' <span style="color:var(--faint)">· asked by the ' + esc(p.helper) + ' helper</span>' : '') + (multi ? ' <span style="color:var(--faint)">· ' + Math.min(B.at + 1, n) + ' of ' + n + '</span>' : '') + '</div>';
+  const head = WHO_ROW + '<div class="h">' + esc(p.title || 'Agentic Coder asks') + askWaited() + (p.helper ? ' <span style="color:var(--faint)">· asked by the ' + esc(p.helper) + ' helper</span>' : '') + (multi ? ' <span style="color:var(--faint)">· ' + Math.min(B.at + 1, n) + ' of ' + n + '</span>' : '') + '</div>';
   const tabs = multi ? '<div class="atabs">' + B.tabs.map((x, i) => '<button class="atab' + (i === B.at ? ' on' : '') + '" data-atab="' + i + '">' + (x.answer != null ? '<span class="ok">✓</span> ' : '') + esc(x.header) + '</button>').join('') + '<button class="atab' + (B.at === n ? ' on' : '') + '" data-atab="' + n + '">Submit</button></div>' : '';
   if (!t) {
     const missing = B.tabs.some((x) => x.answer == null);
@@ -1047,7 +1053,7 @@ function permHtml(p) {
   if (p.box) return askHtml(p);
   const what = p.question ? '<div class="q">' + esc(p.question) + '</div>' : p.command ? '<div class="what">$ ' + esc(p.command) + '</div>' : p.path ? '<div class="what">' + (p.created ? 'Create ' : 'Edit ') + esc(p.path) + '</div>' : '';
   const diff = p.hunk?.length ? '<div class="diff">' + p.hunk.map((h) => '<div class="' + (h.type === '+' ? 'add' : h.type === '-' ? 'del' : '') + '"><span class="n">' + esc(h.newNo ?? h.oldNo ?? '') + '</span>' + esc(h.type === ' ' ? ' ' : h.type) + ' ' + esc(h.text) + '</div>').join('') + '</div>' : '';
-  return '<div class="perm needs"><div class="h">' + esc(p.title || (p.name === 'Ask' ? 'Agentic Coder asks' : p.name) || 'Agentic Coder asks') + askWaited() + (p.helper ? ' <span style="color:var(--faint)">· asked by the ' + esc(p.helper) + ' helper</span>' : '') + '</div>' + what + diff
+  return '<div class="perm needs">' + WHO_ROW + '<div class="h">' + esc(p.title || (p.name === 'Ask' ? 'Agentic Coder asks' : p.name) || 'Agentic Coder asks') + askWaited() + (p.helper ? ' <span style="color:var(--faint)">· asked by the ' + esc(p.helper) + ' helper</span>' : '') + '</div>' + what + diff
     + (p.autoReason ? '<div class="foot">Auto asks you: ' + esc(p.autoReason) + '</div>' : '')
     + (p.outside ? '<div class="foot">' + esc(p.outside) + '</div>' : '')
     + p.options.map((o, i) => '<div class="opt' + (i === p.selected ? ' on' : '') + '" data-opt="' + i + '">' + (i === p.selected ? '❯' : ' ') + ' ' + (i + 1) + '. ' + esc(o) + '</div>').join('')
