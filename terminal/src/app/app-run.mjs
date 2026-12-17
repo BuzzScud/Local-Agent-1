@@ -148,9 +148,11 @@ export function runPart(self) {
     }
     // A picture, and a model not looking at pictures yet: its vision is turned on first (the
     // message waits for it), or, where it cannot be, the message goes with a line saying so.
-    if (images.length && !self.agent.canSee && !visionAsked && self.remoteFnRef.current.needVision?.(value, shown)) return;
-    // Not seen, unless a Pictures helper describes it (agent.work, /subagents).
-    const blind = images.length && !self.agent.canSee && !self.agent.helperUse?.('pictures');
+    // hearth reads pictures itself (abilities readsPictures), so there the picture goes as it is.
+    const doorReads = endpointOf(self.agent.url)?.hearth === true;
+    if (images.length && !self.agent.canSee && !visionAsked && !doorReads && self.remoteFnRef.current.needVision?.(value, shown)) return;
+    // Not seen, unless a Pictures helper describes it (agent.work, /subagents), or hearth's door reads it.
+    const blind = images.length && !self.agent.canSee && !doorReads && !self.agent.helperUse?.('pictures');
     self.holdRef.current = false; // your first message prints the start page above it
     self.push({ type: 'user', text: shown, attached, ...(cards.length ? { cards } : {}) });
     let content = blind ? `${text}\n\n(The user attached ${images.length === 1 ? 'a picture' : `${images.length} pictures`} (${images.map((i) => i.path).join(', ')}), but this model is not looking at pictures now.)` : text;

@@ -8,7 +8,9 @@ import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 
 process.env.AGENTIC_HOME ??= mkdtempSync(join(tmpdir(), 'agentic-subagents-home-'));
-const { HOME, pickRemoteModel, setEndpoint, dropEndpoint, ollamaCatalog } = await import('../../models/index.mjs');
+const { HOME, pickRemoteModel, setEndpoint, dropEndpoint, ollamaCatalog, endpointOf } = await import('../../models/index.mjs');
+const { abilitiesOf } = await import('../src/agent/abilities.mjs');
+const { StartPart } = await import('../src/agent/agent-start.mjs');
 const { groupsOf, copiesOf, suggestModel, isHelper } = await import('../src/app/remote-models.mjs');
 const { JOBS, MAIN, choicesFor, jobsOf, entryFromName, fillEntry, catalogFromList, roleModels } = await import('../src/app/subagents.mjs');
 const { openForm, openModelPick, moveCopy, commitPick, movePick } = await import('../src/app/remote-form.mjs');
@@ -203,6 +205,30 @@ test('the helpers ask their own model on the same service: the second opinion, t
   expect(e.model.file).toBe('remote:embed:latest');
   const cat = await ollamaCatalog({ url: svc.url });
   expect(groupsOf(cat.models).helpers.map((m) => m.id)).toEqual(['embed:latest', 'llava:latest']);
+});
+
+// hearth reads pictures itself (17 Dec 2026, the probe at ~/Desktop/hearth-vision-probe.mjs: the door took a picture on
+// every model and hearth's own picture-reading sub-agent answered for a blind one), so they go as pictures even when
+// the conversation's model cannot see them — no helper describes them, no "not looking at pictures" line.
+test('on hearth, pictures go as pictures to a model that cannot see them: no helper, no not-seen line', async () => {
+  const url = 'http://203.0.113.7:60008';
+  setEndpoint(url, { remote: true, kind: 'openai', ollama: true, hearth: true, hearthSizes: ['hearth-9b'], model: 'hearth', numCtx: 131072 });
+  const notes = [];
+  // Even with a Pictures helper set, hearth's own reading wins: the pictures go as they are.
+  const agent = { url, canSee: false, emit: (t, ev) => notes.push(ev?.text), can: () => abilitiesOf(endpointOf(url)), helperUse: () => ({ url, model: 'hearth-9b' }) };
+  const r = await StartPart.prototype.picturesFirst.call(agent, 'what is this?', [{ path: '/tmp/s.png', mime: 'image/png', data: 'iVBORw0KGgo=' }], null);
+  expect(r.text).toBe('what is this?');
+  expect(r.images).toHaveLength(1);
+  expect(notes).toEqual([]);
+  // off hearth, a Pictures helper that cannot answer (a port nothing listens on) still leaves the old not-seen line.
+  dropEndpoint(url);
+  const dead = 'http://127.0.0.1:1';
+  setEndpoint(dead, { remote: true, kind: 'openai', ollama: true, model: 'llava:latest', numCtx: 131072 });
+  const other = { url: dead, canSee: false, emit: (t, ev) => notes.push(ev?.text), can: () => abilitiesOf(endpointOf(dead)), helperUse: () => ({ url: dead, model: 'llava:latest' }) };
+  const b = await StartPart.prototype.picturesFirst.call(other, 'what is this?', [{ path: '/tmp/s.png', mime: 'image/png', data: 'iVBORw0KGgo=' }], null);
+  expect(b.text).toContain('not looking at pictures now');
+  expect(b.images).toBe(undefined);
+  dropEndpoint(dead);
 });
 
 test('UI design · checks: a picture of the page (headless Chrome, when this Mac has it) goes to the model that sees, with the request; LGTM is nothing to fix', async () => {

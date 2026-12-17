@@ -227,9 +227,11 @@ export class McpPart {
       return fail(shown, `${label} did not run: ${e.message}.${down ? ` The MCP server "${entry.server}" is not running now: its tools are not there until the user looks at it in /mcp. Go on with what you can do without it, and say so.` : ''}`, { kind: 'error', message: `${e.message}`.slice(0, 200) });
     }
     const parts = resultParts(result);
+    // hearth's door reads pictures itself (abilities readsPictures): they go as pictures even when this model cannot see them.
+    const seen = this.canSee || this.can().readsPictures;
     // A picture, for a model that is not looking at pictures yet: its vision is turned on where it can be, as for Screen.
-    if (parts.pictures.length && !this.canSee && this.visionOn) { try { await this.visionOn(); } catch { /* the result says the picture is not shown */ } }
-    const images = this.canSee ? parts.pictures.map((pic, i) => pictureFor(pic, `${label}${parts.pictures.length > 1 ? `, picture ${i + 1}` : ''}`)).filter(Boolean) : [];
+    if (parts.pictures.length && !seen && this.visionOn) { try { await this.visionOn(); } catch { /* the result says the picture is not shown */ } }
+    const images = (this.canSee || this.can().readsPictures) ? parts.pictures.map((pic, i) => pictureFor(pic, `${label}${parts.pictures.length > 1 ? `, picture ${i + 1}` : ''}`)).filter(Boolean) : [];
     if (this.happened && this.happened.did.length < 60) this.happened.did.push(`${entry.name} ${argsPreview(args, 200)}`.slice(0, 300));
     // A tool that may have changed something counts as a command run (the "nothing changed" checks).
     if (this.turn && !reads) this.turn.ranCommand = true;

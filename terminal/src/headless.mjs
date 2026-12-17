@@ -6,7 +6,7 @@ import { DONT_ASK } from './agent/permissions.mjs';
 import { applyLimits, applySearch, testLimits } from './app/limits.mjs';
 import { systemPrompt, projectNotes, gitSummary, SESSION_MARK, notesRoom } from './agent/prompt.mjs';
 import { wayEnv, wayOf, hooksOn, hooksEnv, leanFrom, leanEnv, LEAN_AUTO } from './agent/way.mjs';
-import { warmUp, Embedder, embedderReady } from '../../models/index.mjs';
+import { warmUp, Embedder, embedderReady, endpointOf } from '../../models/index.mjs';
 import { openMemory } from './agent/facts.mjs';
 import { repairMemory } from './app/memory-start.mjs';
 import { saveLessons, worthSaving } from './agent/lessons.mjs';
@@ -179,7 +179,9 @@ export async function runHeadless({ images = [], canSee = false, visionOn = null
     const s = await run.start();
     reason = s.verdict?.kind === 'go' ? 'done' : 'stopped';
     finalText = [run.verdictLine(), ...(s.report ?? [])].join('\n');
-  } else reason = await agent.send(canSee || !images.length ? prompt : `${prompt}\n\n(Pictures were named, but this model is not looking at pictures.)`, { signal, images: canSee && images.length ? images : undefined });
+  // hearth's door reads pictures itself (abilities readsPictures): they go as pictures even when this model cannot see them.
+  } else if (images.length && (canSee || endpointOf(url)?.hearth)) reason = await agent.send(prompt, { signal, images });
+  else reason = await agent.send(canSee || !images.length ? prompt : `${prompt}\n\n(Pictures were named, but this model is not looking at pictures.)`, { signal, images: canSee && images.length ? images : undefined });
   // more() → a message that arrived while it worked (a note typed to a loop's run), sent when the turn ends.
   if (more && !agents) { for (let next = more(); next != null && !signal?.aborted; next = more()) reason = await agent.send(String(next), { signal }); }
   await agent.endSession('exit');

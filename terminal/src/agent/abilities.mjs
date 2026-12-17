@@ -26,6 +26,11 @@ export function abilitiesOf(ep) {
     window: hearth ? ep.hearthWindow || null : null,
     // A server that sends a tool call whole when it is written: a long Write goes in parts (tools-defs.mjs HEARTH_WRITE_DEF).
     writesInParts: hearth,
+    // Pictures travel to it as pictures even when the model cannot see them: its own pipeline describes them and
+    // hands the words to the model (17 Dec 2026, the probe ~/Desktop/hearth-vision-probe.mjs: the door accepted a
+    // picture on all three models and hearth's own picture-reading sub-agent answered for a blind one). So the
+    // "not looking at pictures" line is never sent there, and Read and the tools never tell a model to ask for one.
+    readsPictures: hearth,
     // A reply that went quiet mid-answer is asked for again (agent-model.mjs QUIET_STEP_RESENDS).
     resendsStalls: hearth,
     // A step cut at the thinking cap keeps its thought for the next step (keepPlan).

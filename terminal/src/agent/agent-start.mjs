@@ -70,6 +70,9 @@ export class StartPart {
 
   // Gives back the message and its pictures as they go to the model.
   async picturesFirst(text, images, signal) {
+    // hearth (abilities readsPictures, 17 Dec 2026): its door reads pictures itself and hands the words to the model,
+    // so they go as pictures even when this model cannot see them.
+    if (images?.length && !this.canSee && this.can().readsPictures) return { text, images };
     // A picture this model cannot see, and a Pictures helper on the service: it describes
     // the picture first, and the words go in its place (/subagents, 2 Oct 2026).
     const lookUse = images?.length && !this.canSee ? this.helperUse('pictures') : undefined;
