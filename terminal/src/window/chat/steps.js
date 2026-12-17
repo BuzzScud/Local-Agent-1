@@ -515,6 +515,8 @@
         const v = b.item;
         if (!v) { inBox.push(b); continue; }
         if (v.t === 'user') { ordered.push(b); continue; }
+        // a page's own card (host.js: hearth's Changes, Retry, an OK to give…) goes after the answer, never in the box
+        if (v.t === 'slot') { after.push(b); continue; }
         if (!t.boxed) { after.push(b); continue; }
         if (v.t === 'done') { t.done = v; t.calls = v.calls; continue; }
         if (v.t === 'made') { t.made = v; continue; }

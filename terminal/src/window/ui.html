@@ -682,6 +682,9 @@ function itemHtml(v, prev, next) {
     case 'made': return '<div class="made">Made ' + v.files.map((f) => '<span class="f">' + esc(f.name) + '</span>').join('') + '</div>';
     case 'note': return '<div class="note ' + esc(v.tone) + '">· ' + esc(v.text) + '</div>';
     case 'divider': return '<div class="divider">' + esc(v.text) + '</div>';
+    // A page's own card in the conversation (chat/host.js, 17 Dec 2026: hearth's staff chat): an empty place the page fills, written
+    // once, so what the page put in it stays when the chat is drawn again. The window has none.
+    case 'slot': return '<div class="slot7" data-slot="' + esc(v.key) + '"></div>';
     case 'ansi': return '<div class="ansi">' + runsHtml(v.rows) + '</div>';
     default: return '';
   }

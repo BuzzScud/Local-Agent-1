@@ -131,6 +131,20 @@ test.skipIf(needs('chrome', findChrome))('in a real browser, a page with only th
     await p.key('Enter', 13);
     expect(await p.js(`got.length`)).toBe(1);
 
+    // a page's own card: a slot after the answer, outside the box; what the page put in it stays when the chat is drawn again
+    const withSlot = { ...conv, items: [...conv.items, { t: 'slot', key: 'cards:a1' }] };
+    await p.update(withSlot);
+    expect(await p.js(`(() => { const el = chat.slots().get('cards:a1'); if (!el) return 'none'; el.innerHTML = '<button id="retry">Retry</button>'; return el.closest('.bx') ? 'in the box' : 'after'; })()`)).toBe('after');
+    await p.update(withSlot);
+    await p.update({ ...withSlot, live: { turnStart: Date.now() } });
+    await p.update(withSlot);
+    expect(await p.js(`document.querySelector('#items #retry')?.textContent`)).toBe('Retry');
+    // after the answer it follows
+    expect(await p.js(`(() => { const a = [...document.querySelectorAll('#items .reply')].at(-1), s = document.querySelector('#items [data-slot]'); return Boolean(a.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING); })()`)).toBe(true);
+    // gone from the items, gone from the page
+    await p.update(conv);
+    expect(await p.js(`chat.slots().size`)).toBe(0);
+
     // another question, stopped with Esc: onStop, no answer
     await p.update({ ...conv, ask: { ...ASK, id: 'q2' } });
     await p.key('Escape', 27);

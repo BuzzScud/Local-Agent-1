@@ -146,3 +146,5 @@
 .bf7 .f { font: var(--t-meta) var(--mono); color: var(--text); background: var(--raise2); border-radius: 6px; padding: 1px 8px; }
 .bf7 .sep { color: var(--mute); } .bf7 .warn { color: var(--warn); }
 .apps7 { border-top: 1px solid var(--hair); padding: 4px 0 8px; } .apps7 > div { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; padding: 2px var(--in); font: var(--t-meta)/1.5 var(--sans); color: var(--faint); } .apps7 .k { text-align: center; color: var(--mute); }
+/* a page's own card (host.js): nothing while it's empty */
+.slot7:empty { display: none; }

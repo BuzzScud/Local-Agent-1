@@ -7,6 +7,8 @@
 //
 // - items: the conversation as the window's view items: { t: 'user', text }, { t: 'taskrun', parts: [{ key, title, said, keys }] },
 //   { t: 'text', text } (an answer), { t: 'made', files }, { t: 'note', tone, text }, { t: 'done', … }.
+//   { t: 'slot', key }: a place for the page's own card, after the answer it follows (never in the box): chat.slots() gives
+//   each one's element by key; it's written once, so what the page puts in it stays when the chat is drawn again.
 // - steps: each step a part names, by key: { k: 'read' | 'search' | 'diff' | 'bash' | 'think' | 'said' | 'todos' | 'answer' | …,
 //   arg, at, ms, err, … } (the window's step data, view.mjs).
 // - live: the reply under way, as the window's S.last.live ({ phase: 'working', turnStart, stepStart, … }), or null.
@@ -127,6 +129,8 @@
         S.last.perm = box && !sent ? permOf() : null;
         render();
       },
+      // the page's own places, by key (items { t: 'slot' }), as drawn now
+      slots() { return new Map([...root.querySelectorAll('[data-slot]')].map((el) => [el.dataset.slot, el])); },
       destroy() { clearInterval(tick); document.removeEventListener('keydown', onKey); root.innerHTML = ''; root.classList.remove('acchat', 'asking'); },
     };
   };
