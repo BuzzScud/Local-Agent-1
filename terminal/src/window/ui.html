@@ -434,7 +434,9 @@ button:focus-visible, .row:focus-visible, .card:focus-visible { outline: 2px sol
 <script>
 const T = new URLSearchParams(location.search).get('t');
 const S = { items: {}, order: [], steps: {}, last: null, screen: null, bot: null, folder: '', side: false, find: false, folderMenu: false, usageCard: false, modeMenu: false, modeCur: 0, q: '', toast: null, follow: true, sessions: null, gone: false, tps: [], skew: 0 };
+/*chat:esc{*/
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/*}chat:esc*/
 const svg = (d, s = 15) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
 const I = {
   side: svg('<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M6.5 3v10"/>'), plus: svg('<path d="M8 3.5v9M3.5 8h9"/>'),
@@ -547,17 +549,20 @@ let toastTimer = null;
 function toast(t) { S.toast = t; renderDrops(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; renderDrops(); }, 2400); }
 
 // ---- drawing --------------------------------------------------------------------------------------------
+/*chat:words{*/
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const money = (n) => '$' + Number(n || 0).toFixed(2);
 const fmtSecs = (s) => (s < 60 ? Math.max(0, Math.round(s)) + 's' : Math.floor(s / 60) + 'm ' + String(Math.round(s % 60)).padStart(2, '0') + 's');
 const clock = (ms) => (ms ? new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
 const ago = (iso) => { const m = (Date.now() - Date.parse(iso)) / 60000; return !isFinite(m) ? '' : m < 60 ? Math.max(1, Math.round(m)) + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
+/*}chat:words*/
 function bot(pose, h) {
   const px = S.bot?.[pose] || S.bot?.ready; if (!px) return '';
   const H = px.length, W = px[0].length; let r = '';
   px.forEach((row, y) => row.forEach((c, x) => { if (c) r += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + c + '"/>'; }));
   return '<svg class="bot" viewBox="0 0 ' + W + ' ' + H + '" height="' + h + '" width="' + Math.round((h * W) / H) + '" shape-rendering="crispEdges">' + r + '</svg>';
 }
+/*chat:md{*/
 // Markdown, drawn whole (14 Dec 2026, the chat redesign: an answer's "1." and "2." read "1." twice, because the blank line
 // between them closed the list; tables came out as their pipes). A list stays open over blank lines when the next line
 // goes on with it, and a numbered one starts where its first number says; a table is a table; *words* are slanted.
@@ -591,6 +596,7 @@ function runsHtml(rows) {
     return st ? '<span style="' + st + '">' + esc(t) + '</span>' : esc(t);
   }).join('') + '</div>').join('');
 }
+/*}chat:md*/
 // The choices in a list the app draws as text (15 Oct 2026: a click on /model's or /settings' rows did nothing, only
 // the arrows worked). The picked row has ❯; a choice is a row with ❯ or a space in that column and its words two after
 // it (a heading starts in ❯'s column, a note further in). Answers { rows: the choices' row numbers, at: the picked one }.
@@ -639,6 +645,7 @@ function panelHtml(rows) {
   const ch = panelChoices(rows), on = new Set(ch?.rows ?? []);
   return '<div class="panel ansi" id="panel">' + rows.map((r, i) => (on.has(i) ? runsHtml([r]).replace('<div>', '<div class="pi" data-prow="' + i + '">') : runsHtml([r]))).join('') + '</div>';
 }
+/*chat:draw{*/
 const KIND = { bash: 'Ran', job: 'Ran', diff: 'Changed', read: 'Read', search: 'Searched', list: 'Listed', thought: 'Thought', said: 'Said', todos: 'To-do', answer: 'Asked', opening: 'Opened', note: 'Note', fetched: 'Fetched', websearch: 'Web', you: 'You' };
 function ends(f, parts) {
   if (!f) return '<span>said</span>';
@@ -901,6 +908,7 @@ function permHtml(p) {
     + '<div class="arows">' + p.options.map((o, i) => '<div class="opt' + (i === p.selected ? ' on' : '') + '" data-opt="' + i + '"><span class="mk">' + (i === p.selected ? '❯' : i + 1) + '</span><div class="lb">' + esc(o) + '</div></div>').join('') + '</div>'
     + '<div class="aacts"><span class="keys">' + ASK_KEYS + ' to say no</span></div></div></div>';
 }
+/*}chat:draw*/
 const MODES = [['ask', 'manual'], ['edits', 'accept edits'], ['plan', 'plan'], ['auto', 'auto'], ['bypass', 'bypass']];
 const MODE_LINE = { ask: 'manual: asks before each change', edits: 'accept edits', plan: 'plan mode', auto: 'auto mode', bypass: 'bypass permissions' };
 // The pop-up's words (help.mjs MODE_OPTIONS' notes, shorter). Bypass is picked here or with /mode, never by shift+tab.
