@@ -44,7 +44,7 @@ test('the page keeps one ▶ for the cell picked, in the hub only, and a never-r
   expect(src).toContain('▶ under the grid runs it.');
 });
 
-test.skipIf(needs('chrome', findChrome))('in a real browser: every test is a row with its name in full, in two halves of the same height; each model is a column; a never-run cell says so; the cell picked is said under the grid', () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: every test is a row with its name in full, in two halves of the same height; each model is a column; a never-run cell says so; the cell picked is said under the grid', () => {
   const { out, board, ids, models } = page();
   expect(models.map((m) => m.id).sort()).toEqual([...ids].sort());
   const prof = mkdtempSync(join(tmpdir(), 'agentic-tests-grid-chrome-'));

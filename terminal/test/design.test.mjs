@@ -304,7 +304,7 @@ const BAD = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewpo
 <body><div class="grid"><div>Revenue</div><div>Costs</div></div><p class="meta">Updated 3 min ago</p></body></html>`;
 const GOOD = BAD.replace('grid-template-columns:300px 300px', 'grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))').replace('color:#c8c8c8', 'color:#595959');
 
-test.skipIf(needs('chrome', () => chrome))('in a real browser: a page too wide for a phone and faint text are found; the fixed page is clean', async () => {
+test.skipIf(needs('chrome', () => chrome) || needs('ci-browser'))('in a real browser: a page too wide for a phone and faint text are found; the fixed page is clean', async () => {
   const dir = join(tmpdir(), `agentic-design-real-${process.pid}`); mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'bad.html'), BAD);
   writeFileSync(join(dir, 'good.html'), GOOD);
@@ -345,7 +345,7 @@ document.getElementById('chips').onclick = function (e) { var b = e.target.close
 chips();
 </script></body></html>`;
 
-test.skipIf(needs('chrome', () => chrome))('in a real browser: the click pass finds the dead button and the one that throws, and leaves the working ones alone', async () => {
+test.skipIf(needs('chrome', () => chrome) || needs('ci-browser'))('in a real browser: the click pass finds the dead button and the one that throws, and leaves the working ones alone', async () => {
   const dir = join(tmpdir(), `agentic-design-clicks-${process.pid}`); mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'weather.html'), BUTTONS);
   const r = await L.layoutCheck(join(dir, 'weather.html'), { chrome });
@@ -389,7 +389,7 @@ const TODO = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
 <body><input id="what"><button id="add">Add</button><ul id="list"></ul>
 <script>document.getElementById('add').onclick = function () { var f = document.getElementById('what'), li = document.createElement('li'); li.textContent = f.value; document.getElementById('list').appendChild(li); f.value = ''; };</script></body></html>`;
 
-test.skipIf(needs('chrome', () => chrome))('in a real browser: the form pass finds a Save that adds nothing, and leaves working forms alone', async () => {
+test.skipIf(needs('chrome', () => chrome) || needs('ci-browser'))('in a real browser: the form pass finds a Save that adds nothing, and leaves working forms alone', async () => {
   const dir = join(tmpdir(), `agentic-design-forms-${process.pid}`); mkdirSync(dir, { recursive: true });
   const pages = { 'notes.html': NOTES(false), 'fixed.html': NOTES(true), 'settings.html': KEEPS, 'todo.html': TODO };
   for (const [f, html] of Object.entries(pages)) writeFileSync(join(dir, f), html);
@@ -412,7 +412,7 @@ const QUIET = `<!doctype html><html><head><meta charset="utf-8"><meta name="view
 <form id="f"><input type="email" required><input type="password" required><button>Sign in</button></form><p id="said"></p>
 <script>document.getElementById('f').onsubmit = function (e) { e.preventDefault(); document.getElementById('said').textContent = 'Signing in'; };</script></body></html>`;
 
-test.skipIf(needs('chrome', () => chrome))('in a real browser: screen-reader-only text is not "overlapping" or "cut", and a sign-in button counts once its password box is filled', async () => {
+test.skipIf(needs('chrome', () => chrome) || needs('ci-browser'))('in a real browser: screen-reader-only text is not "overlapping" or "cut", and a sign-in button counts once its password box is filled', async () => {
   const dir = join(tmpdir(), `agentic-design-quiet-${process.pid}`); mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'signin.html'), QUIET);
   const r = await L.layoutCheck(join(dir, 'signin.html'), { chrome });
@@ -434,7 +434,7 @@ const CLIPPED = (bad) => `<!doctype html><html><head><meta charset="utf-8"><meta
 <div class="card"><div class="scroll"><table><tr><td>Order</td><td>Customer</td><td>Total</td><td>State of the order, long words</td></tr></table></div></div>
 <div class="card"><pre style="overflow-x:auto;margin:0">{ "id": "po_93kd", "status": "pending", "amount": 125000, "arrives": "2026-10-20" }</pre></div></body></html>`;
 
-test.skipIf(needs('chrome', () => chrome))('in a real browser: text partly hidden by a box around it is cut; a carousel and a scroll area are not', async () => {
+test.skipIf(needs('chrome', () => chrome) || needs('ci-browser'))('in a real browser: text partly hidden by a box around it is cut; a carousel and a scroll area are not', async () => {
   const dir = join(tmpdir(), `agentic-design-clip-${process.pid}`); mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'bad.html'), CLIPPED(true));
   writeFileSync(join(dir, 'good.html'), CLIPPED(false));
@@ -444,7 +444,7 @@ test.skipIf(needs('chrome', () => chrome))('in a real browser: text partly hidde
   expect(good.problems.filter((p) => /cut off/.test(p))).toEqual([]);
 }, 60_000);
 
-test.skipIf(needs('chrome', () => chrome))('in a real browser: text cut off with an ellipsis counts only where it shows; text over text is still found', async () => {
+test.skipIf(needs('chrome', () => chrome) || needs('ci-browser'))('in a real browser: text cut off with an ellipsis counts only where it shows; text over text is still found', async () => {
   const dir = join(tmpdir(), `agentic-design-cut-${process.pid}`); mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'cut.html'), CUT(false));
   writeFileSync(join(dir, 'over.html'), CUT(true));
@@ -454,7 +454,7 @@ test.skipIf(needs('chrome', () => chrome))('in a real browser: text cut off with
   expect(over.problems.some((p) => /on top of other text/.test(p))).toBe(true);
 }, 60_000);
 
-test.skipIf(needs('chrome', () => chrome))('the agent: a page request brings the cards; the page it wrote is checked, sent back once, and checked again after the fix', async () => {
+test.skipIf(needs('chrome', () => chrome) || needs('ci-browser'))('the agent: a page request brings the cards; the page it wrote is checked, sent back once, and checked again after the fix', async () => {
   const { Agent } = await import('../src/agent/agent.mjs');
   const { MODELS, DEFAULT_MODEL } = await import('../../models/index.mjs');
   const { startFakeServer } = await import('./fake-server.mjs');
@@ -495,7 +495,7 @@ test.skipIf(needs('chrome', () => chrome))('the agent: a page request brings the
 }, 90_000);
 
 // Qwen, 30 Sep: "Changed the button text to meet the 4.5:1 contrast", and it was 4.1:1.
-test.skipIf(needs('chrome', () => chrome))('the agent: a "fix" the layout check does not agree with ends the turn with a "Still broken" line, after the answer', async () => {
+test.skipIf(needs('chrome', () => chrome) || needs('ci-browser'))('the agent: a "fix" the layout check does not agree with ends the turn with a "Still broken" line, after the answer', async () => {
   const { Agent } = await import('../src/agent/agent.mjs');
   const { MODELS, DEFAULT_MODEL } = await import('../../models/index.mjs');
   const { startFakeServer } = await import('./fake-server.mjs');

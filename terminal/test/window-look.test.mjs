@@ -111,7 +111,7 @@ const raw = [
 // the terminal's purples, and the window's old lavenders: none of them may be drawn
 const PURPLES = ['rgb(175, 135, 255)', 'rgb(175, 175, 255)', 'rgb(183, 162, 242)', 'rgb(200, 200, 240)', 'rgb(143, 138, 158)'];
 
-test.skipIf(needs('chrome', findChrome))('in a real browser: every step drawn by the window in one box a reply, the answer under it, one edge, no purple, lists that count', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: every step drawn by the window in one box a reply, the answer under it, one edge, no purple, lists that count', async () => {
   const p = await openPage();
   try {
     await p.say({ ...base, ...turnState(raw, false), mode: 'bypass', subagents: false, cwdShort: '~/Desktop' });
@@ -170,7 +170,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: every step drawn by
   } finally { await p.close(); }
 }, 60_000);
 
-test.skipIf(needs('chrome', findChrome))('in a real browser: a reply that just ended well folds 3 s later; one that ended in an error stays open', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a reply that just ended well folds 3 s later; one that ended in an error stays open', async () => {
   const p = await openPage();
   try {
     const boxOf = () => p.js(`[...document.querySelectorAll('#items > *')].map((e) => e.dataset.k.split(':')[0]).join(' ')`);
@@ -186,7 +186,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a reply that just e
   } finally { await p.close(); }
 }, 60_000);
 
-test.skipIf(needs('chrome', findChrome))('in a real browser: the rail lights one place; Chat closes a Code pane or a panel in one press; a pane opened over a page shows the chat beside it', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the rail lights one place; Chat closes a Code pane or a panel in one press; a pane opened over a page shows the chat beside it', async () => {
   const p = await openPage();
   try {
     await p.say(base);
@@ -220,7 +220,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the rail lights one
 // (--mute: var(--mute), so every mark meant to be quiet showed as bright as the words), the menus' 9 px ▾ read as a dot
 // beside the · separator, "Open all" / "Close all" and the mode buttons were 15-20 px tall, words were down to 9.5 px,
 // unstyled text fell back to mono, and answers ran ~150 letters a line.
-test.skipIf(needs('chrome', findChrome))('in a real browser: one muted grey, drawn carets, 24 px buttons, 11 px words at least, sans by default, answers wrap at 760 px', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: one muted grey, drawn carets, 24 px buttons, 11 px words at least, sans by default, answers wrap at 760 px', async () => {
   const p = await openPage();
   try {
     await p.say({ ...base, ...turnState(raw, false), mode: 'bypass', subagents: true, cwdShort: '~/Desktop' });

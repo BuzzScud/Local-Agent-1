@@ -98,7 +98,7 @@ async function openWorkbench() {
   return { folder, url, js, until, click, type, press, typed, acts, setState, errors, close };
 }
 
-test.skipIf(needs('chrome', findChrome))('in a real browser: the agent\'s steps light up and open its file; its reply comes up for review with Keep and Undo; Fix, Explain and the commit message reach the app', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the agent\'s steps light up and open its file; its reply comes up for review with Keep and Undo; Fix, Explain and the commit message reach the app', async () => {
   const p = await openWorkbench();
   try {
     // it works: a file read lights up in the tree; the file it edits, open because you opened it (it never opens one on
@@ -161,7 +161,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the agent\'s steps 
   } finally { await p.close(); }
 }, 90_000);
 
-test.skipIf(needs('chrome', findChrome))('in a real browser: a definition and a rename reach across files; the tests are found, run and marked; a breakpoint stops a real node program; a page previews under its own key', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a definition and a rename reach across files; the tests are found, run and marked; a breakpoint stops a real node program; a page previews under its own key', async () => {
   const p = await openWorkbench();
   try {
     // language smarts: nothing read with the window (7 Dec 2026: a window on ~/Desktop froze the Mac), the project's code

@@ -87,7 +87,7 @@ const items = {
 };
 const base = { order: Object.keys(items), items, mode: 'ask', modelName: 'Stand-in', cwdShort: '~/project', input: { value: '', cursor: 0 }, placeholder: 'Ask anything', live: { phase: 'idle' }, files: [{ name: 'cart.mjs', add: 3, del: 1 }], todos: [{ text: 'Fix roundCents', status: 'in_progress' }], stats: {} };
 
-test.skipIf(needs('chrome', findChrome))('in a real browser: the search box types in order and finds; a row that looks clickable does something; a streamed answer keeps the rest of the conversation as it was', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the search box types in order and finds; a row that looks clickable does something; a streamed answer keeps the rest of the conversation as it was', async () => {
   const p = await openPage();
   try {
     await p.say(base);
@@ -132,7 +132,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the search box type
 // Another session, another tab (17 Dec 2026, the owner: "when i go to the other session, i see this and have to jump to
 // the convo"): shown another tab whose conversation is already loaded, the page kept the old scroll — mid-conversation,
 // with "Jump to the latest" to press. Now a conversation shown opens at its latest.
-test.skipIf(needs('chrome', findChrome))('in a real browser: switching to another tab, or back, opens the conversation at its latest', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: switching to another tab, or back, opens the conversation at its latest', async () => {
   const p = await openPage();
   try {
     // A long conversation: its top is far from its bottom.
@@ -179,7 +179,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: switching to anothe
 // The reader's place holds while a part rolls up above them (17 Dec 2026, the owner: "it keeps jumping up and down").
 // The page's own anchorOf/restoreAnchor are used: the element under the top edge is remembered, the fold happens (a
 // part closing on its own 10 s after it ended), and the scroll is put back so the reader looks at the same row.
-test.skipIf(needs('chrome', findChrome))('in a real browser: what the reader is looking at does not move when a part above rolls up', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: what the reader is looking at does not move when a part above rolls up', async () => {
   const p = await openPage();
   try {
     // a long conversation, then the reader scrolls to a fixed place in it
@@ -217,7 +217,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: what the reader is 
 // conversation pinned to its bottom up 18 px until the next draw pinned it back. Chrome does not do that by itself, so
 // here the status line's write moves the scroll the way WebKit did, through the page's own putStatus: pinned, it stays
 // pinned; scrolled up, it stays where the reader left it.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the status line written again never moves the conversation', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the status line written again never moves the conversation', async () => {
   const p = await openPage();
   try {
     const many = {}, order = [];
@@ -247,7 +247,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the status line wri
 
 // The keyboard and the Mac's reduce-motion setting (15 Oct 2026, the window audit): the search results and the side
 // bar's conversations could only be clicked, and the bar's shine, the caret and the spinner moved whatever the Mac said.
-test.skipIf(needs('chrome', findChrome))('in a real browser: Enter and Tab work in the search box and the side bar, the row you are on shows a ring, and reduce motion stills the window', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: Enter and Tab work in the search box and the side bar, the row you are on shows a ring, and reduce motion stills the window', async () => {
   const p = await openPage();
   try {
     await p.say({ ...base, input: { value: 'hi', cursor: 2 } });
@@ -290,7 +290,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: Enter and Tab work 
 // What the UI sweep of 19 Oct 2026 found in the window (the real app in this page, on a stand-in service): a reply stopped
 // with esc ended "for 1s · done" as if it had finished, a message sent while a reply worked showed nowhere, and the line
 // under the title named the mode by its id ("ask"). The end items are the bridge's own (view.mjs viewItem).
-test.skipIf(needs('chrome', findChrome))('in a real browser: a stopped reply says why, a message sent while it works shows as queued, and the mode has its name', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a stopped reply says why, a message sent while it works shows as queued, and the mode has its name', async () => {
   const p = await openPage();
   try {
     const stopped = viewItem({ type: 'done', key: 'd2', reason: 'interrupted', text: 'Interrupted · What should Agentic Coder do instead?', secs: 1.2, at: Date.now() });
@@ -314,7 +314,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a stopped reply say
 // The new home and the conversation in boxes (5 Dec 2026, the owner's picks): the chat box between the greeting and the
 // quick starts, a quick start typing its words into it, the chats to pick up and this folder's facts; then your message
 // in a box, the model's answer in another, and a reply's steps in one box with a ✓ a row.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the new home puts the chat box in the middle, a quick start types into it, and a reply\'s steps share one box', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the new home puts the chat box in the middle, a quick start types into it, and a reply\'s steps share one box', async () => {
   const p = await openPage();
   try {
     const recent = [{ id: 'conv-tax', title: 'Fix the tax rounding in checkout', updated: new Date(Date.now() - 3 * 3600e3).toISOString(), turns: 4 }];
@@ -336,7 +336,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the new home puts t
 // and if we want to change the mode, its a pop up menu"; their pick "A · Claude Code"): the prompt in a box with no paste
 // hint and an arrow for Send, one row under it with the mode as its only button, and a pop-up that picks a mode by a
 // click, a number or the arrows and enter. shift+tab still goes to the app, which cycles all but Bypass.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the box and one row under it; the mode button opens a pop-up that picks by click, number and arrows', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the box and one row under it; the mode button opens a pop-up that picks by click, number and arrows', async () => {
   const p = await openPage();
   try {
     await p.say({ ...base, mode: 'bypass' });
@@ -394,7 +394,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the box and one row
 // A press held as long as a person holds one (19 Oct 2026, the UI sweep): the part under way is drawn again with each
 // state while the thinking streams, so a box pressed was gone by the release and 0 of 8 clicks opened or closed it. The
 // line under way shows or hides what streams on the press (27 Oct 2026, the timeline: steps-page.js).
-test.skipIf(needs('chrome', findChrome))('in a real browser: what streams shows and hides on a press of the line under way, held while the thinking streams', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: what streams shows and hides on a press of the line under way, held while the thinking streams', async () => {
   const p = await openPage();
   try {
     let n = 0, on = true;
@@ -425,7 +425,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: what streams shows 
 // The Usage card on the Claude API (19 Nov 2026, the owner): a Change API key button runs /remote key, which opens
 // the form of the service in use typing in its key row.
 // Since 19 Nov 2026 (the owner: "remove the balance overall from the agentic coder") the pill shows only at the cap.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the Usage card’s Change API key runs /remote key', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the Usage card’s Change API key runs /remote key', async () => {
   const p = await openPage();
   try {
     const usage = { spent: 27.68, cap: null, resetsOn: Date.UTC(2026, 11, 1), month: 'November', today: 15.28, window: 0.55, last14: Array(14).fill(0), modelName: 'Opus 5.5', capped: true };
@@ -442,7 +442,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the Usage card’s 
 // 19 Nov 2026, the owner: "i just changed the api key but my $ amount stayed the same". The open card follows the
 // account of the key in use: a new key's is checked, then its own month shows, the older dollars named. And later that
 // day, on "$168.88 left of $200": "remove the balance overall": no dollars beside the model, only "paused" at the cap.
-test.skipIf(needs('chrome', findChrome))('in a real browser: no dollars beside the model; the open Usage card follows a new API key’s own account', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: no dollars beside the model; the open Usage card follows a new API key’s own account', async () => {
   const p = await openPage();
   try {
     const old = { spent: 42.1, cap: null, resetsOn: Date.UTC(2026, 11, 1), month: 'November', today: 29.7, window: 0, last14: Array(14).fill(0), modelName: 'Opus 5.5', account: null };
@@ -469,7 +469,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: no dollars beside t
 
 // 19 Nov 2026, the owner: "can we add a feature to add multiple api keys? adding a small info box to the left of the api
 // to say what acct name it is?" The account box left of the model, its list of keys, and what each part sends.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the account box left of the model names the key in use; its list switches, names, adds and removes', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the account box left of the model names the key in use; its list switches, names, adds and removes', async () => {
   const p = await openPage();
   try {
     const keys = [
@@ -544,7 +544,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the account box lef
 // 20 Nov 2026, the owner: "can we add the ability to switch to a hearth api key here? … does it automatically have its
 // tools?", picked "Add it, and bring hearth's tools". hearth's key in the same list: a row that switches to it, its tools
 // (which its key does not bring) a row that signs in, and on hearth the box names it and the list goes back to Claude.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the account list switches to hearth\'s key and brings its tools; on hearth the box says so and goes back to Claude', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the account list switches to hearth\'s key and brings its tools; on hearth the box says so and goes back to Claude', async () => {
   const p = await openPage();
   try {
     const keys = [{ n: 1, id: 'claude', name: 'Personal', end: 'FwAA', orgEnd: '284a', month: 1.66, inUse: true, checking: false }];
@@ -588,7 +588,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the account list sw
 // The window's first seconds on a model on the service (18 Oct 2026, the owner, from pictures of the real window taken
 // as it opened): it said Ready with a green dot for the ~12 s the model was still loading there, "ctx 17% of 32k" until
 // it jumped to "2% of 256k", and "on effort". The states are the bridge's own (meterOf, modelNowOf, effortWords with start.jsx knownOf).
-test.skipIf(needs('chrome', findChrome))('in a real browser: a model still loading on the service is not Ready, shows no context size yet, and says thinking on', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a model still loading on the service is not Ready, shows no context size yet, and says thinking on', async () => {
   const p = await openPage();
   try {
     const name = 'Qwen3.6:35B-A3B', where = '203.0.113.9:60009';
@@ -634,7 +634,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a model still loadi
 
 // The model's questions in the window (19 Nov 2026, the owner: "i also cant select the answer correctly"): four questions
 // showed as one "Type something…" row, and a click counted its arrows from row 0, not from the row the box was on.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the model\'s questions show a tab each with their choices, and a click picks the choice clicked from the row the box is on', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the model\'s questions show a tab each with their choices, and a click picks the choice clicked from the row the box is on', async () => {
   const p = await openPage();
   try {
     const questions = askedQuestions({
@@ -717,7 +717,7 @@ const BAR = `[...document.querySelectorAll('.th8')].map((b) => b.textContent)`;
 // not in the bottom chat box"): each part a box with every step on a line, the part under way says what it does now; a
 // line opens in place and a finished part folds, in the page alone (18 Oct 2026, the owner: "when i click on the dropdown
 // or the boxes to expand or collapse, it doesnt work"), and what is new slides in while the rest keeps its elements.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the reply under way in parts, a step opens in place, a finished part folds, and the next state keeps both', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the reply under way in parts, a step opens in place, a finished part folds, and the next state keeps both', async () => {
   const p = await openPage();
   try {
     const t0 = Date.now() - 60_000, raw = turnRaw(t0);
@@ -779,7 +779,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the reply under way
 // A finished part rolls up by itself 10 s after it was drawn finished (16 Dec 2026, the owner: "after each row is built and
 // written, close it after 10 seconds automatically, so it doesnt say open", then their pick "1 · Roll up"); the part under
 // way stays open, and so does a part with a step opened by hand. The page's clock is moved on 11 s rather than waited for.
-test.skipIf(needs('chrome', findChrome))('in a real browser: a finished part rolls up 10 s after it ended; the part under way and one opened by hand stay open', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a finished part rolls up 10 s after it ended; the part under way and one opened by hand stay open', async () => {
   const p = await openPage();
   try {
     const t0 = Date.now() - 60_000, raw = turnRaw(t0);
@@ -807,7 +807,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a finished part rol
 // A reply done (27 Oct 2026, the owner's picks): a web search shows its query and its sources ("show lines during web
 // search, sources"), an answer that pastes a whole file folds to its first lines, Copy is only inside a box ("ONLY KEEP
 // IT INSIDE OF THE CODE BOX"), and the end line counts tool calls, not the model's replies.
-test.skipIf(needs('chrome', findChrome))('in a real browser: a web search with its sources, a pasted file folded, Copy inside boxes, and the end line in tool calls', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a web search with its sources, a pasted file folded, Copy inside boxes, and the end line in tool calls', async () => {
   const p = await openPage();
   try {
     // ended just now, so its box is still open (it folds 3 s after a reply ends, window-look.test.mjs)
@@ -855,7 +855,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a web search with i
 // The thinking as it streams (18 Oct 2026, the owner, with three pictures: "fix the thinking too, it moves the whole
 // page"; 27 Oct 2026, "NOW EVERUTHING LOOKS CUT OFF"): what streams grows with its text up to ten whole lines (five until
 // the card of 4 Dec 2026), its newest at the bottom, and nothing above it moves.
-test.skipIf(needs('chrome', findChrome))('in a real browser: what streams is ten whole lines at most, its newest in, and nothing above it moves', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: what streams is ten whole lines at most, its newest in, and nothing above it moves', async () => {
   const p = await openPage();
   try {
     const turnStart = Date.now();
@@ -884,7 +884,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: what streams is ten
 // The thinking, then the answer as it comes (18 Oct 2026, the owner: "put thinking in a box, i can expand and collapse
 // too?"; 27 Oct 2026, the timeline): the line under way says Thinking with its time bar, a press hides what streams and
 // that holds for the next reply; the answer as it comes takes the same place, the line then says Writing.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the thinking, then the answer as it comes, under the line under way, hidden by a press and kept so for the next reply', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the thinking, then the answer as it comes, under the line under way, hidden by a press and kept so for the next reply', async () => {
   const p = await openPage();
   try {
     const box = () => p.js(`(() => { const part = document.querySelector('.ch7.live'); if (!part) return null; const l = part.querySelector('[data-tail7]'), t = part.querySelector('.tail7'); return { tag: l.querySelector('.vb').textContent, said: [...document.querySelectorAll('#status .ln > .g:not(.ac)')].map((g) => g.textContent.trim()).join(' | '), tail: t ? t.textContent : null, mono: Boolean(t?.classList.contains('w')), h: Math.round(part.getBoundingClientRect().height) }; })()`);
@@ -923,7 +923,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the thinking, then 
 // hearth sends a tool call in one piece once it is written (21 Nov 2026: a dashboard file written for 5 minutes read
 // "Writing… 16 words" the whole time). After 15 s of quiet the line says it is writing its next step, with about how
 // much is written at the last reply's speed; before that, and on a service that streams its calls, it is as it was.
-test.skipIf(needs('chrome', findChrome))('in a real browser: a call hearth is still writing says so, with about how much is written', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a call hearth is still writing says so, with about how much is written', async () => {
   const p = await openPage();
   try {
     const turnStart = Date.now() - 300_000;
@@ -957,7 +957,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a call hearth is st
 // A reply with no words before its call (thinking off) sends nothing at all until the call is whole (21 Nov 2026: a
 // dashboard written for 11 minutes read "Waiting… for the model to read what is new" the whole time). Once reading what is
 // new should be done, and 15 s more, the line says it is writing; not before, and not while it waits in hearth's line.
-test.skipIf(needs('chrome', findChrome))('in a real browser: a step that has sent nothing past its reading time says it is writing its next step', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a step that has sent nothing past its reading time says it is writing its next step', async () => {
   const p = await openPage();
   try {
     const turnStart = Date.now() - 600_000;
@@ -993,7 +993,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a step that has sen
 // What it does while nothing has come (16 Dec 2026, the owner: "can we change the ui to include what its actually doing?
 // instead of it looking like its frozen?"): the steps to its first word, why it reads so much, where its time comes from,
 // a beat while the request is open, and past its usual time a warning with Esc and another server, which goes to the app.
-test.skipIf(needs('chrome', findChrome))('in a real browser: a long read says what it reads, why, and offers another server past its usual time', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a long read says what it reads, why, and offers another server past its usual time', async () => {
   const p = await openPage();
   try {
     const turnStart = Date.now() - 60_000;
@@ -1050,7 +1050,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a long read says wh
 // the agentic coder"): the prompt's tray draws each picture as itself over the box (the window server serves only the
 // files the app named), a click shows it full size and esc closes it, a sent message shows its pictures, and ⌘V of a
 // copied screenshot goes to the app as ctrl+v (its own key for the clipboard's picture) while text still pastes as text.
-test.skipIf(needs('chrome', findChrome))('in a real browser: an attached picture shows over the box and in the sent message, opens full size, and ⌘V of a picture goes as ctrl+v', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: an attached picture shows over the box and in the sent message, opens full size, and ⌘V of a picture goes as ctrl+v', async () => {
   const p = await openPage();
   try {
     // a real PNG, 2×2 red, and one the app never named
@@ -1099,7 +1099,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: an attached picture
 // The step under way as a card and the details at the chat box (4 Dec 2026, the owner's picks: "Inline card (Claude
 // Code)", the words as the model writes them, every detail, "combine it at the chat box", times shown and every row opened
 // and closed, "ensure the model is always shown as what is connected"). The bridge's call words (call-words.mjs callWords).
-test.skipIf(needs('chrome', findChrome))('in a real browser: the card shows a call as it is written, the strip at the chat box says who answers with the context and the to-do, and Open all opens every line', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the card shows a call as it is written, the strip at the chat box says who answers with the context and the to-do, and Open all opens every line', async () => {
   const p = await openPage();
   try {
     const t0 = Date.now() - 60_000, raw = turnRaw(t0);
@@ -1157,7 +1157,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the card shows a ca
 // 8 Dec 2026, the owner, with a screenshot of the strip reading "Explore… request 9:32 | running 0:00 0 tokens" and the bar
 // "0 steps · 9:32" while an explore helper (the app's search first, on hearth) took its 30th step: "i see no progress // or
 // is it working?". Their pick: while helpers work, the strip shows their time, steps and tokens; the bar counts their steps.
-test.skipIf(needs('chrome', findChrome))('in a real browser: while helpers work the strip shows their time, steps and tokens and the bar their steps; after them, as before', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: while helpers work the strip shows their time, steps and tokens and the bar their steps; after them, as before', async () => {
   const p = await openPage();
   try {
     const t0 = Date.now() - 572_000, ask = [{ key: 'u2', type: 'user', text: 'run its tests', cards: [] }];
@@ -1194,7 +1194,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: while helpers work 
 // 7 Dec 2026, the owner's pick "B · Like phone widgets": /connections in the window is a page of real cards (bridge.mjs
 // sends the board as data), the one that needs you red with its fix; a click opens a card or its fix, and the key field
 // is a real field whose key goes once, with Enter or Check & save, never drawn back.
-test.skipIf(needs('chrome', findChrome))('in a real browser: /connections is cards; the refused key’s fix and the key field send what the app needs', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: /connections is cards; the refused key’s fix and the key field send what the app needs', async () => {
   const p = await openPage();
   try {
     const cards = [
@@ -1240,7 +1240,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: /connections is car
 // up, the service's limit) and the sizes; a click on one sends it; a size past the limit is crossed and sends nothing.
 // 12 Dec 2026 (the owner: "raise it to 131 as the default now / ensure i can change it here fully, based on hearth"): hearth
 // at 128k by default, every size to 128k picked with a click; and a key hearth holds at 64k still shows 64k as its most.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the ctx pop-up shows the window’s meter and changes it with a click', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the ctx pop-up shows the window’s meter and changes it with a click', async () => {
   const p = await openPage();
   try {
     const { windowView } = await import('../src/app/context-window.mjs');
@@ -1281,7 +1281,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the ctx pop-up show
 // a real browser, its path recorded frame by frame: it lifts only past 4 px (a press that does not move is a click), keeps
 // the same place under the pointer all the way, the others slide aside one by one, and it lands with no jump; the order
 // is the server's after (⌘ numbers follow), the moved tab is shown; esc puts one back; ⌃⇧PageUp moves the shown one.
-test.skipIf(needs('chrome', findChrome))('in a real browser: a tab drags to another place naturally, and the order holds', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a tab drags to another place naturally, and the order holds', async () => {
   const p = await openPage();
   try {
     await p.say(base);
@@ -1362,7 +1362,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: a tab drags to anot
 // The redesign (11 Dec 2026, the owner's picks: one rail + tabs on top, the pages inside the window, Agents, Review, Git and
 // ⌘K): each place opens from the rail over the chat, a tab click is the chat again; Review keeps and undoes a hunk in the
 // real repo; the keys are not the conversation's while a place is in front; ⌘B folds the rail to icons.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the rail opens Agents, Review, Git and a hub page over the chat; Review keeps and undoes a hunk; ⌘K finds places; ⌘B folds the rail', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the rail opens Agents, Review, Git and a hub page over the chat; Review keeps and undoes a hunk; ⌘K finds places; ⌘B folds the rail', async () => {
   const p = await openPage();
   const { execSync } = await import('node:child_process');
   const sh = (c) => String(execSync(c, { cwd: p.folder, stdio: 'pipe' }));
@@ -1430,7 +1430,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the rail opens Agen
 // 14 Dec 2026 (the owner: "update the agentic coder ui too, so i can choose between api or a local model on the mac"):
 // 16 Dec 2026, the Agentic Coder to-do's #3 (the owner's picks: 3 keys in total, any mix of hearth and Claude; at 3, "+ Add"
 // asks which to swap out; /model and /connections whole inside the top pop-up with ← back).
-test.skipIf(needs('chrome', findChrome))('in a real browser: every key in one list, 3 at most, a 4th swaps one out; on hearth a Claude key switches back on it', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: every key in one list, 3 at most, a 4th swaps one out; on hearth a Claude key switches back on it', async () => {
   const p = await openPage();
   try {
     const sent = () => p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('');
@@ -1488,7 +1488,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: every key in one li
   } finally { await p.close(); }
 }, 60_000);
 
-test.skipIf(needs('chrome', findChrome))('in a real browser: /model and /connections open whole inside the model pop-up, with ← Back; the prompt stays below', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: /model and /connections open whole inside the model pop-up, with ← Back; the prompt stays below', async () => {
   const p = await openPage();
   try {
     const sent = () => p.got().filter((m) => m.from === 'keys').map((m) => m.data).join('');
@@ -1540,7 +1540,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: /model and /connect
 // "B", "ensure everything is aligned, centred"): Services then This Mac in one list, ✓ on the one in use, each row's
 // place, state and speed; typing filters, esc clears then closes; Get runs /model <id> get; ←→ change the effort and
 // the button says it; every part starts and ends the same distance from the menu's edges.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the model menu is one list of services and this Mac\'s models, filtered by typing, with Get and the effort, all aligned', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the model menu is one list of services and this Mac\'s models, filtered by typing, with Get and the effort, all aligned', async () => {
   const p = await openPage();
   try {
     const models = [{ id: 'hearth', word: 'hearth', name: 'hearth-4.0', where: 'employee.hearth.monster', on: true, st: 'online', ms: 420, ctx: '256k' }, { id: 'claude', word: 'claude', name: 'claude-opus-5-5', where: 'Claude API', on: false, ctx: '1M' }];
@@ -1623,7 +1623,7 @@ test.skipIf(needs('chrome', findChrome))('in a real browser: the model menu is o
 // the 2 agentic coders share conversations"): the model button opens a menu of the saved models and the efforts, a pick
 // typed as /remote and /effort are; the Chats list tags the other Mac's conversations, says it is shared, and asks first
 // before taking over one open in a window there.
-test.skipIf(needs('chrome', findChrome))('in a real browser: the model button opens its menu, and a pick runs /remote or /effort; the other Mac\'s chats are tagged and one open there asks first', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: the model button opens its menu, and a pick runs /remote or /effort; the other Mac\'s chats are tagged and one open there asks first', async () => {
   const p = await openPage();
   const { noteTheirOpen } = await import('../src/app/conv-sync.mjs');
   try {

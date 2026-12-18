@@ -31,6 +31,11 @@ process.env.AGENTIC_HOME = process.env.AGENTIC_TEST_USE_HOME || process.env.AGEN
 // A FORCE_COLOR that asked for no colour (0, false) stays that wish, as NO_COLOR.
 if (/^(0|false)$/i.test(process.env.FORCE_COLOR ?? '')) process.env.NO_COLOR ??= '1';
 delete process.env.FORCE_COLOR;
+// The one CI trace the tests keep (17 Dec 2026): GitHub's runner has Chrome, but its headless
+// Chrome draws differently from a Mac's — animations and transitions do not run as they do here —
+// so the real-browser tests name that as a skip there (needs.mjs, ci-browser). Set before the CI
+// names are cleared below, which is why the tests themselves never see CI.
+if (process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true') process.env.AGENTIC_ON_CI = '1';
 // No CI from the machine that runs the tests (6 Dec 2026): GitHub sets CI=true for every step, and an app a test starts
 // through the door or in the background inherits it, so Ink drew only its last frame and four door tests waited 30 s for
 // "? for shortcuts". The apps a test drives itself already run without it (pty.mjs withoutCi); now every one does, as

@@ -263,7 +263,12 @@ test('the code map: a line per top folder in MAP.md, every folder and its main f
 
 test('this repo\'s own docs/map is right: every path in it exists, no part over 2,000 tokens, no home path or address', () => {
   if (!existsSync(join(repoRoot, 'docs', 'map', 'MAP.md'))) return;
-  expect(checkMap(repoRoot)).toEqual([]);
+  // On the CI runner "this Mac's account" is "runner" — a word the maps use in plain English
+  // ("the test runner"), so the account check there flags words, not a leak (17 Dec 2026: it
+  // failed every run). Off the runner nothing is set aside, as before.
+  const onRunner = process.env.AGENTIC_ON_CI === '1';
+  const problems = checkMap(repoRoot).filter((p) => !(onRunner && p.endsWith("names this Mac's account")));
+  expect(problems).toEqual([]);
 });
 
 // The agent with a pretend service: what it is given of the maps and the pack.

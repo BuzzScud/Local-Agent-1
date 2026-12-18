@@ -121,7 +121,7 @@ test('the answers: looks good, check it, or words for the model; a page\'s missi
 
 // "Check it for me" runs the real layout check; what it finds is shown, and fixing it is asked too.
 const chrome = findChrome();
-test.skipIf(needs('chrome', () => chrome))('in a real browser: "Check it for me" finds the dead Download button and asks before fixing; "Fix it" sends it back', async () => {
+test.skipIf(needs('chrome', () => chrome) || needs('ci-browser'))('in a real browser: "Check it for me" finds the dead Download button and asks before fixing; "Fix it" sends it back', async () => {
   const keep = process.env.AGENTIC_LAYOUT;
   process.env.AGENTIC_LAYOUT = 'on';
   // The button's own path: with the check first (polishPage, design-pipeline.test.mjs) it would have run already.

@@ -88,7 +88,7 @@ test('the chat goes into the window just as before, and host.js is only for a pa
   expect(page).toContain('--win: #161618');
 });
 
-test.skipIf(needs('chrome', findChrome))('in a real browser, a page with only the chat: the window\'s box for the same reply, then a question answered by mouse and keys', async () => {
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser, a page with only the chat: the window\'s box for the same reply, then a question answered by mouse and keys', async () => {
   const p = await openPage();
   try {
     const conv = turnState(raw, false);
