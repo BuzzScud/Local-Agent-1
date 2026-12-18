@@ -417,6 +417,11 @@ button:focus-visible, .row:focus-visible, .card:focus-visible { outline: 2px sol
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .fuel.live .left::after { display: none; }
 }
+/* 17 Dec 2026 (the owner: "when i highlight text in the chat field, can you copy to clipboard? … let me click anywhere
+   and have it start from there"): the prompt box takes a click to put the cursor where it landed, and a highlight
+   anywhere in the chat copies itself. The box's caret and Send never join a highlight, nor the mode row's chips. */
+.prompt .t { user-select: text; -webkit-user-select: text; }
+.prompt .caret, .prompt .send, .modes { user-select: none; -webkit-user-select: none; }
 </style>
 </head>
 <body>
@@ -529,6 +534,48 @@ function downBar() {
 let screenWanted = null;
 function wantScreen() { const w = !S.last; if (w !== screenWanted) { screenWanted = w; send({ t: 'screen', on: w }); } }
 const keys = (data) => send({ t: 'keys', data });
+// The prompt box takes a click to put the cursor where it landed (17 Dec 2026, the owner: "when i type stuff in here i
+// cant go back … let me click anywhere and have it start from there"). The box is a picture the app draws, so the click
+// works out the place it landed on — where the browser puts the caret, wrapped rows and all — and says it as an act
+// (bridge.mjs act 'cursor'); the app moves the cursor as the arrow keys do, and the caret comes back with the next state.
+document.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const t = e.target.closest?.('.prompt .t');
+  if (!t || e.target.closest('.send') || !S.last) return;
+  let node = null, off = 0;
+  if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(e.clientX, e.clientY); if (r) { node = r.startContainer; off = r.startOffset; } }
+  else if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(e.clientX, e.clientY); if (p) { node = p.offsetNode; off = p.offset; } }
+  if (!node) return;
+  // The box draws its text, then the caret, then the argument's hint; the caret and the hint are not the text.
+  let at = 0, seen = false;
+  for (const n of t.childNodes) {
+    if (n === node) { seen = true; if (n.nodeType === 3) at += off; break; }
+    if (n.nodeType === 3 && !n.parentElement?.closest('.caret, .hint')) at += n.length;
+    else if (n.nodeType === 1 && !n.matches('.caret, .send')) { /* the caret span, the send button: nothing counted */ }
+  }
+  if (!seen) at = t.textContent.length; // past every letter: the end
+  send({ t: 'act', do: 'cursor', at });
+});
+// A highlight anywhere in the chat copies itself (17 Dec 2026, the owner: "when i highlight text in the chat field, can
+// you copy to clipboard?"), as the terminal's box does (app-watch.mjs): a moment after the drag stops, the words go to
+// the Mac clipboard through the app (bridge.mjs act 'copy'), and a note says so. A click that clears the highlight is
+// no copy, and neither is one inside a field or a workbench pane, whose own keys and selections are their own.
+let copyTimer = null, copyAt = '';
+document.addEventListener('selectionchange', () => {
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => {
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+    const node = sel.anchorNode;
+    const el = node?.nodeType === 1 ? node : node?.parentElement;
+    if (!el || el.closest('input, textarea, .tb, .wbx, .side, .drop, .alone')) return;
+    const text = sel.toString();
+    if (!text || text === copyAt) return;
+    copyAt = text;
+    send({ t: 'act', do: 'copy', text });
+    toast(`copied ${text.length} chars to clipboard`);
+  }, 250);
+});
 // d arrows (down when d > 0), then the key that answers: one key a write, a little apart (15 Oct 2026: the app takes
 // "↓↓↓" in one write as a single ↓, so a click on the third choice only moved one row).
 let moving = Promise.resolve();

@@ -3,7 +3,7 @@
 // (bridge.mjs) and the window server end to end with a stand-in app (server.mjs): its key, the state passed on,
 // keys passed back, the app's end; and the pill beside the model (bridge.mjs usageOf, meterOf).
 import { test, expect } from 'bun:test';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
@@ -244,6 +244,40 @@ test('the window\'s clicks do what the same thing typed does: a mode chip as /mo
   await act({ do: 'resume', id: 'conv-1' }, 3);
   expect(did[2]).toEqual(['resume', 'conv-1']);
   expect(self.holdRef.current).toBe(false); // the start page goes, as /resume <n> does
+  bridge.close();
+  srv.close();
+});
+
+// The prompt box as a text field in the window (17 Dec 2026, the owner: "when i type stuff in here i cant go back …
+// let me click anywhere and have it start from there … when i highlight text in the chat field, can you copy to
+// clipboard?"): a click says the place it landed on, the box takes the cursor there as a key would; a highlight's words
+// go to the Mac clipboard as the terminal's box copies them (app-watch.mjs).
+test('the window\'s clicks place the cursor and copy a highlight: act cursor moves it, act copy fills the clipboard', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'window-cursor-'));
+  const path = join(dir, 'b.sock');
+  const clip = join(dir, 'clipboard.txt');
+  process.env.AGENTIC_CLIPBOARD = clip;
+  let conn = null;
+  const srv = net.createServer((s) => { conn = s; });
+  await new Promise((r) => srv.listen(path, r));
+  const bridge = makeBridge(path, 'k');
+  let value = 'fix the tax rounding now', cursor = 24;
+  const self = { setInput: (next) => { const v = typeof next === 'function' ? next({ value, cursor }) : next; value = v.value; cursor = v.cursor; } };
+  bridge.publish({ items: [], live: { phase: 'idle' }, input: { value, cursor }, mode: 'ask', width: 100, columns: 100, rows: 30, stepsView: { steps: 'grouped', open: new Set() } }, self);
+  for (let i = 0; i < 40 && !conn; i++) await Bun.sleep(25);
+  const act = (m) => conn.write(`${JSON.stringify({ t: 'act', ...m })}\n`);
+  const settle = () => new Promise((r) => setTimeout(r, 100));
+  act({ do: 'cursor', at: 8 }); await settle();
+  expect([value, cursor]).toEqual(['fix the tax rounding now', 8]); // the text is as it was, the cursor where the click landed
+  act({ do: 'cursor', at: 999 }); await settle();
+  expect(cursor).toBe(24); // past the last letter: the end
+  act({ do: 'cursor', at: -4 }); await settle();
+  expect(cursor).toBe(0); // before the first: the start
+  act({ do: 'copy', text: 'Math.floor' }); await settle();
+  expect(readFileSync(clip, 'utf8')).toBe('Math.floor'); // the highlight, on the Mac clipboard
+  act({ do: 'copy', text: '' }); await settle();
+  expect(readFileSync(clip, 'utf8')).toBe('Math.floor'); // nothing selected: nothing copied
+  delete process.env.AGENTIC_CLIPBOARD;
   bridge.close();
   srv.close();
 });

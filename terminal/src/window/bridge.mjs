@@ -23,6 +23,8 @@ import { callWords } from './call-words.mjs';
 import { menuModels, menuEfforts, menuLocal, menuHealth } from '../app/model-menu.mjs';
 import { sharedLine, takeOverId } from '../app/app-shared.mjs';
 import { attachFeed, readFeedLine } from '../agent/feed.mjs';
+import { copyToClipboard } from '../app/clipboard.mjs';
+import { withUndo } from '../app/edit-input.mjs';
 
 // The question box as it stands (app-ask.mjs): every tab, the row you are on, the ticks, what you typed and the answers
 // so far (19 Nov 2026, the owner: "i also cant select the answer correctly"). Before, the window drew the request's
@@ -146,6 +148,13 @@ export function makeBridge(path = process.env.AGENTIC_WINDOW_SOCK, key = process
     else if (typeof m.do === 'string' && m.do.startsWith('conn-')) self.connectionsAct?.(m);
     // the ctx pop-up's sizes (panels-context.mjs setContextWindow)
     else if (m.do === 'ctx-set' && Number(m.n) > 0) self.setContextWindow?.(Number(m.n));
+    // A click in the window's prompt box puts the cursor there (17 Dec 2026, the owner: "let me click anywhere and have
+    // it start from there"): the box is a picture in the window, so the click says the place it landed on, and the box
+    // takes it as a key would. A highlight's copy is its own (17 Dec 2026: highlight text, it is on the Mac clipboard).
+    else if (m.do === 'cursor' && Number.isFinite(m.at) && self.setInput) {
+      self.setInput((p) => withUndo(p, { value: p.value, cursor: Math.max(0, Math.min(m.at | 0, p.value.length)), anchor: null }));
+    }
+    else if (m.do === 'copy' && typeof m.text === 'string' && m.text) copyToClipboard(m.text);
     // A click on a question's row or tab (9 Dec 2026): what was clicked, worked out against the question as it is now
     // (keys-pickers.mjs permPick), never ↑/↓ counted from the window's last screen.
     else if (m.do === 'pick') self.permPick?.(m);

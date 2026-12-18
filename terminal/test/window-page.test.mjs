@@ -1672,3 +1672,39 @@ test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real brows
     expect(p.errors).toEqual([]);
   } finally { await p.close(); }
 }, 90_000);
+
+// The prompt box as a text field (17 Dec 2026, the owner: "when i type stuff in here i cant go back … let me click
+// anywhere and have it start from there … when i highlight text in the chat field, can you copy to clipboard?"): a click
+// in the box says the place it landed on (act cursor), and a highlight anywhere in the chat copies itself (act copy).
+test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real browser: a click in the prompt box puts the cursor there, and a highlight copies itself', async () => {
+  const p = await openPage();
+  try {
+    await p.say({ ...base, input: { value: 'fix the tax rounding now', cursor: 24 } });
+    const acts = () => p.got().filter((m) => m.from === 'socket' && m.t === 'act').map(({ from, t, ...m }) => m);
+    // A click on "tax" (the 5th letter, 0-based 4) says where it landed; the caret span and the Send button are not text.
+    const at = await p.js(`(() => { const t = document.querySelector('.prompt .t'), w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.textContent.indexOf('tax'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.collapse(true); const b = r.getBoundingClientRect(); return { x: b.x, y: b.y + b.height / 2 }; } } return null; })()`);
+    expect(at).not.toBeNull();
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await p.on('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
+    await Bun.sleep(200);
+    expect(acts().filter((m) => m.do === 'cursor')).toEqual([{ do: 'cursor', at: 8 }]);
+    // A click past the last letter lands at the end; a click on the hint or the caret is not the text either.
+    const end = await p.js(`(() => { const t = document.querySelector('.prompt .t'), r = t.getBoundingClientRect(); return { x: r.x + r.width - 4, y: r.y + r.height / 2 }; })()`);
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await p.on('Input.dispatchMouseEvent', { type, x: end.x, y: end.y, button: 'left', clickCount: 1 });
+    await Bun.sleep(200);
+    expect(acts().filter((m) => m.do === 'cursor').map((m) => m.at)).toEqual([8, 24]);
+    // A highlight in the conversation copies itself: the words go to the app as act copy, and a note says so.
+    const word = await p.js(`(() => { const el = [...document.querySelectorAll('#convo *')].find((e) => e.children.length === 0 && e.textContent.includes('Math.floor')); const r = document.createRange(); const n = [...el.childNodes].find((c) => c.nodeType === 3 && c.textContent.includes('Math.floor')); r.setStart(n, n.textContent.indexOf('Math.floor')); r.setEnd(n, n.textContent.indexOf('Math.floor') + 'Math.floor'.length); const b = r.getBoundingClientRect(); return { x: b.x, y: b.y + b.height / 2, text: r.toString() }; })()`);
+    expect(word.text).toBe('Math.floor');
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseMoved', 'mouseReleased']) await p.on('Input.dispatchMouseEvent', { type, x: word.x, y: word.y, button: 'left', clickCount: 1 });
+    await p.js(`(() => { const el = [...document.querySelectorAll('#convo *')].find((e) => e.children.length === 0 && e.textContent.includes('Math.floor')); const n = [...el.childNodes].find((c) => c.nodeType === 3 && c.textContent.includes('Math.floor')); const r = document.createRange(); r.setStart(n, n.textContent.indexOf('Math.floor')); r.setEnd(n, n.textContent.indexOf('Math.floor') + 'Math.floor'.length); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return true; })()`);
+    for (let i = 0; i < 40 && !acts().some((m) => m.do === 'copy'); i++) await Bun.sleep(50);
+    expect(acts().filter((m) => m.do === 'copy')).toEqual([{ do: 'copy', text: 'Math.floor' }]);
+    expect(await p.js(`document.querySelector('.toast')?.textContent`)).toBe('copied 10 chars to clipboard');
+    // A click that clears the highlight copies nothing more.
+    const before = acts().filter((m) => m.do === 'copy').length;
+    await p.click('[data-act="side"]');
+    await Bun.sleep(400);
+    expect(acts().filter((m) => m.do === 'copy').length).toBe(before);
+    expect(p.errors).toEqual([]);
+  } finally { await p.close(); }
+}, 60_000);
