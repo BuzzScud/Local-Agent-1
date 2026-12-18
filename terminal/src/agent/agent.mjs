@@ -8,7 +8,7 @@ import { HEARTH_WRITE_DEF, resolvePath, toolSchemas } from './tools.mjs';
 import { DONT_ASK, isOwnOpen, isSelf, protectedBy, testRunOf } from './permissions.mjs';
 import { gitSummary, isHomeFolder, notesRoom, projectNotes, promptSetOf, systemPrompt, testCommand } from './prompt.mjs';
 import { lookSecs } from './look.mjs';
-import { guidePath, guidesList, harnessOf, readGuides, readHelperAgents, readSkills, rulesSetOf, skillPath, skillsList, toolUseFor } from './prompt-files.mjs';
+import { guidePath, guidesList, harnessOf, readGuides, readHelperAgents, readSkills, rulesSetOf, skillPath, shownSkillPath, skillsList, toolUseFor } from './prompt-files.mjs';
 import { homedir } from 'node:os';
 import { isCodeProject } from '../flows/index.mjs';
 import { findChrome } from '../flows/layoutcheck.mjs';
@@ -584,7 +584,7 @@ export class Agent extends EventEmitter {
       const agents = this.agentsOffered();
       const mcp = this.mcpInPrompt ?? '';
       const remote = set === 'remote' ? `${JSON.stringify(harnessOf())}\u0000${guidesList(readGuides(set, { agents, mcp: Boolean(mcp) }), { path: guidePath(this.cwd) })}` : '';
-      return `${set}\u0000${set === 'remote' ? `${agents}${this.model?.remote?.here ? ' here' : ''}` : ''}\u0000${projectNotes(this.cwd, Infinity, { memory: false }).text}\u0000${toolUseFor(set, undefined, { mcp, web: Boolean(this.webTools()?.fetch) })}\u0000${skillsList(readSkills(undefined, set), { path: skillPath(this.cwd) })}\u0000${remote}`;
+      return `${set}\u0000${set === 'remote' ? `${agents}${this.model?.remote?.here ? ' here' : ''}` : ''}\u0000${projectNotes(this.cwd, Infinity, { memory: false }).text}\u0000${toolUseFor(set, undefined, { mcp, web: Boolean(this.webTools()?.fetch) })}\u0000${skillsList(readSkills(undefined, set), { path: shownSkillPath(this.cwd) })}\u0000${remote}`;
     } catch { return null; }
   }
   promptFilesChanged() {

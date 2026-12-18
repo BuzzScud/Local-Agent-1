@@ -6,7 +6,7 @@ import { ASK_NOTE, wantsQuestions } from './questions.mjs';
 import { isHomeFolder } from './prompt.mjs';
 import { kindText } from './rules.mjs';
 import { LOOK_NOTE, LOOK_NOTE_DATA } from './look.mjs';
-import { skillNote, skillPath, skillWhere } from './prompt-files.mjs';
+import { skillNote, shownSkillPath, skillWhere } from './prompt-files.mjs';
 import { noteSkillUse } from './skill-store.mjs';
 import { mathNotes } from './expertise.mjs';
 import { briefNote, designNotes, designSettings, isDesignRequest, mixTurn, pickCards } from './design.mjs';
@@ -105,7 +105,7 @@ export class NotesPart {
       this.turn.check = checkInText(text);
     }
     if (skill && request?.role === 'user' && typeof request.content === 'string') {
-      this.turn.skill = { request, notes: skillNote(skill, { path: skillPath(this.cwd) }), name: skill.name };
+      this.turn.skill = { request, notes: skillNote(skill, { path: shownSkillPath(this.cwd) }), name: skill.name };
       this.turn.fence = new Set(skill.fence ?? []);
       ledgerOf(this).add(this.turn.skill.notes);
       const fence = skill.fence?.length ? `; fence: ${skill.fence.join(', ')}` : '';
