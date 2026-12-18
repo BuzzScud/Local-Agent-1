@@ -8,7 +8,7 @@ import { RULES } from './rules.mjs';
 import { memoryNotes } from './facts.mjs';
 import { rulesRoomFor } from './room.mjs';
 import { importedFiles, mapOf } from './rule-imports.mjs';
-import { toolUseFor, TOOL_USE_OLD, readSkills, skillsList, skillPath, readGuides, guidesList, guidePath, harnessOf } from './prompt-files.mjs';
+import { toolUseFor, TOOL_USE_OLD, readSkills, skillsList, skillPath, shownSkillPath, readGuides, guidesList, guidePath, harnessOf } from './prompt-files.mjs';
 
 // The home folder and its Desktop, Documents and Downloads: places to start
 // from, not projects. Agentic Coder answers from what it knows there, and goes into a
@@ -265,7 +265,7 @@ export const ON_THIS_MAC = 'You run on this Mac, behind a model service; the too
 function remotePrompt({ cwd, notes, git, today, tests, example, math, instructions, toolUse, skills, agents, mcp, web = false, here = false }) {
   const h = harnessOf();
   const guides = guidesList(readGuides('remote', { agents, mcp: Boolean(mcp) }), { path: guidePath(cwd), intro: h.guides });
-  const list = skillsList(skills ?? readSkills(undefined, 'remote'), { path: skillPath(cwd) });
+  const list = skillsList(skills ?? readSkills(undefined, 'remote'), { path: shownSkillPath(cwd) });
   return `${here ? h.who.replace(ANOTHER_MACHINE, ON_THIS_MAC) : h.who}
 
 ${instructionBlock(instructions)}
@@ -298,7 +298,7 @@ export function systemPrompt({ cwd, notes = '', git = 'unknown', date = new Date
   const now = promptVersion() !== 'old';
   if (set === 'remote' && now) return remotePrompt({ cwd, notes, git, today, tests, example, math, instructions, toolUse: helperLine ? `${toolUse ?? toolUseFor('remote', undefined, { mcp, web })}\n${HELPER_LINE}` : toolUse, skills, agents, mcp, web, here });
   const tooling = `${toolUse ?? (now ? toolUseFor('local', undefined, { mcp }) : TOOL_USE_OLD)}${helperLine ? `\n${HELPER_LINE}` : ''}`;
-  const list = now ? skillsList(skills ?? readSkills(), { path: skillPath(cwd) }) : '';
+  const list = now ? skillsList(skills ?? readSkills(), { path: shownSkillPath(cwd) }) : '';
   return `You are Agentic Coder, a coding assistant in the user's terminal on their Mac. You work inside one project folder and use tools to read, search, change and test code. You can see the files only through your tools.
 
 You are inside the project's folder. Use paths relative to it, and "." for the folder itself. Never type a full path.

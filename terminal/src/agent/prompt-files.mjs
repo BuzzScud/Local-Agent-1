@@ -391,6 +391,23 @@ export function skillPath(cwd) {
   return 'SKILLS';
 }
 
+// The same path as the instructions show it: the folder the skills really live in
+// (~/.agentic-coder/skills) when the project has no folder of its own, so a model
+// Reads the true path first try. 17 Dec 2026, the screenshots from two stuck chats:
+// from the home folder the model guessed ~/Desktop/SKILLS and ~/.agentic/skills and
+// burned steps on "File not found" before opening SKILLS/<name> at all. null when
+// the project has its own SKILLS folder (Rules/SKILLS) or none are kept.
+export function shownSkillPath(cwd) {
+  if (skillPath(cwd) === 'Rules/SKILLS') return 'Rules/SKILLS';
+  const dir = skillsDir();
+  try { if (!readdirSync(dir).some((f) => f.endsWith('.md'))) return 'SKILLS'; } catch { return 'SKILLS'; }
+  const home = process.env.HOME;
+  // The app's own home (~/.agentic-coder): shown as ~ so the path is short and the same everywhere.
+  // Another home (a test's throwaway, a copy of the app): shown as it is, so the read lands there.
+  if (home && dir.startsWith(`${home}/.agentic-coder/`)) return `~/.agentic-coder${dir.slice(home.length + '.agentic-coder'.length)}`;
+  return home && dir.startsWith(`${home}/`) ? `~${dir.slice(home.length)}` : dir;
+}
+
 // The list in the instructions: every skill by the path that opens it. The library's are counted, not listed (95 of
 // them were about 12k tokens at the top of every conversation): full, as Read gives the list, names them all, each
 // with a short About, and find keeps the ones that say a word.
@@ -420,17 +437,36 @@ ${[...skills.map((s) => row(s)), ...(shelf.length ? [`- ${path}: ${shelf.length}
 // a SKILLS folder, only "Rules/SKILLS" and "Rules/SKILLS/<name>" open the rules.
 // null: not such a path (a project's own SKILLS.md, or its own SKILLS folder).
 // more: Read's own find, offset and limit: find narrows the list, offset and limit read a long skill in parts.
+// A path under the folder the skills really live in ("~/.agentic-coder/skills/<name>", the
+// absolute form, the library's too) opens the skill the same way "SKILLS/<name>" does
+// (17 Dec 2026, the stuck chats guessed this path and got "File not found").
+// [undefined, name]: readSkillPath and skillTarget read m[1] as the slug.
+function homeSkillMatch(raw) {
+  const dir = skillsDir();
+  if (!dir) return null;
+  const home = process.env.HOME;
+  const dirs = [dir, home && dir.startsWith(`${home}/`) ? `~${dir.slice(home.length)}` : null].filter(Boolean)
+    .map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  // the folder itself opens the list; a name under it (the library's too) opens that skill
+  const bare = new RegExp(`^(?:\\.\\/)?(?:${dirs.join('|')})\\/?$`).test(raw);
+  if (bare) return [undefined, undefined];
+  const m = new RegExp(`^(?:\\.\\/)?(?:${dirs.join('|')})\\/(?:library\\/)?(.+?)(?:\\.md)?\\/?$`).exec(raw);
+  return m ? [undefined, m[1]] : null;
+}
+
 export function readSkillPath(cwd, p, skills, more = {}) {
   // Not "SKILLS.md": that is a file a project may have or be asked to make.
   const raw = String(p ?? '').trim();
-  const m = /^(?:\.\/)?(?:Rules\/)?SKILLS(?:\/(.+?)(?:\.md)?)?\/?$/.exec(raw);
+  const m = /^(?:\.\/)?(?:Rules\/)?SKILLS(?:\/(.+?)(?:\.md)?)?\/?$/.exec(raw) ?? homeSkillMatch(raw);
   if (!m) return null;
   const path = skillPath(cwd);
   const askedRules = /^(?:\.\/)?Rules\/SKILLS(?:\/|$)/.test(raw);
   if (path === 'Rules/SKILLS' && !askedRules) return null;
   const all = skills ?? readSkills();
   if (!listed(all).length && !(m[1] && all.length)) return { error: 'There are no skills (SKILLS.md has none).' };
-  const shown = path;
+  // Opened by the folder the skills live in: the list and the skill wear that path, so the
+  // "Read … for the rest" hints and the Edit line name a path that opens (17 Dec 2026).
+  const shown = homeSkillMatch(raw) ? shownSkillPath(cwd) : path;
   if (!m[1]) return { text: skillsList(all, { path: shown, full: true, find: more.find }) };
   const want = slugOf(m[1]);
   const s = all.find((x) => x.slug === want);
@@ -451,11 +487,13 @@ const skillText = (s, shown, { offset, limit } = {}) => {
 // { list: true } for "SKILLS" itself, null when the path is not a skill's (as readSkillPath reads it).
 export function skillTarget(cwd, p) {
   const raw = String(p ?? '').trim();
-  const m = /^(?:\.\/)?(?:Rules\/)?SKILLS(?:\/(.+?)(?:\.md)?)?\/?$/.exec(raw);
+  const near = /^(?:\.\/)?(?:Rules\/)?SKILLS(?:\/(.+?)(?:\.md)?)?\/?$/.exec(raw);
+  const m = near ?? homeSkillMatch(raw);
   if (!m) return null;
   if (skillPath(cwd) === 'Rules/SKILLS' && !/^(?:\.\/)?Rules\/SKILLS(?:\/|$)/.test(raw)) return null;
   if (!m[1] || m[1].includes('/')) return { list: true, path: skillPath(cwd) };
-  return { slug: slugOf(m[1]), name: m[1], path: skillPath(cwd) };
+  // The real folder (homeSkillMatch): Write/Edit of it changes the saved file, as SKILLS/<name> does.
+  return { slug: slugOf(m[1]), name: m[1], path: near ? skillPath(cwd) : shownSkillPath(cwd) };
 }
 
 // A path near the ones the instructions give, which models reach for: "SKILLS.md" or

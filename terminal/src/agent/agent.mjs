@@ -4,11 +4,12 @@
 import { EventEmitter } from 'node:events';
 import { endpointOf, HEARTH_CTX, HEARTH_JOBS } from '../../../models/index.mjs';
 import { focusedInstructions, readInstructions, replaceInstructionBlock, withModelNotes } from './instructions.mjs';
+import { clearCheckpoint } from './checkpoint.mjs';
 import { HEARTH_WRITE_DEF, resolvePath, toolSchemas } from './tools.mjs';
 import { DONT_ASK, isOwnOpen, isSelf, protectedBy, testRunOf } from './permissions.mjs';
 import { gitSummary, isHomeFolder, notesRoom, projectNotes, promptSetOf, systemPrompt, testCommand } from './prompt.mjs';
 import { lookSecs } from './look.mjs';
-import { guidePath, guidesList, harnessOf, readGuides, readHelperAgents, readSkills, rulesSetOf, skillPath, skillsList, toolUseFor } from './prompt-files.mjs';
+import { guidePath, guidesList, harnessOf, readGuides, readHelperAgents, readSkills, rulesSetOf, skillPath, shownSkillPath, skillsList, toolUseFor } from './prompt-files.mjs';
 import { homedir } from 'node:os';
 import { isCodeProject } from '../flows/index.mjs';
 import { findChrome } from '../flows/layoutcheck.mjs';
@@ -584,7 +585,7 @@ export class Agent extends EventEmitter {
       const agents = this.agentsOffered();
       const mcp = this.mcpInPrompt ?? '';
       const remote = set === 'remote' ? `${JSON.stringify(harnessOf())}\u0000${guidesList(readGuides(set, { agents, mcp: Boolean(mcp) }), { path: guidePath(this.cwd) })}` : '';
-      return `${set}\u0000${set === 'remote' ? `${agents}${this.model?.remote?.here ? ' here' : ''}` : ''}\u0000${projectNotes(this.cwd, Infinity, { memory: false }).text}\u0000${toolUseFor(set, undefined, { mcp, web: Boolean(this.webTools()?.fetch) })}\u0000${skillsList(readSkills(undefined, set), { path: skillPath(this.cwd) })}\u0000${remote}`;
+      return `${set}\u0000${set === 'remote' ? `${agents}${this.model?.remote?.here ? ' here' : ''}` : ''}\u0000${projectNotes(this.cwd, Infinity, { memory: false }).text}\u0000${toolUseFor(set, undefined, { mcp, web: Boolean(this.webTools()?.fetch) })}\u0000${skillsList(readSkills(undefined, set), { path: shownSkillPath(this.cwd) })}\u0000${remote}`;
     } catch { return null; }
   }
   promptFilesChanged() {
@@ -618,7 +619,7 @@ export class Agent extends EventEmitter {
   // and `coding -p` give one), so a move to another project switches the lists;
   // read at every call, so a rule saved in another window counts at once.
   savedRules() { return (typeof this.permissions === 'function' ? this.permissions(this.cwd) : this.permissions) ?? null; }
-  reset(system) { if (system == null) this.settleSystem(); this.systemNext = null; this.systemKnown = null; this.topBefore = null; for (const j of this.jobs.all) j.orphan = true; this.jobNews = []; this.conversation = newConversation(); this.messages = [{ role: 'system', content: system ?? this.messages[0].content }]; this.todos = null; this.readFiles = new SeenFiles(); this.mapGiven = false; this.keptWrite = null; this.desktopAsked = false; this.desktopMade = null; this.mcpFrozen = null; this.mcpResumed = null; this.mcpPlans = null; this.toolPlace = null; this.toolsJoined = []; this.timedTo = 0; this.cardsGiven = new Set(); this.rulesNested = null; this.task = null; this.ledger.used = 0; this.ledger.add(this.messages[0].content, 1200); }
+  reset(system) { if (system == null) this.settleSystem(); this.systemNext = null; this.systemKnown = null; this.topBefore = null; for (const j of this.jobs.all) j.orphan = true; this.jobNews = []; this.conversation = newConversation(); this.messages = [{ role: 'system', content: system ?? this.messages[0].content }]; this.todos = null; clearCheckpoint(this.cwd); this.readFiles = new SeenFiles(); this.mapGiven = false; this.keptWrite = null; this.desktopAsked = false; this.desktopMade = null; this.mcpFrozen = null; this.mcpResumed = null; this.mcpPlans = null; this.toolPlace = null; this.toolsJoined = []; this.timedTo = 0; this.cardsGiven = new Set(); this.rulesNested = null; this.task = null; this.ledger.used = 0; this.ledger.add(this.messages[0].content, 1200); }
   // A new conversation (/clear) starts in the folder Agentic Coder was started
   // in: a yes to "Work in <project>?" lasts for its conversation only, and each
   // project can be offered again. True when it moved back.

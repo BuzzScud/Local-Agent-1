@@ -92,7 +92,7 @@ export const RESULT_MAX = 30_000; // the most characters one tool result keeps (
 // ran into the end of the memory (chart bug, 25 Sep). The thinking part is the
 // model's own budget, so raising it in model.mjs leaves the answer its 2,048.
 export const replyRoom = (thinking, budget = 2048) => (thinking ? 2048 + budget : 2048);
-export const NOTES_ROOM = 700; // tokens for its notes when memory fills (about 200 words, with room to spare)
+export const NOTES_ROOM = 900; // tokens for its notes when memory fills (a structured note of up to ~300 words — 17 Dec 2026, long tasks — with room to spare)
 // Its notes think only briefly. With the full thinking cap, Bonsai's thinking took all
 // 700 tokens three times running and left no notes (countdown card, 1 Oct).
 export const NOTES_THINK = 128;

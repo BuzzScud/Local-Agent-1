@@ -1,7 +1,7 @@
 // The Prompt files (30 Sep 2026): TOOLS.md and SKILLS.md in terminal/rules/, and
 // the hub's Instructions tabs 06–08 that save them and a folder's AGENTS.md.
 import { test, expect, beforeEach, afterEach } from 'bun:test';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, symlinkSync, lstatSync, copyFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, symlinkSync, lstatSync, copyFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -137,6 +137,35 @@ test('the instructions: TOOLS.md is the Tool use part word for word, the skills 
   } finally { if (old === undefined) delete process.env.AGENTIC_PROMPT; else process.env.AGENTIC_PROMPT = old; }
 });
 
+test('the skills list shows the folder they live in (~/.agentic-coder/skills), and Read serves that path', async () => {
+  // 17 Dec 2026, two stuck chats: from the home folder the model guessed ~/Desktop/SKILLS and
+  // ~/.agentic/skills and burned steps on "File not found" before opening SKILLS/<name>.
+  const { writeSkillFile } = await import('../src/agent/skill-store.mjs');
+  const { shownSkillPath } = await import('../src/agent/prompt-files.mjs');
+  expect(shownSkillPath(proj)).toBe('SKILLS'); // nothing saved in the home yet: the short path stands
+  writeSkillFile('deploy-the-site', '## Deploy the site\n- Words: deploy the site\n\n1. Run bun run build.\n');
+  // the throwaway home is not under ~, so the folder is shown as it is; on this Mac (~/.agentic-coder) it is ~/.agentic-coder/skills
+  const shown = shownSkillPath(proj);
+  expect(shown).toBe(join(HOME, 'skills'));
+  const p = systemPrompt({ cwd: proj, git: 'none' });
+  expect(p).toContain(`- ${shown}/write-a-test: add a test for one behaviour and run just that test file`);
+  expect(p).not.toContain('- SKILLS/write-a-test');
+  // Read of the path the list gives opens the skill, wearing the path it was asked by
+  const r = await execute('Read', { path: `${shown}/write-a-test` }, {}, { cwd: proj });
+  expect([r.error, r.text]).toEqual([undefined, `${shown}/write-a-test (Write a test):\n1. Find the tests.\n2. Run only that test file.`]);
+  // the list itself opens by the same path
+  expect((await execute('Read', { path: shown }, {}, { cwd: proj })).text).toContain(`- ${shown}/explain-a-file`);
+  // a saved skill under the real folder: Edit changes it, as SKILLS/<name> does
+  const w = prepare('Edit', { path: `${shown}/deploy-the-site`, old_text: '1. Run bun run build.', new_text: '1. Build, then check.' }, { cwd: proj });
+  expect(w.error).toBeUndefined();
+  expect(w.skill.slug).toBe('deploy-the-site');
+  // a project with a SKILLS folder of its own still shows Rules/SKILLS
+  mkdirSync(join(proj, 'SKILLS'));
+  expect(shownSkillPath(proj)).toBe('Rules/SKILLS');
+  // the saved skill goes with the test: later tests see a home with none (as before)
+  rmSync(join(HOME, 'skills'), { recursive: true, force: true });
+});
+
 test('the file on disk is read at each use; without one, the copy built into the app', () => {
   expect(readPromptFile('skills')).toMatchObject({ from: 'disk', text: SKILLS });
   process.env.AGENTIC_RULES_DIR = join(rules, 'nowhere');
@@ -148,7 +177,7 @@ test('Read SKILLS/<name> opens one skill and SKILLS the list; they are read-only
   expect(readSkillPath(proj, 'SKILLS/write-a-test').text).toBe('SKILLS/write-a-test (Write a test):\n1. Find the tests.\n2. Run only that test file.');
   expect(readSkillPath(proj, './SKILLS/Write a test.md').text).toContain('(Write a test)');
   expect(readSkillPath(proj, 'SKILLS').text).toContain('- SKILLS/explain-a-file');
-  expect(readSkillPath(proj, 'SKILLS/nope').error).toContain('The skills: SKILLS/write-a-test, SKILLS/explain-a-file.');
+  expect(readSkillPath(proj, 'SKILLS/nope').error).toContain('The skills: SKILLS/write-a-test, SKILLS/explain-a-file');
   expect(readSkillPath(proj, 'SKILLS.md')).toBeNull();
   expect(readSkillPath(proj, 'src/SKILLS/x')).toBeNull();
   const r = await execute('Read', { path: 'SKILLS/explain-a-file' }, {}, { cwd: proj });
@@ -315,7 +344,7 @@ test('the agent: a skill\'s steps go with the request and the focused paths are 
     expect(loop.length).toBeGreaterThan(0);
     const asked = loop[0].messages.findLast((m) => m.role === 'user').content;
     expect(asked).toContain('add a test for the total in cart.mjs\n\n(Skill "Write a test" from SKILLS.md: this request uses its words, so follow its steps:\n1. Find the tests.');
-    expect(loop[0].messages[0].content).toContain('- SKILLS/write-a-test:');
+    expect(loop[0].messages[0].content).toContain('- SKILLS/write-a-test:'); // no saved skill in this test's home yet: the short path
     expect(fake.requests.some((r) => r.response_format?.type === 'json_schema' && /test first|failing test/i.test(JSON.stringify(r.messages)))).toBe(false);
     // the model opened the skill with Read: the steps came back as the tool's result
     const result = agent.messages.find((m) => m.role === 'tool');

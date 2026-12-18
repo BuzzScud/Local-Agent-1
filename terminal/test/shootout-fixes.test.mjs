@@ -16,6 +16,7 @@ const { parseArgs, toolNameOf, patchOps, desktopDefault } = await import('../src
 const { startFakeServer } = await import('./fake-server.mjs');
 const { MODELS, DEFAULT_MODEL, setEndpoint, dropEndpoint } = await import('../../models/index.mjs');
 const { fakeOllama } = await import('./fake-ollama.mjs');
+const { NOTES_ROOM } = await import('../src/agent/agent-said.mjs');
 
 const local = MODELS[DEFAULT_MODEL];
 const remote = { ...local, remote: { kind: 'openai', label: 'the service', ollama: '0.12.0' }, harness: { read: { whole: 400 } } };
@@ -190,7 +191,7 @@ test('the notes when memory fills ask a model on a service with thinking off, wi
     const req = fake.requests.filter((r) => r.messages).at(-1);
     expect(JSON.stringify(req.messages.at(-1))).toContain('memory is nearly full');
     expect(JSON.stringify(req)).not.toMatch(/"(enable_thinking|think)":true/);
-    expect(req.max_tokens ?? req.options?.num_predict).toBe(700 + 1024);
+    expect(req.max_tokens ?? req.options?.num_predict).toBe(NOTES_ROOM + 1024);
   } finally { await fake.close(); }
 });
 
