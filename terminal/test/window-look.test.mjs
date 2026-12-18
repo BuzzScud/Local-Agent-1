@@ -239,7 +239,7 @@ test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real brows
         short, tiny,
         body: /monospace/.test(getComputedStyle(document.body).fontFamily),
         para: parseFloat(getComputedStyle(para).maxWidth), table: getComputedStyle(table).maxWidth,
-        subOn: getComputedStyle(document.querySelector('.subb.on')).color === getComputedStyle(document.querySelector('.pill')).color,
+        subOn: (() => { const probe = document.createElement('span'); probe.style.color = 'var(--accent)'; document.body.appendChild(probe); const acc = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(document.querySelector('.subb.on')).color === acc; })(),
       };
     })()`);
     expect(got).toEqual({ mute: '#6d6d74', carDrawn: true, short: [], tiny: [], body: false, para: 760, table: 'none', subOn: true });

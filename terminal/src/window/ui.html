@@ -78,11 +78,14 @@ button { font: inherit; color: inherit; }
 .tb .r { justify-content: flex-end; }
 /* narrower than fitBar's last step: the button groups are cut at their column's edge, never under the pill or past the window */
 .tb .l, .tb .r { overflow: hidden; }
-/* the model's pill stays in the middle; the usage pill sits to its right, so nothing moves when it comes or goes */
+/* the middle is one centred group (18 Dec 2026, the owner: the model's pill moves into the model menu): the account
+   box, the usage's place and the model's way open, in that order, so nothing sits under anything else */
 .tb .c { position: relative; overflow: visible; }
-#uslot { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 6px; display: flex; }
-/* the account box, left of the model (19 Nov 2026): whose Claude API key is in use; a click lists your keys */
-#aslot { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 6px; display: flex; }
+#aslot, #uslot, #mslot { display: flex; align-items: center; }
+/* the model's way open (18 Dec 2026): the pill's name, effort and state moved into the model menu's head, so the middle
+   keeps only the dot and the caret — the way into the menu */
+.mbtn { height: 28px; border-radius: 14px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.mbtn:hover, .mbtn.open { border-color: rgba(255,255,255,.24); color: var(--text); }
 .abox { height: 28px; border-radius: 14px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); padding: 0 10px 0 12px; display: inline-flex; align-items: center; gap: 6px; font: var(--t-meta) var(--sans); white-space: nowrap; cursor: pointer; }
 .abox:hover, .abox.open { border-color: rgba(255,255,255,.24); color: var(--text); }
 .abox .nm { color: var(--text); font-weight: 500; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
@@ -95,7 +98,6 @@ button { font: inherit; color: inherit; }
 .tb.f1 .seg .tx, .tb.f1 .bb .k { display: none; } .tb.f1 .seg button { padding: 0 9px; }
 .tb.f2 .l .tx { display: none; } .tb.f2 .l .bb { padding: 0 9px; }
 .tb.f3 .upill .of, .tb.f3 .upill .fuel { display: none; }
-.tb.f4 #pillname { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bb { height: 28px; border-radius: 8px; border: 1px solid var(--hair2); background: var(--raise); color: var(--dim); padding: 0 11px; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font: var(--t-meta) var(--sans) !important; white-space: nowrap; }
 .bb:hover { color: var(--text); border-color: rgba(255,255,255,.2); }
 .bb.on { color: var(--accent); border-color: var(--accent-line); background: var(--accent-bg); }
@@ -117,6 +119,8 @@ button { font: inherit; color: inherit; }
 .upill .sepv { width: 1px; height: 14px; background: var(--hair2); }
 .upill b.warn { color: var(--warn); } .upill b.bad { color: var(--bad); }
 .upill.free.warn, .upill.free.bad { color: var(--dim); }
+/* the usage's place with nothing to say (18 Dec 2026): a plain spacer, so the middle keeps its shape */
+.uspacer { display: inline-block; width: 28px; height: 28px; }
 .upill.warn { color: var(--warn); border-color: rgba(255,175,95,.4); background: rgba(255,175,95,.07); } .upill.warn b { color: var(--warn); }
 .upill.bad { color: var(--bad); border-color: rgba(255,107,107,.45); background: rgba(255,107,107,.08); } .upill.bad b { color: var(--bad); }
 .upill.warn:hover, .upill.warn.open { border-color: rgba(255,175,95,.7); } .upill.bad:hover, .upill.bad.open { border-color: rgba(255,107,107,.75); }
@@ -229,6 +233,8 @@ button { font: inherit; color: inherit; }
    inset for every part (14 px from the edge), one row height, the icon, the text and the right column all centred on
    the row's middle, the speeds in one column with the ✓ in its own slot after it. */
 #mdrop { width: 400px; padding: 0; overflow: hidden; --in: 14px; }
+#mdrop .mhead { display: flex; align-items: center; padding: 10px var(--in) 0; }
+#mdrop .mhead .pill { max-width: 100%; } #mdrop .mhead #pillname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mdrop .mq { display: flex; align-items: center; gap: 10px; height: 45px; padding: 0 var(--in); border-bottom: 1px solid var(--hair); }
 #mdrop .mq svg { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--faint); stroke-width: 1.6; stroke-linecap: round; }
 #mdrop .mq .qt { flex: 1; min-width: 0; font: var(--t-say)/20px var(--sans); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -427,7 +433,7 @@ button:focus-visible, .row:focus-visible, .card:focus-visible { outline: 2px sol
 <body>
 <div class="tb" id="tb" data-tauri-drag-region>
   <div class="l" data-tauri-drag-region><span class="lsp"></span></div>
-  <div class="c" data-tauri-drag-region><span id="aslot"></span><span class="pill" id="pill" data-act="modelmenu" role="button" aria-haspopup="menu" aria-expanded="false" title="Model, where it runs, effort"><span class="dot" id="pilldot"></span><span id="pillname">Agentic Coder</span><span class="eff" id="pilleff"></span><span class="car">▾</span></span><span id="uslot"></span></div>
+  <div class="c" data-tauri-drag-region><span id="aslot"></span><span id="uslot"></span><span id="mslot"><span class="mbtn" id="mbtn" data-act="modelmenu" role="button" aria-haspopup="menu" aria-expanded="false" title="Model, where it runs, effort"><span class="dot" id="mbdot"></span><span class="car"></span></span></span></div>
   <div class="r" data-tauri-drag-region>
     <button class="kbtn" data-act="find" title="Search chats, commands, places and files ⌘K">ICON_SEARCH<span class="tx">Search or run a command</span><kbd>⌘K</kbd></button>
   </div>
@@ -559,7 +565,7 @@ document.addEventListener('pointerdown', (e) => {
 // A highlight anywhere in the chat copies itself (17 Dec 2026, the owner: "when i highlight text in the chat field, can
 // you copy to clipboard?"), as the terminal's box does (app-watch.mjs): a moment after the drag stops, the words go to
 // the Mac clipboard through the app (bridge.mjs act 'copy'), and a note says so. A click that clears the highlight is
-// no copy, and neither is one inside a field or a workbench pane, whose own keys and selections are their own.
+// no copy, and neither is one inside a field or a workbench pane, whose own keys and selections are its own.
 let copyTimer = null, copyAt = '';
 document.addEventListener('selectionchange', () => {
   clearTimeout(copyTimer);
@@ -1045,7 +1051,10 @@ function modelMenuHtml() {
   // Its panel closed in the app (a model picked, or esc there): the pop-up closes with it.
   if (S.menuPanel && S.menuPanelSeen) { S.menuPanel = null; S.menuPanelSeen = false; setTimeout(() => openModelMenu(false)); }
   const efs = S.last?.efforts ?? [], lv = S.effortNow ?? S.last?.effortLevel ?? null, q = S.modelQ ?? '', rows = menuRows();
-  let h = '<div class="mpop" id="mdrop" role="menu"><div class="mq"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>'
+  // The model's own pill, moved here from the title bar's middle (17 Dec 2026, the owner): its name, the effort and
+  // its state's dot, over the filter row; clicking it again closes the menu.
+  const pn = S.modelName ?? 'Agentic Coder', pe = S.modelEff ? '· ' + S.modelEff : '', pdot = S.modelDot ? ' ' + S.modelDot : '';
+  let h = '<div class="mpop" id="mdrop" role="menu"><div class="mhead"><span class="pill open" id="pill" data-act="modelmenu" role="button" aria-haspopup="menu" aria-expanded="true" title="' + esc(S.modelTip ?? pn) + '"><span class="dot' + pdot + '" id="pilldot"></span><span id="pillname">' + esc(pn) + '</span><span class="eff" id="pilleff">' + esc(pe) + '</span><span class="car">▾</span></span></div><div class="mq"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>'
     + '<span class="qt' + (q ? '' : ' ph') + '">' + (q ? esc(q) + '<i></i>' : 'Switch model…') + '</span><kbd>esc</kbd></div><div class="ml">';
   let i = 0;
   for (const [side, title, note] of [['api', 'Services', 'via /remote'], ['mac', 'This Mac', 'runs here']]) {
@@ -1061,18 +1070,20 @@ function modelMenuHtml() {
 // The effort word the button shows after the model's name ("hearth-4.0 · High"), the menu's pick at once.
 function effortLabel(st) { const efs = st?.efforts ?? [], id = S.effortNow ?? st?.effortLevel, e = efs.find((l) => l.id === id); return efs.length > 1 && e ? e.label : ''; }
 function stepEffort(d) { const efs = S.last?.efforts ?? [], at = efs.findIndex((l) => l.id === (S.effortNow ?? S.last?.effortLevel)), to = efs[Math.max(0, Math.min(efs.length - 1, (at < 0 ? 0 : at) + d))]; if (to) pickEffort(to.id); }
-// It hangs under the button, centred on it, inside the window.
+// It hangs under the model's button, centred on it, inside the window (18 Dec 2026: the model's pill moved into this
+// menu, so the button in the title bar's middle is its anchor).
 function placeModelMenu() {
-  const pop = document.getElementById('mdrop'), b = document.getElementById('pill');
-  if (!pop || !b) return;
-  const r = b.getBoundingClientRect();
-  pop.style.top = (r.bottom + 6) + 'px';
-  pop.style.left = Math.max(8, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8)) + 'px';
+  const pop = document.getElementById('mdrop');
+  if (!pop) return;
+  const b = document.getElementById('mbtn')?.getBoundingClientRect();
+  const mid = b ? (b.left + b.right) / 2 : innerWidth / 2;
+  pop.style.top = ((b?.bottom ?? 0) + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(mid - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8)) + 'px';
 }
 function openModelMenu(on) {
   S.modelMenu = on; S.effortNow = null;
+  const b = document.getElementById('mbtn'); b?.classList.toggle('open', on); b?.setAttribute('aria-expanded', String(on));
   if (!on && S.menuPanel) { if (menuPanelOn()) keys('\x1b'); S.menuPanel = null; S.menuPanelSeen = false; }
-  const b = document.getElementById('pill'); b?.classList.toggle('open', on); b?.setAttribute('aria-expanded', String(on));
   if (on) { S.find = false; S.folderMenu = false; S.usageCard = false; if (S.modeMenu) openModeMenu(false); S.modelQ = ''; S.modelCur = Math.max(0, menuRows().findIndex((m) => m.on)); renderUsage(S.last); }
   renderDrops();
 }
@@ -1246,14 +1257,17 @@ function meterCardHtml(m) {
 function renderUsage(st) {
   const slot = document.getElementById('uslot');
   const u = st?.usage, m = st?.meter;
-  const h = (u ? usagePill(u, st.live?.phase === 'working') : m ? meterPill(m) : '') || ctxPill(st);
+  // The usage's place always holds something (18 Dec 2026): the paused pill, the model's meter, the context, or a plain
+  // spacer, so the middle keeps its shape and the menu's placement has something to centre on.
+  const h = (u ? usagePill(u, st.live?.phase === 'working') : m ? meterPill(m) : '') || ctxPill(st) || '<span class="uspacer" aria-hidden="true"></span>';
+  const real = !h.includes('uspacer');
   // The account box left of the model: on the Claude API with a key of the list (bridge.mjs usageOf keys).
   const aslot = document.getElementById('aslot'), ah = accountBoxHtml(u, st?.acct);
   let moved = false;
   if (aslot.dataset.h !== ah) { aslot.dataset.h = ah; aslot.innerHTML = ah; moved = true; }
   if (slot.dataset.h !== h) { slot.dataset.h = h; slot.innerHTML = h; moved = true; }
   if (moved) fitBar();
-  if (!h && S.usageCard) { S.usageCard = false; renderDrops(); }
+  if (!real && S.usageCard) { S.usageCard = false; renderDrops(); }
   if (!ah && S.keyMenu) { S.keyMenu = false; S.keyRename = null; renderDrops(); }
 }
 // ---- the account box (19 Nov 2026, the owner: "add multiple api keys … a small info box to the left of the api to say
@@ -1265,15 +1279,17 @@ function accountBoxHtml(u, acct) {
   const attrsOf = () => ' role="button" tabindex="0" data-act="keys" aria-haspopup="menu" aria-expanded="' + (S.keyMenu ? 'true' : 'false') + '"';
   // On hearth's API (20 Nov 2026, the owner: "can we add the ability to switch to a hearth api key here?"): its key's end.
   if (acct?.on && acct.hearth) return '<span class="abox' + (S.keyMenu ? ' open' : '') + '"' + attrsOf() + ' title="hearth · key ••••' + esc(acct.hearth.end) + (acct.tools?.state === 'connected' ? ' · with hearth’s tools' : '') + '"><span class="nm">hearth</span><span class="id">••••' + esc(acct.hearth.end) + '</span><span class="cv">▾</span></span>';
+  const named = acct?.claude?.name || '';
+  // Off the Claude API and no name yet: no box (19 Nov 2026); the model menu's way in stays in the middle on its own.
   if (!u) return '';
   const k = (u.keys || []).find((x) => x.inUse);
-  if (!k) return '';
-  const a = u.account || {};
+  if (!k && !named) return '';
+  const a = u?.account || {};
   const attrs = ' role="button" tabindex="0" data-act="keys" aria-haspopup="menu" aria-expanded="' + (S.keyMenu ? 'true' : 'false') + '"';
-  const name = esc(k.name || 'Account');
-  if (a.pending || k.checking) return '<span class="abox checking' + (S.keyMenu ? ' open' : '') + '"' + attrs + ' title="Checking which account the key belongs to"><span class="wdot"></span><span class="nm">' + name + '</span><span class="id">checking…</span><span class="cv">▾</span></span>';
-  const org = a.orgEnd || k.orgEnd;
-  const title = (k.name || 'No name yet') + (org ? ' · account …' + org : '') + ' · key ••••' + k.end + (a.own ? ' · this window only' : '');
+  const name = esc(k?.name || named || 'Account');
+  if (a.pending || k?.checking) return '<span class="abox checking' + (S.keyMenu ? ' open' : '') + '"' + attrs + ' title="Checking which account the key belongs to"><span class="wdot"></span><span class="nm">' + name + '</span><span class="id">checking…</span><span class="cv">▾</span></span>';
+  const org = a.orgEnd || k?.orgEnd;
+  const title = (k?.name || named || 'No name yet') + (org ? ' · account …' + org : '') + (k ? ' · key ••••' + k.end : '') + (a.own ? ' · this window only' : '');
   return '<span class="abox' + (S.keyMenu ? ' open' : '') + '"' + attrs + ' title="' + esc(title) + '"><span class="nm">' + name + '</span>' + (org ? '<span class="id">…' + esc(org) + '</span>' : '') + '<span class="cv">▾</span></span>';
 }
 // hearth's part of the list (hearth-tools.mjs hearthAccount): its key, a row that switches to it (or adds it), and its
@@ -1353,15 +1369,19 @@ function saveKeyName() {
   if (!k || v === (k.name || '')) return;
   run('/key name ' + id + ' ' + (v || '-'));
 }
-// The title bar at any width: the fewest steps (f1 … f4) that keep the left buttons, the pills and the right
-// buttons 8px apart.
+// The title bar at any width: the fewest steps (f1 … f4) that keep the left buttons and the right buttons 8px apart
+// from the middle's pills (17 Dec 2026, the model's pill moved into the model menu; the usage pill sits left of the
+// middle, the account box left of it).
 function fitBar() {
   const L = tb.querySelector('.l'), R = tb.querySelector('.r');
   const apart = () => {
     const l = L.lastElementChild.getBoundingClientRect().right, r = R.firstElementChild.getBoundingClientRect().left;
-    const p = document.getElementById('pill').getBoundingClientRect(), u = document.querySelector('#uslot .upill')?.getBoundingClientRect();
+    const u = document.querySelector('#uslot > *')?.getBoundingClientRect();
     const a = document.querySelector('#aslot .abox')?.getBoundingClientRect();
-    return l + 8 <= (a ? a.left : p.left) && (u ? u.right : p.right) + 8 <= r;
+    const m = document.getElementById('mbtn')?.getBoundingClientRect();
+    const left = [a, u, m].filter(Boolean).reduce((x, e) => Math.min(x, e.left), innerWidth);
+    const right = [u, m].filter(Boolean).reduce((x, e) => Math.max(x, e.right), 0);
+    return l + 8 <= left && (right ? right + 8 <= r : left <= r);
   };
   tb.classList.remove('f1', 'f2', 'f3', 'f4');
   for (const f of ['f1', 'f2', 'f3', 'f4']) { if (apart()) return; tb.classList.add(f); }
@@ -1471,12 +1491,14 @@ function render() {
   if (S.gone) return frameOf('gone', '<div class="gone">Agentic Coder has quit. Close this window, or run coding again.</div>');
   if (S.alone) return frameOf('alone', '<div class="alone"><div class="card"><h1>Start Agentic Coder to use this window</h1><p>This is the page of Agentic Coder’s own window. It fills in when the app runs behind it, so opened on its own it stays empty.</p><div class="cmd"><span class="gt">$</span><span>coding</span><button type="button" data-act="copycmd">Copy</button></div><p class="small">Type it in Terminal in any project folder: the window opens with your conversation.</p></div></div>');
   const st = S.last;
-  const pn = document.getElementById('pillname'), name = connectedName(st);
-  if (pn.textContent !== name) { pn.textContent = name; pn.parentElement.title = st?.served && shownModel(st.served.model) !== shownModel(st.modelName) ? 'Asked for ' + shownModel(st.modelName) + ' · answered by ' + shownModel(st.served.model) + (st.served.door ? ' on ' + doorName(st.served.door) : '') : name; fitBar(); }
-  const pe = document.getElementById('pilleff'), ew = effortLabel(st), et = ew ? '· ' + ew : '';
-  if (pe.textContent !== et) { pe.textContent = et; fitBar(); }
-  const dot = modelNow(st).dot;
-  document.getElementById('pilldot').className = 'dot' + (dot ? ' ' + dot : '');
+  // The model's name, its tip and its effort now live in the model menu's head (17 Dec 2026, the owner: the middle
+  // pill moved into the menu); drawn there while the menu is open, and kept here for when it opens.
+  const name = connectedName(st);
+  const tip = st?.served && shownModel(st.served.model) !== shownModel(st.modelName) ? 'Asked for ' + shownModel(st.modelName) + ' · answered by ' + shownModel(st.served.model) + (st.served.door ? ' on ' + doorName(st.served.door) : '') : name;
+  if (name !== S.modelName || tip !== S.modelTip) { S.modelName = name; S.modelTip = tip; fitBar(); }
+  S.modelEff = effortLabel(st);
+  S.modelDot = modelNow(st).dot;
+  const md = document.getElementById('mbdot'); if (md) md.className = 'dot' + (S.modelDot ? ' ' + S.modelDot : '');
   window.railWho?.();
   renderUsage(st);
   if (S.usageCard || S.find || S.modeMenu || S.modelMenu || S.keyMenu) renderDrops();
@@ -1498,7 +1520,7 @@ function render() {
   top.className = home ? 'fill' : '';
   body.classList.toggle('homepage', Boolean(home));
   put('homeafter', home ? homeAfterHtml(st) : '');
-  const rd = document.getElementById('raildot'); if (rd) rd.className = 'dot' + (dot ? ' ' + dot : '');
+  const rd = document.getElementById('raildot'); if (rd) rd.className = 'dot' + (S.modelDot ? ' ' + S.modelDot : '');
   // over a conversation nothing (6 Dec 2026, "1 · Tidy"): the tab, the title bar and the footer say what the header said
   put('top', home ? homeHtml(st) : '');
   // the conversation with its timeline (steps-page.js, 27 Oct 2026): the parts of each reply, the one under way among them
@@ -1929,7 +1951,7 @@ document.addEventListener('click', (e) => {
   if (S.alone && !t.closest('[data-act="copycmd"]')) { if (t.closest('button, [data-act], [data-run]')) toast('Opened on its own: type coding in Terminal to start Agentic Coder'); return; }
   // the mode's pop-up closes on a click anywhere outside it (its own button toggles it)
   if (S.modeMenu && !t.closest('#mpop') && !t.closest('[data-act="modes"]')) openModeMenu(false);
-  if (S.modelMenu && !t.closest('#mdrop') && !t.closest('#pill')) openModelMenu(false);
+  if (S.modelMenu && !t.closest('#mdrop')) openModelMenu(false);
   const mget = t.closest('#mdrop [data-get]'); if (mget) { openModelMenu(false); run('/model ' + mget.dataset.get + ' get'); return; }
   const loc = t.closest('#mdrop [data-local]'); if (loc) { pickLocal(loc.dataset.local); return; }
   const mdl = t.closest('[data-model]'); if (mdl) { pickModel(mdl.dataset.model); return; }

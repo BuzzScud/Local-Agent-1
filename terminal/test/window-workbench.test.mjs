@@ -361,7 +361,7 @@ test.skipIf(needs('chrome', findChrome) || needs('ci-browser'))('in a real brows
     await p.js(`location.href = 'http://127.0.0.1:${plain.port}/ui.html'`).catch(() => {});
     expect(await p.until(`document.querySelector('.alone h1')?.textContent === 'Start Agentic Coder to use this window'`)).toBe(true);
     expect(await p.js(`document.querySelector('.alone .cmd').textContent.includes('coding')`)).toBe(true);
-    await p.click('#pill'); // the title bar's model pill: its menu since 12 Dec 2026 (its Loops button went into the rail, 11 Dec)
+    await p.click('[data-act="modelmenu"]'); // the model menu's way open: the pill moved into the menu's head (17 Dec 2026)
     expect(await p.until(`document.getElementById('drops').textContent.includes('type coding in Terminal')`)).toBe(true);
     expect(p.errors).toEqual([]);
   } finally { p.later?.(); await p.close(); }
