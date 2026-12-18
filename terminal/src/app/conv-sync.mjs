@@ -223,7 +223,6 @@ export function openOn(id, { home = HOME, now = Date.now() } = {}) {
   for (const [host, o] of Object.entries(readJson(fileIn(home, 'open.json'), {}))) if (now - (o?.at ?? 0) < OPEN_FRESH_MS && o.ids?.includes(id)) return host;
   return null;
 }
-export const theirOpen = ({ home = HOME, now = Date.now() } = {}) => Object.fromEntries(Object.entries(readJson(fileIn(home, 'open.json'), {})).filter(([, o]) => now - (o?.at ?? 0) < OPEN_FRESH_MS).map(([h, o]) => [h, o.ids ?? []]));
 
 // Taken over by the other Mac: the door leaves a mark for the window that has it open, which stops saving it and says
 // where it went (app-shared.mjs). The mark is the window's to take away.

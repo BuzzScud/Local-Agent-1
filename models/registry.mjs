@@ -109,7 +109,7 @@ export function thinkingLevel(model, thinking, effort) {
 // level, and a model on another machine keeps its own (hearth's HEARTH_THINK is the owner's "Cut at 2k").
 // A level's effort word counts as its level (Bonsai's High sends "xhigh").
 export const THINK_SCALE = { low: 0.5, medium: 1, high: 2, xhigh: 2 };
-export const THINK_FLOOR = 512;
+const THINK_FLOOR = 512;
 export function effortBudget(model, effort) {
   const base = model?.thinkingBudget ?? 2048;
   if (model?.thinkingFixed || model?.remote) return base;

@@ -21,7 +21,7 @@ const LONGEST_WAIT = 120;
 // busy service but an outage, and the request was never begun there. 13 Dec 2026, the M2: hearth's staff agent was away
 // 8:45-9:01 PM EST, the five tries ran out in about 13 minutes and the step ended; on hearth it now waits until hearth
 // answers again (Esc still stops it), a try every minute at most.
-export const HEARTH_DOWN = /hearth isn.t answering right now/i;
+const HEARTH_DOWN = /hearth isn.t answering right now/i;
 export const isHearthDown = (e) => e?.status === 503 && HEARTH_DOWN.test(e?.message ?? '');
 
 // In Agentic Coder's home (AGENTIC_HOME, read at each use, so a test's own home holds it).

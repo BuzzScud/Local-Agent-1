@@ -33,7 +33,7 @@ export function importsOf(text) {
 }
 
 // Where an import points, from the file that names it (~ is the home folder).
-export function importPath(p, fromDir, home = homedir()) {
+function importPath(p, fromDir, home = homedir()) {
   if (p === '~' || p.startsWith('~/')) return join(home, p.slice(2));
   return isAbsolute(p) ? p : resolve(fromDir, p);
 }

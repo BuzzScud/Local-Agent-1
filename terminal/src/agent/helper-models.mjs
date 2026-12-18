@@ -64,7 +64,7 @@ export async function describePictures({ url, use, images, question = '', signal
     throw e;
   }
 }
-export const PICTURE_SECS = Number(process.env.AGENTIC_PICTURE_SECS) || 90;
+const PICTURE_SECS = Number(process.env.AGENTIC_PICTURE_SECS) || 90;
 
 // The words a description goes into the message as.
 export const describedNote = (images, model, text) => `(The user attached ${images.length === 1 ? 'a picture' : `${images.length} pictures`} (${images.map((i) => i.path).join(', ')}). You cannot see ${images.length === 1 ? 'it' : 'them'}; ${model}, which can, describes ${images.length === 1 ? 'it' : 'them'}:\n${text})`;

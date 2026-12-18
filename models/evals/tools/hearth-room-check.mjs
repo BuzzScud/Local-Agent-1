@@ -24,15 +24,15 @@ import { roomPage } from './hearth-room-check-page.mjs';
 export const OLD_LINE = 45_056; // the cleanup line from 7 Dec 2026 1:53 PM (agent.mjs HEARTH_CLEAN_AT then)
 export const DOOR_LINE = 65_536 - 4096 - 1024; // the door's window less the reply room it adds and the app's margin
 export const LATE = 0.95; // agent-said.mjs LATE_AT
-export const TRIM_SHARE = 0.45; // agent-said.mjs TRIM_TO
-export const THINK_CAP = 2048; // remote.mjs HEARTH_THINK
+const TRIM_SHARE = 0.45; // agent-said.mjs TRIM_TO
+const THINK_CAP = 2048; // remote.mjs HEARTH_THINK
 const kOf = (s) => { const m = /^([\d.]+)(k?)$/.exec(String(s ?? '')); return m ? Number(m[1]) * (m[2] ? 1000 : 1) : null; };
-export function reusedOf(r) {
+function reusedOf(r) {
   const m = /reused ([\d.]+k?) of ([\d.]+k?)/.exec(String(r?.reused ?? ''));
   return m ? { kept: kOf(m[1]), of: kOf(m[2]) } : null;
 }
 // The main conversation's steps on hearth (not side jobs or helpers' own sizes).
-export const mainSteps = (rows) => rows.filter((r) => r?.model === 'hearth' && r.who === 'conversation');
+const mainSteps = (rows) => rows.filter((r) => r?.model === 'hearth' && r.who === 'conversation');
 // A whole read again: most of a long prompt was new to the server.
 export const readAgain = (r) => { const u = reusedOf(r); return Boolean(u && u.of >= 8000 && u.kept < u.of * 0.5); };
 // A step cut by the thinking cap: stopped by the app after minutes with nothing back (a stop of yours comes sooner, mostly).

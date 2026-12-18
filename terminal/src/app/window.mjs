@@ -11,7 +11,7 @@ const SETTLE_MS = 150;
 // The smallest window the screen is laid out for; smaller shows a note instead.
 export const MIN_COLS = 80;
 export const MIN_ROWS = 24;
-export const CLEAR = '\x1b[2J\x1b[3J\x1b[H'; // screen, scrollback, cursor home
+const CLEAR = '\x1b[2J\x1b[3J\x1b[H'; // screen, scrollback, cursor home
 
 export class TerminalWindow extends EventEmitter {
   constructor(out = process.stdout, { settleMs = SETTLE_MS } = {}) {

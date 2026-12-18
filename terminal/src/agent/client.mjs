@@ -245,7 +245,7 @@ async function* streamOne(args) {
 
 // Whether hearth's door answers now: its model list with this key (the staff agent answers it itself; no model server is
 // asked). False when hearth is away (its front door holds the call, then a 503) or the network is down.
-export async function hearthAnswers(url, signal, timeoutMs = 20_000) {
+async function hearthAnswers(url, signal, timeoutMs = 20_000) {
   try {
     const t = AbortSignal.timeout(timeoutMs);
     const res = await fetch(`${bare(url)}/v1/models`, { headers: authHeaders(url), signal: signal ? AbortSignal.any([signal, t]) : t });

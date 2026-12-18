@@ -130,7 +130,7 @@ export function quoteProblems(html, { find } = {}) {
 const cssOf = (html) => [...String(html ?? '').matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n').replace(/\/\*[\s\S]*?\*\//g, ' ');
 
 // The classes a stylesheet's selectors name.
-export function styledClasses(css) {
+function styledClasses(css) {
   const out = new Set();
   for (const m of String(css ?? '').replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/([^{}]+)\{/g)) {
     if (/^\s*@/.test(m[1]) && !/[.#]/.test(m[1].replace(/\([^)]*\)/g, ''))) continue;
@@ -161,7 +161,7 @@ const quotedIn = (args) => [...String(args).matchAll(/(['"`])([\w-]+)\1/g)].map(
 
 // The classes a page uses: { marked } (class="…" and classList/className in its script) and { added } (what the
 // script adds or toggles on, which only shows through a style).
-export function usedClasses(html) {
+function usedClasses(html) {
   const page = String(html ?? '');
   const marked = new Set(), added = new Set();
   const body = page.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');

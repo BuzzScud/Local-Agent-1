@@ -26,7 +26,7 @@ function marked(name) {
   return UI_PAGE.slice(i + a.length, j);
 }
 
-export const CHAT = { stepsJs: STEPS_JS, stepsCss: STEPS_CSS, talkCss: body(TALK_CSS), askCss: body(ASK_CSS), escJs: marked('esc'), wordsJs: marked('words'), mdJs: marked('md'), drawJs: marked('draw'), hostJs: HOST_JS };
+const CHAT = { stepsJs: STEPS_JS, stepsCss: STEPS_CSS, talkCss: body(TALK_CSS), askCss: body(ASK_CSS), escJs: marked('esc'), wordsJs: marked('words'), mdJs: marked('md'), drawJs: marked('draw'), hostJs: HOST_JS };
 
 // The page with the chat put in where its marks say. Replacers are functions, so a "$" in the CSS or code stays as written.
 export function withChat(page) {

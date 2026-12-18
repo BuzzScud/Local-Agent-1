@@ -60,6 +60,6 @@ export function autoStartFolder(folders, { last = null } = {}) {
   return { path: folders[0].path, why: 'home' };
 }
 // The last folder worked in: the Dock app's double-click opens it too (app/agentic-coder.applescript).
-export const lastFolderFile = (appHome) => join(appHome, 'last-folder');
+const lastFolderFile = (appHome) => join(appHome, 'last-folder');
 export function readLastFolder(appHome) { try { return readFileSync(lastFolderFile(appHome), 'utf8').trim() || null; } catch { return null; } }
 export function saveLastFolder(appHome, at) { try { mkdirSync(appHome, { recursive: true }); writeFileSync(lastFolderFile(appHome), at); } catch (e) { noted('start-folder mkdirSync', e); } }

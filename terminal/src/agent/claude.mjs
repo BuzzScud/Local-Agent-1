@@ -100,7 +100,7 @@ function pairTools(msgs) {
 }
 
 // The request (exported for the tests). drop: fields a model refused before, left out.
-export const CLAUDE_BUDGET = { low: 2048, medium: 4096, high: 8192 };
+const CLAUDE_BUDGET = { low: 2048, medium: 4096, high: 8192 };
 export function claudeParams({ model, messages, tools, toolChoice = 'auto', thinking, effort, maxTokens, extra = {}, drop = new Set(), parallel = false }) {
   // Every tool_use id once (tool-ids.mjs): the Claude API refuses a conversation that repeats one, and one carried
   // over from hearth's seats may hold call_0 many times.

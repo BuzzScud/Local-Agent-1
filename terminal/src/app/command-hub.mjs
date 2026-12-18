@@ -43,7 +43,7 @@ function cardHtml(c) {
     + '<span class="go">Go →</span></article>';
 }
 
-export function commandPage() {
+function commandPage() {
   const groups = [...new Set(CARDS.map((c) => c.group))].map((g) => {
     const cards = CARDS.filter((c) => c.group === g);
     return '<section class="group"><h2>' + esc(g) + ' <span class="n">' + cards.length + '</span></h2><div class="grid">' + cards.map(cardHtml).join('') + '</div></section>';

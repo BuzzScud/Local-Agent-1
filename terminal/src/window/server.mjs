@@ -116,7 +116,6 @@ export const TABS_MAX = 8;
 // The request's end line says how it ended (bridge.mjs outcomeOf: its reason and words); a red note with no end (the model
 // could not start) is a fault. Each counts once, by its key: seen holds the keys already counted.
 export const STOPS = { error: 'Stopped by an error', stuck: 'Stopped: it was stuck', limit: 'Stopped at the step limit' };
-export const ALERT_WORDS = { error: 'stopped', needs: 'needs you', done: 'done' };
 // → { alert, seen }: alert { kind: error | needs | done, why } or null; prev: the alert so far; was, now: stateOf before and now.
 export function alertOf(prev, was, now, outcome, seen = {}) {
   const end = outcome?.end ?? null;

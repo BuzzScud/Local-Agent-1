@@ -43,7 +43,7 @@ const BASE_RE = /\/\* base: [^*]*\*\/[\s\S]*?\/\* end base \*\/\n?/;
 // stylesheet between them as one line after every save; Read shows that line folded (hideBase), and an Edit that names
 // the fold means the real line (realBase), as the design studio's built line is.
 export const BASE_MARKS = '/* base: DESIGN/bank/base.css */ /* end base */';
-export const BASE_NOTE = '/* base: DESIGN/bank/base.css (filled in by Agentic Coder after every save: write your own styles after it, never inside) */';
+const BASE_NOTE = '/* base: DESIGN/bank/base.css (filled in by Agentic Coder after every save: write your own styles after it, never inside) */';
 const BASE_OPEN_RE = /\/\* base: [^*]*\*\//;
 const BASE_LINE_RE = /\/\* base: DESIGN\/bank\/base\.css \(filled in[^*]*\*\/[^\n]*?\/\* end base \*\//;
 const BASE_FOLD = `${BASE_NOTE} /* end base */`;

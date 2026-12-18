@@ -666,7 +666,7 @@ export async function pullFrom(host, { port = DOOR_PORT, home: h = home(), timeo
     return { host, copied, both };
   } catch (e) { const why = e.said ? e.message : reachProblem(e, host); noteStatus(host, { ok: false, why }, { home: h }); return { host, why }; }
 }
-export const pullAll = async ({ macs = savedMacs(), ...o } = {}) => { const out = []; for (const host of macs) out.push(await pullFrom(host, o)); return out; };
+const pullAll = async ({ macs = savedMacs(), ...o } = {}) => { const out = []; for (const host of macs) out.push(await pullFrom(host, o)); return out; };
 
 // The door's sharing: every SYNC_MS, and 1.5 s after a poke, each saved Mac's new conversations are kept here. One
 // line in the door's log for what was kept, and one when a Mac's answer changes (not reached, back).
