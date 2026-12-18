@@ -21,7 +21,7 @@ export const REASONS = {
   lsp: 'no language server',
   // Not a missing tool: the CI runner has Chrome, but its headless Chrome draws differently
   // from a Mac's (17 Dec 2026), so the real-browser tests are named skips on the runner.
-  ciBrowser: "the CI runner's Chrome draws differently",
+  'ci-browser': "the CI runner's Chrome draws differently",
 };
 const CHECKS = {
   python3: () => spawnSync('python3', ['-c', 'pass'], { timeout: 20_000 }).status === 0,
@@ -36,7 +36,7 @@ const CHECKS = {
   // The file's own finder: a language server's command for a file (tools/lsp.mjs SERVERS), or nothing.
   lsp: (find) => Boolean(find?.()),
   // True off the runner, false on it: test-env.mjs sets AGENTIC_ON_CI before it clears CI's names.
-  ciBrowser: () => process.env.AGENTIC_ON_CI !== '1',
+  'ci-browser': () => process.env.AGENTIC_ON_CI !== '1',
 };
 const known = new Map();
 export const hiddenTools = (env = process.env) => String(env.AGENTIC_TEST_HIDE ?? '').split(',').map((s) => s.trim()).filter(Boolean);
