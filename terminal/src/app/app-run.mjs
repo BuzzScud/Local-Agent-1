@@ -7,6 +7,7 @@ import { existsSync, statfsSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { SESSION_MARK } from '../agent/prompt.mjs';
+import { checkpointFile } from '../agent/checkpoint.mjs';
 import { terminalApp } from '../tools/screen.mjs';
 import { battleHold, runningServer, ModelServer, freeWithHandBack, stopServer, chooseContext, availableBytes, scanServers, contextCheck, hasDraft, searchBytes, LINGER_SECS, warmUp, stopIdleServers, remoteLabel, thinkingLevel, serverBinOf, modelPath, onDiskBytes, engineOf, visionPath, needBytes, DEFAULT_REMOTE, keyStore, remoteRisk, HOME, endpointOf, ollamaLoaded, localAuth } from '../../../models/index.mjs';
 import { shownHelpers, withHelper } from './helpers-panel.mjs';
@@ -648,7 +649,13 @@ export function runPart(self) {
       if (s.mode) self.setMode(s.mode);
       sharedTick(self);
       return true;
-    } catch (e) { self.push({ type: 'note', text: `Could not open that conversation: ${e.message}`, tone: 'error' }); return false; }
+    } catch (e) {
+      // The conversation file could not be opened: the folder's checkpoint (checkpoint.mjs) is what is left of
+      // the last long task worked on here, so it is named instead of a dead end.
+      const cp = checkpointFile(self.cwd);
+      self.push({ type: 'note', text: `Could not open that conversation: ${e.message}.${existsSync(cp) ? ` The checkpoint of this folder's last task is on disk: ${cp}` : ''}`, tone: 'error' });
+      return false;
+    }
   };
 
   // A conversation on another Mac, picked in /resume ("mac:<host>:<id>"): moved here through its door (conv-move.mjs),

@@ -12,6 +12,7 @@ import { replyTiming, keptOf } from './timing.mjs';
 import { AUTO, CALL_STOPS, CUT_MARK, DOOR_MARGIN, DOOR_PER, DOOR_PER_MIN, DOOR_REPLY, KEEP_THOUGHTS, LATE_AT, LEAST_THINK, NOTES_ROOM, ROUTINE_THINK, NOTES_THINK, STEP_DOWN_CAP, TIDY_EARLY, TOP_NOTES_GAIN, TRIM_TO, auto, beforeCall, keyLines, planList, replyRoom, tokFor } from './agent-said.mjs';
 import { canOf } from './abilities.mjs';
 import { ledgerOf } from './ledger.mjs';
+import { saveCheckpoint } from './checkpoint.mjs';
 
 export class RoomPart {
   // How full a request may get before it tidies (agent-said.mjs LATE_AT): Trim at, or later.
@@ -341,7 +342,15 @@ export class RoomPart {
     this.emit('note', { text: top ? 'The tool list changed: saving notes first, so the server reads only them with the new list' : `Memory full (${n}): saving notes, then carrying on`, tone: 'dim' });
     this.emit('busy', { task: 'saving notes' });
     const t0 = Date.now();
-    const ask = auto(`Your memory is nearly full. Write your notes now, in plain words and under 200 words, with no tool call: what you have done so far, the files and line numbers that matter, any cause you have already worked out (word for word), and the single next step.`);
+    // The parts are fixed (17 Dec 2026, the owner: "good at long horizon tasks over all"): a flat 200-word note
+    // lost the plan's undone steps and the causes already worked out, so a later set of notes had to find them
+    // again or start over. GOAL/DONE/WORKED OUT/NEXT keep every part a long task needs, and NEXT lists every
+    // step not done, in order (the planning instructions' own rule), not just the next one.
+    const ask = auto(`Your memory is nearly full. Write your notes now, in plain words and under 300 words, with no tool call, in these four parts:
+GOAL: what the request asks for, in the user's words.
+DONE: what you have finished and checked, with the files and line numbers that matter.
+WORKED OUT: any cause or fact you have already worked out, word for word, so it is not lost.
+NEXT: every step not done yet, in order — the first is the step to take now.`);
     // The newest tool output came after the model's last reply: it has not
     // read it yet. Reading it only to summarize it away costs a whole step
     // (70 s for 130 lines of a page, measured), so it is held back from the
@@ -472,6 +481,9 @@ export class RoomPart {
     if (this.turn) this.turn.opening = opening;
     this.mapGiven = false;
     ledgerOf(this).recount(this.messages);
+    // The request, the plan and these notes go on disk too (checkpoint.mjs): a task that died with the window
+    // still has where it stood, and the folder opened again can read its plan at a glance.
+    saveCheckpoint({ cwd: this.cwd, conversation: this.conversation, request: opening.find((m) => m.role === 'user')?.content ?? '', todos: this.todos, notes: summary, steps: this.turn?.steps ?? 0 });
     return true;
   }
 
@@ -491,12 +503,14 @@ export class RoomPart {
     }).join('\n').slice(-40000);
     const ask = [
       { role: 'system', content: 'You summarize a coding session so it can continue with less memory.' },
-      { role: 'user', content: `${history}\n\nWrite a summary under 200 words: what has been done, the files and line numbers that matter, any cause already worked out (word for word), and the single next step.${instructions ? ` ${instructions}` : ''}` },
+      // The same four parts the memory-full notes ask for (17 Dec 2026, long tasks): a flat summary lost the
+      // undone steps and the causes already worked out, and the conversation started over without them.
+      { role: 'user', content: `${history}\n\nWrite a summary under 300 words in these four parts: GOAL — what the request asks for, in the user's words; DONE — what has been finished and checked, with the files and line numbers that matter; WORKED OUT — any cause already worked out, word for word; NEXT — every step not done yet, in order, the first being the step to take now.${instructions ? ` ${instructions}` : ''}` },
     ];
     let summary = '';
     // On a service with a Side jobs helper (/subagents) it writes the summary; if it cannot, the main model does.
     const side = this.sideUse();
-    const sum = async (use) => { summary = ''; for await (const ev of streamChat({ url: this.url, messages: ask, thinking: false, sampling: this.model.sampling, maxTokens: 600, slot: this.slots?.side, signal, use })) if (ev.type === 'text') summary += ev.text; };
+    const sum = async (use) => { summary = ''; for await (const ev of streamChat({ url: this.url, messages: ask, thinking: false, sampling: this.model.sampling, maxTokens: 1000, slot: this.slots?.side, signal, use })) if (ev.type === 'text') summary += ev.text; };
     try { await sum(side); } catch (e) {
       if (!side || signal?.aborted) throw e;
       this.emit('note', { text: `Side jobs: ${side.model} could not write the summary (${e.message}); the main model does.`, tone: 'dim' });
