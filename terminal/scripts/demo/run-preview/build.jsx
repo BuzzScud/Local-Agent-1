@@ -4,7 +4,7 @@
 // Writes one page to docs/design rounds. Run: FORCE_COLOR=2 bun terminal/scripts/demo/run-preview/build.jsx
 import React from 'react';
 import { renderToString } from 'ink';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -23,7 +23,13 @@ const COLS = 104;
 const ROWS = 30;
 const BASE = 1_000_000_000;
 const T0 = new Date('2026-10-01T11:28:52');
-const session = JSON.parse(readFileSync(join(homedir(), '.agentic-coder/sessions/Users-christiantavarez/2026-10-01T15-22-52-234Z.json'), 'utf8'));
+// The 1 Oct 2026 session, found under whatever account this Mac runs as: the folder under
+// sessions/ is named after the home the conversation came from (17 Dec 2026: no account name
+// in the repo; the session itself stays on the Mac that saved it).
+const sessionsDir = join(homedir(), '.agentic-coder', 'sessions');
+const sessionFile = existsSync(sessionsDir) ? readdirSync(sessionsDir).flatMap((d) => { try { return readdirSync(join(sessionsDir, d)).map((f) => join(sessionsDir, d, f)); } catch { return []; } }).find((f) => f.endsWith('2026-10-01T15-22-52-234Z.json')) : undefined;
+if (!sessionFile) throw new Error('the 1 Oct 2026 session is not under ~/.agentic-coder/sessions on this Mac; this preview replays it, so build it where that session is saved');
+const session = JSON.parse(readFileSync(sessionFile, 'utf8'));
 const rec = Object.fromEntries(session.items.map((it) => [it.key, it]));
 // The file as the Write saved it (the saved session keeps every line; the file on the Desktop
 // has since had its 7 leaked lines taken out).

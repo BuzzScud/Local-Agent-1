@@ -4,7 +4,7 @@
 // for the conversations of the same folder, and picking one MOVES it here: the door sends it whole with the lines
 // typed in it, this Mac saves it under its own folder, and that Mac marks its copy "moved to <this Mac>".
 //
-// The same folder on two Macs: the homes differ (/Users/christiantavarez, /Users/server1), so a folder is said with
+// The same folder on two Macs: the homes differ (/Users/ana on one, /Users/bruno on the other), so a folder is said with
 // ~ for the home; one at another place under the same name (~/Desktop/PROJECTS/agentic-coder here,
 // ~/Desktop/agentic-coder there) counts when no folder there has the very same path. The home folder only ever
 // matches itself.
@@ -27,7 +27,7 @@ const okId = (id) => /^[\w.-]{1,80}$/.test(String(id ?? ''));
 // Every folder conversations were had in here: each folder's newest file read at its end only, where saveSession
 // writes the folder, the id and the time last (store.mjs recentFolders reads the same way, but leaves out the temp
 // folders, and so would hide a test's).
-export function foldersHere(dir = join(HOME, 'sessions')) {
+function foldersHere(dir = join(HOME, 'sessions')) {
   const out = [];
   let slugs = [];
   try { slugs = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { return out; }
