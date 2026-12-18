@@ -117,7 +117,10 @@ test('a check: it holds the memory as its own process, prints live and counts; o
   expect([g.think, q.think]).toEqual([false, false]); // the sorting check never thinks
   expect(unit).toMatchObject({ kind: 'check', test: 'unit', who: null, think: false, settings: null, status: 'done' });
   const jobs = (await get('/api/jobs?test=sorting')).jobs;
-  expect(jobs.map((j) => j.model)).toEqual(['k2', 'qwen']);
+  // The two ran as one tied pair (above); which finished first is the race's, not the promise's
+  // (18 Dec: the runner answered qwen-then-k2 where a Mac usually answers k2-then-qwen, and the
+  // old order assertion failed the busy run and the second one alike). The set is what the pair promises.
+  expect(jobs.map((j) => j.model).sort()).toEqual(['k2', 'qwen']);
   expect(st.checks.map((c) => c.id)).toEqual(['requests', 'long', 'sorting', 'questions', 'done', 'twoatonce', 'remote', 'vision', 'picturetokens', 'web', 'mcp', 'mcp-remote', 'subagent', 'loops', 'autoscreen', 'rulesfile', 'skills', 'lookfirst', 'habits', 'agents', 'prompt', 'thinking', 'way', 'big', 'remote-rules', 'hard', 'bonsai', 'bonsai-speed', 'bonsai-helpers', 'steps', 'claude-lean', 'cache', 'hearth', 'hearth-fit', 'hearth-room', 'ladder', 'components', 'edited', 'modelcheck', 'unit', 'check', 'reader', 'studio', 'library', 'door', 'follow-through']); // the sets are not checks here
   expect(st.checks.find((c) => c.id === 'unit')).toMatchObject({ model: false, last: { none: null } });
 }, 90_000);
