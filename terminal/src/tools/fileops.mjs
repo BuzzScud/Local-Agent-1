@@ -133,6 +133,7 @@ function diffFiles(args, cwd) {
   // usage error (exit 2) falls back to plain -u, whose default context is 3 as well.
   let r = spawnSync('diff', ['-u', `-U${ctx}`, a.abs, b.abs], { encoding: 'utf8', timeout: 30_000, maxBuffer: 8 * 1024 * 1024 });
   if (r.status === 2) r = spawnSync('diff', ['-u', a.abs, b.abs], { encoding: 'utf8', timeout: 30_000, maxBuffer: 8 * 1024 * 1024 });
+  if (r.error || r.status === null) return { text: `Could not diff them: ${r.error?.message ?? 'the diff command did not finish'}.`, error: true };
   if (r.status === 0) return { text: `${a.rel} and ${b.rel} are identical.` };
   if (r.status === 2) return { text: `Could not diff them: ${(r.stderr || '').trim() || `exit code ${r.status}`}`, error: true };
   return { text: `${a.rel} and ${b.rel} differ:\n${cap(String(r.stdout ?? '').split('\n')).join('\n')}` };
@@ -140,7 +141,8 @@ function diffFiles(args, cwd) {
 function applyPatch(args, cwd) {
   const patch = String(args.patch ?? '');
   if (!patch.trim()) return { text: 'ApplyPatch needs "patch": a unified diff (as diff -u makes), with a/ and b/ paths for -p1.', error: true };
-  const strip = Math.max(0, Math.min(4, Number(args.strip) || 1));
+  const stripArg = Number(args.strip);
+  const strip = Number.isFinite(stripArg) ? Math.max(0, Math.min(4, stripArg)) : 1; // strip: 0 is -p0, a real ask
   const file = join(tmpdir(), `agentic-patch-${Date.now()}.diff`);
   writeFileSync(file, patch.endsWith('\n') ? patch : `${patch}\n`);
   try {

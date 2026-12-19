@@ -7,7 +7,6 @@
 // revert, worktree) ask as permissions.mjs says for them, a commit always.
 import { spawnSync } from 'node:child_process';
 import { relative, resolve } from 'node:path';
-import { projectPath } from './fileops.mjs';
 
 export const GIT = new Set(['GitStatus', 'GitDiff', 'GitLog', 'GitBlame', 'GitCommit', 'GitBranch', 'GitStash', 'GitRevert', 'GitWorktree']);
 export const GIT_READS = new Set(['GitStatus', 'GitDiff', 'GitLog', 'GitBlame']);
@@ -17,7 +16,6 @@ const RUN_MS = 30_000;
 const WRITE_MS = 120_000;
 const OUT_LINES = 300;
 
-const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 const cap = (text, max = OUT_LINES) => {
   const lines = String(text ?? '').replace(/\n$/, '').split('\n');
   return lines.length > max ? [...lines.slice(0, max), `… and ${lines.length - max} more lines`] : lines;

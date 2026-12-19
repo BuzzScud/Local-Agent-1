@@ -12,14 +12,13 @@ import http from 'node:http';
 import net from 'node:net';
 import { readFileSync, existsSync, statSync, readdirSync, writeFileSync, mkdirSync, rmSync, unlinkSync, openSync, readSync, closeSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve, relative, dirname } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runCommand } from './run.mjs';
 import { projectPath } from './fileops.mjs';
 
 export const DEBUG = new Set(['LogTail', 'TraceRun', 'EvalRepl', 'NetworkLog', 'Coverage', 'Profiler', 'HeapProfile', 'StackTrace', 'CrashReport', 'Reproduce', 'BisectBug', 'Debugger', 'Breakpoint', 'InspectVar', 'WatchExpr']);
-// The ones that only look (permissions.mjs lets LogTail read inside the project; the crash
-// reports live outside it, so they ask once, as the Screen tool's do).
+// The ones that only look (permissions.mjs lets them read, as Read reads inside the project).
 export const DEBUG_LOOKS = new Set(['LogTail', 'StackTrace', 'CrashReport']);
 export const DEBUG_RUNS = new Set(['TraceRun', 'EvalRepl', 'NetworkLog', 'Coverage', 'Profiler', 'HeapProfile', 'Reproduce', 'BisectBug', 'Debugger']);
 // The three that work on a debugger session the Debugger tool started (it is the gated one).
@@ -190,7 +189,7 @@ function crashStory(body) {
 // tunnel, so only its host and port are seen (nothing is decrypted).
 let netLog = null; // { server, entries, seen, port }
 
-function networkLog(args) {
+async function networkLog(args) {
   const action = String(args.action ?? 'start');
   if (action === 'stop') {
     if (!netLog) return { text: 'No proxy is running.' };
@@ -239,7 +238,16 @@ function networkLog(args) {
   });
   const port = Number(args.port) || 8899;
   server.on('error', () => { if (netLog?.server === server) netLog = null; });
-  try { server.listen(port, '127.0.0.1'); } catch (e) { return { text: `Could not start the proxy on port ${port}: ${e.message}`, error: true }; }
+  // Wait for the listening: a port already taken answers with an error event, not a throw, and
+  // the model must not be told the proxy is on when it is not.
+  const listenErr = await new Promise((done) => {
+    const onError = (e) => { server.removeListener('listening', onListening); done(e); };
+    const onListening = () => { server.removeListener('error', onError); done(null); };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    try { server.listen(port, '127.0.0.1'); } catch (e) { done(e); }
+  });
+  if (listenErr) { try { server.close(); } catch { /* it never opened */ } return { text: `Could not start the proxy on port ${port}: ${listenErr.message}. Pass another port.`, error: true }; }
   netLog = { server, entries, seen: 0, port };
   return { text: `Proxy on 127.0.0.1:${port}. Run your commands with HTTP_PROXY=http://127.0.0.1:${port} HTTPS_PROXY=http://127.0.0.1:${port} (Bash or RunScript); read what they sent with action read. HTTPS shows only its host and port — nothing is decrypted.` };
 }
@@ -561,7 +569,7 @@ async function evalIn(session, expression) {
     return `could not evaluate: ${e.message}`;
   }
 }
-async function breakpointTool(args) {
+async function breakpointTool(args, cwd) {
   const { session, error } = liveSession();
   if (error) return { text: error, error: true };
   const action = String(args.action ?? 'set');
@@ -583,7 +591,7 @@ async function breakpointTool(args) {
   if (!file) return { text: 'Breakpoint set needs "file": the file of the program under the debugger.', error: true };
   if (!Number.isInteger(line) || line < 1) return { text: 'Breakpoint set needs "line": the line to stop at, from 1.', error: true };
   try {
-    const url = pathToFileURL(resolve(file)).href;
+    const url = pathToFileURL(resolve(cwd, file)).href; // the program runs in the project, so its files are named from there
     await session.cdp.send('Debugger.enable');
     const r = await session.cdp.send('Debugger.setBreakpointByUrl', { url, lineNumber: line - 1, ...(args.condition ? { condition: String(args.condition) } : {}) });
     const id = session.breakpoints.length ? Math.max(...session.breakpoints.map((b) => b.id)) + 1 : 1;
@@ -635,7 +643,7 @@ export async function debugTool(name, args = {}, { cwd, home, signal, bypass = f
       case 'Reproduce': return reproduce(args, cwd, { home, signal, bypass });
       case 'BisectBug': return bisectBug(args, cwd);
       case 'Debugger': return debuggerTool(args, cwd);
-      case 'Breakpoint': return breakpointTool(args);
+      case 'Breakpoint': return breakpointTool(args, cwd);
       case 'InspectVar': return inspectVarTool(args);
       case 'WatchExpr': return watchExprTool(args);
       default: return { text: `Unknown debugging tool ${name}.`, error: true };

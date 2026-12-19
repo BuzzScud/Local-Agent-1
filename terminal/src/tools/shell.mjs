@@ -129,7 +129,8 @@ async function runScript(args, cwd, { signal, bypass = false } = {}) {
   if (p.error) return { text: p.error, error: true };
   if (!existsSync(p.abs)) return { text: `There is no ${args.path}.`, error: true };
   if (!statSync(p.abs).isFile()) return { text: `${args.path} is not a file.`, error: true };
-  const ext = p.abs.slice(p.abs.lastIndexOf('.'));
+  const dot = p.abs.lastIndexOf('.');
+  const ext = dot > p.abs.lastIndexOf('/') ? p.abs.slice(dot) : ''; // no dot in the file's own name: it has no extension
   const runner = RUNNERS[ext.toLowerCase()];
   if (!runner && !(statSync(p.abs).mode & 0o111)) return { text: `There is no runner for ${ext || args.path} (and it is not executable). Known: ${Object.keys(RUNNERS).join(', ')}.`, error: true };
   const argsPart = Array.isArray(args.args) ? args.args.map(shq).join(' ') : String(args.args ?? '').trim();
