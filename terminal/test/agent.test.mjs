@@ -424,6 +424,22 @@ test('"done" with no file changed: an honest second answer gets no note; a comma
   expect(looked.agent.messages.some((m) => m.role === 'user' && /no file was changed in this message/.test(m.content))).toBe(true);
 });
 
+// The owner's rule, 18 Dec 2026: keep working until the task is complete, or stop only to ask the user.
+test('a plan with steps still open and the model says it is done: sent back to carry on, at most twice a message, then the answer stands', async () => {
+  const plan = { tool: { name: 'TodoWrite', args: { todos: [{ text: 'Read export.mjs', status: 'done' }, { text: 'Add the --json flag', status: 'pending' }, { text: 'Run the tests', status: 'pending' }] } } };
+  const { events, agent } = await run([plan, { text: 'I have read export.mjs. Done with that step.' }, { text: 'Finished reading.' }, { text: 'The work is complete.' }]);
+  const backs = agent.messages.filter((m) => m.role === 'user' && String(m.content).includes('Your plan is not done'));
+  expect(backs).toHaveLength(2); // PLAN_BACKS: the third ending stands
+  expect(backs[0].content).toContain('Add the --json flag');
+  expect(events.some((e) => e.type === 'note' && /still open/.test(e.text))).toBe(true);
+});
+
+test('a plan with steps open, but the reply asks the user: the answer stands (asking is how a turn ends)', async () => {
+  const plan = { tool: { name: 'TodoWrite', args: { todos: [{ text: 'Add the --json flag', status: 'pending' }] } } };
+  const { agent } = await run([plan, { text: 'Which flag name do you want, --json or --out?' }]);
+  expect(agent.messages.some((m) => m.role === 'user' && String(m.content).includes('Your plan is not done'))).toBe(false);
+});
+
 test('a trim keeps the last tool error, and shortens an older output', async () => {
   const cwd = project();
   const agent = new Agent({ url: 'http://127.0.0.1:1', model, cwd, system: 'x', ctx: 1000, trimAt: 0.5, whenFull: 'trim', thinking: false });

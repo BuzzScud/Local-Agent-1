@@ -20,6 +20,10 @@ import { qwenRawFits } from './qwen-raw.mjs';
 import { LAYOUT_ROUNDS, LOST_CALL, MENTIONS_WALL, aboutTheCode, announcesNextStep, asksForWork, commandInText, asksTheUser, auto, claimsAllGood, claimsAlreadyThere, claimsDone, claimsFound, emptyCutNote, kTok, lostCall, searchWords, tokensOf, wholeFilePasted, writesCodeInstead } from './agent-said.mjs';
 import { canOf } from './abilities.mjs';
 
+// The plan's open steps sent back (the owner's rule, 18 Dec 2026: keep working until the task is
+// complete, or stop only to ask the user). At most this many times a message; then the answer stands.
+const PLAN_BACKS = 2;
+
 export class AnswerPart {
   // The answer, with no tool call: the app's checks before it stands (moved out of work() on 13 Oct 2026 so each
   // file can be read whole). st holds work()'s counters and once-flags this changes; the rest are work()'s own
@@ -425,6 +429,19 @@ export class AnswerPart {
         this.messages.push({ role: 'user', content: auto(`A quick check (it can be wrong) thinks this may be missing: ${miss}. Look once. If it is actually fine, say so in one sentence and stop; otherwise fix it with the tools, run the tests if there are any, then report.`) });
         return 'continue';
       }
+    }
+    // The plan still has open steps and the model is ending the turn as if it were done, without asking you anything:
+    // keep working until the task is complete (the owner's rule, 18 Dec 2026). Sent back at most
+    // PLAN_BACKS times a message; then the answer stands as it is. Not for a question-type request,
+    // and not when the reply asks the user something — asking you is the way a turn may end.
+    const planLeft = this.turn.planAt != null ? (this.todos ?? []).filter((x) => x.status !== 'done') : [];
+    if (planLeft.length && !this.turn.question && !asksTheUser(text) && (this.turn.planBacks ?? 0) < PLAN_BACKS && claimsDone(text)) {
+      this.turn.planBacks = (this.turn.planBacks ?? 0) + 1;
+      const names = planLeft.slice(0, 3).map((x) => `"${x.text}"`).join(', ');
+      const next = planLeft.find((x) => x.status === 'in_progress')?.text ?? planLeft[0].text;
+      this.emit('note', { text: `${planLeft.length} of its plan's steps are still open; asked it to carry on until the task is complete, or to ask you.`, tone: 'warn' });
+      this.messages.push({ role: 'user', content: auto(`Your plan is not done: ${planLeft.length} of ${this.todos.length} steps are still open (${names}). Keep working until the task is complete, with the tools; stop only to ask the user a question. The next open step: ${next}.`) });
+      return 'continue';
     }
     // Second opinion (/subagents): another model on the service reads the request and
     // the diff; what it finds goes back once. It can be wrong, and the model is told so.
