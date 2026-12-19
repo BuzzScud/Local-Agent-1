@@ -125,6 +125,9 @@ test('searchWeb: Brave’s and Tavily’s forms give the same results; a wrong k
 });
 
 const { execute, toolDefs, parseArgs, display } = await import('../src/agent/tools.mjs');
+// The 44 tools added 19 Dec 2026 (file ops, git, terminal, debugging), after Jobs on every way.
+const { FILE_TOOL_DEFS, GIT_TOOL_DEFS, SHELL_TOOL_DEFS, DEBUG_TOOL_DEFS } = await import('../src/agent/tools-defs.mjs');
+const EXTRA_TOOL_NAMES = [...FILE_TOOL_DEFS, ...GIT_TOOL_DEFS, ...SHELL_TOOL_DEFS, ...DEBUG_TOOL_DEFS].map((d) => d.name);
 // The stand-in site runs on this Mac, which WebFetch reads only when the request names it (the audit, 18 Nov 2026):
 // these tests are about reading a page, so it may (the guard has its own test below).
 process.env.AGENTIC_FETCH_LOCAL = 'on';
@@ -232,7 +235,7 @@ test('a search on Anthropic’s side keeps its query and its sources, its input 
 
 test('on the Claude API WebSearch and WebFetch go as Anthropic’s web tools (the newer ones where the model takes them); the other tools stay as they are', () => {
   const names = (model) => claudeParams({ model, messages: [{ role: 'user', content: 'hi' }], tools: webSchemas(), maxTokens: 100 }).tools.map((t) => t.type ?? t.name);
-  expect(names('claude-opus-5-5')).toEqual(['Read', 'List', 'Search', 'Edit', 'Write', 'Bash', 'TodoWrite', 'Ask', 'Jobs', 'web_search_20260209', 'web_fetch_20260209']);
+  expect(names('claude-opus-5-5')).toEqual(['Read', 'List', 'Search', 'Edit', 'Write', 'Bash', 'TodoWrite', 'Ask', 'Jobs', ...EXTRA_TOOL_NAMES, 'web_search_20260209', 'web_fetch_20260209']);
   expect(names('claude-haiku-4-5').slice(-2)).toEqual(['web_search_20250305', 'web_fetch_20250910']);
   const p = claudeParams({ model: 'claude-opus-5-5', messages: [{ role: 'user', content: 'hi' }], tools: webSchemas(), maxTokens: 100 });
   // Called direct: no eager_input_streaming on a server tool, and no code execution (whose sandbox tools the model would see).

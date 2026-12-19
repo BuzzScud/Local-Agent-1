@@ -6,6 +6,10 @@ import { isLocalAddress } from '../flows/layoutcheck.mjs';
 import { bareSite } from '../tools/browser.mjs';
 import { pushDir, pushGate } from '../tools/outside.mjs';
 import { isMcpCall, mcpRule, parseMcpRule } from './mcp.mjs';
+import { FILEOPS, FILEOPS_CHANGERS } from '../tools/fileops.mjs';
+import { GIT, GIT_READS } from '../tools/git.mjs';
+import { SHELL, SHELL_READS, SHELL_RUNS } from '../tools/shell.mjs';
+import { DEBUG, DEBUG_LOOKS, DEBUG_RUNS, DEBUG_SESSION } from '../tools/debug.mjs';
 import { BLOCKED, CMD, at, blockedReason, isReadOnly, outsidePaths, readerPart, shellText, shellWords, splitCommand } from './command-words.mjs';
 import { abilitiesOf } from './abilities.mjs';
 export { BLOCKED, blockedReason, isReadOnly, outsidePath, runsTests, splitCommand, testRunOf } from './command-words.mjs';
@@ -542,6 +546,40 @@ export function judge(name, args, { mode, allowedPrefixes, inside = true, cwd, r
     // runs when it fits and can be undone, else it asks you as Manual would.
     if (mode === 'auto') return { decision: 'check', why: 'Auto: no rule covers it, so the model checks it first' };
     return { decision: 'ask', why: !c.plain ? 'its words cannot be trusted for a rule ($(…), a file written with >, or a job left running), so it asks' : c.parts.length > 1 ? `"${open.part}" is not covered by any rule` : 'it can change things and no rule covers it' };
+  }
+  // The 44 added tools (tools/fileops.mjs, git.mjs, shell.mjs, debug.mjs), all on by default:
+  // the ones that only read run as Read runs inside the project; the file and git changes ask as
+  // an Edit does in your mode; a deletion, a commit, a revert, a process kill and the shell
+  // history always ask; the ones that run a command ask as Bash does. Bypass runs them all.
+  if (FILEOPS.has(name) || GIT.has(name) || SHELL.has(name) || DEBUG.has(name)) {
+    const reads = (FILEOPS.has(name) && !FILEOPS_CHANGERS.has(name)) || GIT_READS.has(name) || SHELL_READS.has(name) || DEBUG_LOOKS.has(name) || DEBUG_SESSION.has(name);
+    const runs = SHELL_RUNS.has(name) || DEBUG_RUNS.has(name);
+    if (mode === 'plan') return reads ? { decision: 'allow', why: 'it only reads' } : { decision: 'deny', reason: 'plan mode is on, so nothing may be changed or run yet' };
+    if (bypass) return { decision: 'allow', why: 'Bypass permissions is on' };
+    // Always ask, every time, in every mode but Bypass, with no "don't ask again": a deletion,
+    // a commit (as git commit does in Bash), a revert (it commits), a stopped process, and the
+    // user's own shell history (privacy, as the screen's is).
+    if (name === 'DeleteFile') return { decision: 'ask', once: true, why: 'a deletion always asks' };
+    if (name === 'GitCommit' || name === 'GitRevert') return { decision: 'ask', once: true, why: 'a commit always asks' };
+    if (name === 'CmdHistory') return { decision: 'ask', once: true, why: 'it reads your shell history, so it always asks' };
+    if (name === 'KillProcess') return { decision: 'ask', once: true, why: 'it stops a process, so it always asks' };
+    if (reads) {
+      if (inside) return { decision: 'allow', why: 'it only reads' };
+      return { decision: 'deny', reason: 'that is outside the project folder; only files inside it may be read' };
+    }
+    if (runs) {
+      // As Bash: Auto has the model check it against your request; every other mode here asks.
+      if (mode === 'auto') return { decision: 'check', why: 'Auto: the model checks that it fits your request' };
+      return { decision: 'ask', why: 'it runs a command' };
+    }
+    // The file and git changes (CopyFile, MoveFile, MakeDir, ApplyPatch, GitBranch, GitStash,
+    // GitWorktree): as an Edit, in your mode. A protected file always asks, whatever the mode.
+    const named = [...(rel ? [].concat(rel) : []), args?.path, args?.from, args?.to].filter((x) => typeof x === 'string' && x.trim());
+    const guard = protectedBy(named, rules?.protect);
+    if (guard) return { decision: 'ask', once: true, protectedBy: guard, why: `it names a protected file (${guard}); protected files always ask` };
+    if (mode === 'edits') return { decision: 'allow', why: 'Accept edits is on' };
+    if (mode === 'auto') return { decision: 'allow', why: 'Auto: edits inside the project go through' };
+    return { decision: 'ask', why: 'Manual is on' };
   }
   return { decision: 'deny', reason: 'unknown tool' };
 }

@@ -17,6 +17,10 @@ import { fenceBlocked, sandboxAvailable } from '../tools/sandbox.mjs';
 import { took } from '../tools/jobs.mjs';
 import { forgetSigning, keysReady, loginAnswer, signFailure, signHint, signingReady, signsWithGit, sshHint, sshLogin, usesSsh } from '../tools/ssh.mjs';
 import { listFiles, searchFiles } from '../tools/fs.mjs';
+import { fileopsTool } from '../tools/fileops.mjs';
+import { gitTool } from '../tools/git.mjs';
+import { shellTool } from '../tools/shell.mjs';
+import { debugTool } from '../tools/debug.mjs';
 import { hideBuilt as studioHidden, realBuilt as studioReal } from './studio.mjs';
 import { hideBase, realBase } from './design-system.mjs';
 // What a page shows the model folded: the studio's built line and the filled-in base styles (13 Dec 2026).
@@ -227,6 +231,12 @@ ${pages[args.page - 1] || '(no text on this page: a scan or a picture)'}`, view:
 
 // A path into the pack of Claude's notes: "NOTES", "NOTES/MAP.md", "NOTES/notes/<name>.md".
 const NOTES_PATH = /^(?:\.\/)?NOTES(?:\/|$)/;
+
+// One of the added tools' answer ({ text, error? }, as tools/fileops.mjs, git.mjs, shell.mjs and
+// debug.mjs answer) in the shape execute answers with, as the Database and LSP tools' are.
+const extraAnswer = (r, name, max) => (r.error
+  ? { text: cut(r.text, max), error: true, view: { kind: 'error', message: r.text.split('\n')[0].slice(0, 160) } }
+  : { text: cut(r.text, max), view: { kind: 'answer', question: name, text: r.text } });
 
 export async function execute(name, args, prepared, env) {
   const max = env.maxResultChars ?? 12000;
@@ -563,6 +573,22 @@ export async function execute(name, args, prepared, env) {
       if (args.one) return { text: `Added to the plan (${plan.length} step${plan.length === 1 ? '' : 's'} now). Next time send the whole plan at once: "todos", a list of { "text", "status" }.`, view: { kind: 'todos', items: plan } };
       return { text: 'Plan saved. Carry on with the first step that is not done.', view: { kind: 'todos', items: args.todos } };
     }
+    // ---- The 44 added tools (tools/fileops.mjs, git.mjs, shell.mjs, debug.mjs), all on by
+    // default: the file and git ones answer at once, the shell and debug ones go through
+    // runCommand or the Debugger, as Bash does (permissions.mjs judges them first).
+    case 'CopyFile': case 'MoveFile': case 'DeleteFile': case 'MakeDir': case 'StatFile':
+    case 'FindFile': case 'DiffFiles': case 'ApplyPatch': case 'TailFile': case 'FileTree':
+      return extraAnswer(fileopsTool(name, args, { cwd: env.cwd }), name, max);
+    case 'GitStatus': case 'GitDiff': case 'GitLog': case 'GitBlame': case 'GitCommit':
+    case 'GitBranch': case 'GitStash': case 'GitRevert': case 'GitWorktree':
+      return extraAnswer(gitTool(name, args, { cwd: env.cwd }), name, max);
+    case 'ShellSession': case 'RunScript': case 'ListProcesses': case 'KillProcess': case 'PortTool':
+    case 'EnvTool': case 'Which': case 'WatchCmd': case 'RetryCmd': case 'CmdHistory':
+      return extraAnswer(await shellTool(name, args, { cwd: env.cwd, signal: env.signal, jobs: env.jobs, bypass: env.permissionsNow?.().mode === 'bypass' }), name, max);
+    case 'LogTail': case 'TraceRun': case 'EvalRepl': case 'NetworkLog': case 'Coverage':
+    case 'Profiler': case 'HeapProfile': case 'StackTrace': case 'CrashReport': case 'Reproduce':
+    case 'BisectBug': case 'Debugger': case 'Breakpoint': case 'InspectVar': case 'WatchExpr':
+      return extraAnswer(await debugTool(name, args, { cwd: env.cwd, home: env.home, signal: env.signal, bypass: env.permissionsNow?.().mode === 'bypass' }), name, max);
     default:
       return { text: `Unknown tool ${name}.`, error: true, view: { kind: 'error', message: 'Unknown tool' } };
   }

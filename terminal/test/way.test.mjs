@@ -14,6 +14,10 @@ import { AutoSave } from '../src/app/autosave.mjs';
 import { MODELS, DEFAULT_MODEL } from '../../models/index.mjs';
 import { startFakeServer } from './fake-server.mjs';
 import { findChrome } from '../src/flows/layoutcheck.mjs';
+// The 44 tools added 19 Dec 2026 (file ops, git, terminal, debugging), after Jobs on every way.
+import { FILE_TOOL_DEFS, GIT_TOOL_DEFS, SHELL_TOOL_DEFS, DEBUG_TOOL_DEFS } from '../src/agent/tools-defs.mjs';
+
+const EXTRA_TOOL_NAMES = [...FILE_TOOL_DEFS, ...GIT_TOOL_DEFS, ...SHELL_TOOL_DEFS, ...DEBUG_TOOL_DEFS].map((d) => d.name);
 
 const model = MODELS[DEFAULT_MODEL];
 const Q = "Which function computes tax in this project, and what is its default rate? Don't change any files.";
@@ -82,11 +86,11 @@ test('the tool lines name only the tools offered (the home folder on the Claude 
   expect(offeredToolLines(new Set())).not.toMatch(/Map|CodeSearch|TestFirst|Rename|Remember|LSP|Browser|Database/);
 });
 
-test('the tools: nine on App, the model\'s own plus Jobs on Model, Read with paths only on Model', () => {
+test('the tools: nine on App plus the 44 new ones, the model\'s own plus Jobs on Model, Read with paths only on Model', () => {
   const names = (w) => toolSchemas(w).map((t) => t.function.name);
-  expect(names('app')).toEqual(['Read', 'List', 'Search', 'Edit', 'Write', 'Bash', 'TodoWrite', 'Ask', 'Jobs']);
-  // Jobs (background commands, 3 Oct 2026) after each way's own tools.
-  expect(names('model')).toEqual([...names('app').slice(0, -1), ...MODEL_TOOL_DEFS.map((d) => d.name), 'Jobs']);
+  expect(names('app')).toEqual(['Read', 'List', 'Search', 'Edit', 'Write', 'Bash', 'TodoWrite', 'Ask', 'Jobs', ...EXTRA_TOOL_NAMES]);
+  // Jobs (background commands, 3 Oct 2026) after each way's own tools, then the 44 new ones of 19 Dec 2026.
+  expect(names('model')).toEqual(['Read', 'List', 'Search', 'Edit', 'Write', 'Bash', 'TodoWrite', 'Ask', ...MODEL_TOOL_DEFS.map((d) => d.name), 'Jobs', ...EXTRA_TOOL_NAMES]);
   expect(toolSchemas('app')[0].function.parameters.properties.paths).toBeUndefined();
   expect(toolSchemas('model')[0].function.parameters.properties.paths.type).toBe('array');
 });
@@ -373,10 +377,10 @@ test('switching the way mid-conversation changes the prompt and the tools for th
   await agent.send('and checkout.mjs?');
   await fake.close();
   const [a, b] = chats(fake).slice(-2);
-  expect(a.tools.length).toBe(9);
+  expect(a.tools.length).toBe(9 + EXTRA_TOOL_NAMES.length);
   // the app's eight, the model's own four (no CodeSearch: the code search is off here; no Remember: no memory; MultiEdit; no NotebookEdit: no notebook),
-  // LSP and Database (a folder of code), Browser where there is a Chrome, Jobs, and Agent (a helper)
-  expect(b.tools.length).toBe(16 + (findChrome() ? 1 : 0));
+  // LSP and Database (a folder of code), Browser where there is a Chrome, Jobs, the 44 new tools, and Agent (a helper)
+  expect(b.tools.length).toBe(16 + EXTRA_TOOL_NAMES.length + (findChrome() ? 1 : 0));
   expect(b.tools.map((t) => t.function.name)).toContain('MultiEdit');
   expect(b.tools.at(-1).function.name).toBe('Agent');
   agent.setWay('app');
